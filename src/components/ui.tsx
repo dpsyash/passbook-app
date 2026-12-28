@@ -50,6 +50,11 @@ function Bell({ alerts }: { alerts: Alert[] }) {
   const [sound, setSound] = useState(prefs.sound())
   const [notify, setNotify] = useState(prefs.notify())
   const urgent = alerts.filter(a => a.days <= 1).length
+  const sig = (a: Alert) => `${a.id}|${a.days < 0 ? 'o' : a.days <= 1 ? a.days : 3}`
+  const [seen, setSeen] = useState<string[]>(() => JSON.parse(localStorage.getItem('passbook:bell-seen') ?? '[]'))
+  const unread = alerts.filter(a => !seen.includes(sig(a))).length
+  const markRead = () => { const v = alerts.map(sig); localStorage.setItem('passbook:bell-seen', JSON.stringify(v)); setSeen(v) }
+  const muted = !sound && !notify
   async function toggleNotify() {
     if (notify) { prefs.setNotify(false); setNotify(false); return }
     if (typeof Notification === 'undefined') return window.alert('This browser does not support notifications.')
@@ -58,11 +63,12 @@ function Bell({ alerts }: { alerts: Alert[] }) {
   }
   return (
     <span className="bellwrap">
-      <button className={`ghost bell ${urgent ? 'ring' : ''}`} aria-label="Alerts" onClick={() => setOpen(o => !o)}>
-        🔔{alerts.length > 0 && <span className={`badge ${urgent ? 'hot' : ''}`}>{alerts.length}</span>}
+      <button className={`ghost bell ${unread ? 'unread' : ''} ${unread && urgent ? 'ring' : ''}`} aria-label="Alerts" onClick={() => { if (!open) markRead(); setOpen(o => !o) }} title={unread ? `${unread} new alert${unread > 1 ? 's' : ''}` : alerts.length ? 'No new alerts' : 'All clear'}>
+        {muted ? '🔕' : '🔔'}{alerts.length > 0 && <span className={`badge ${unread ? 'hot' : 'quiet'}`}>{alerts.length}</span>}{unread > 0 && <i className="dot" />}
       </button>
       {open && <div className="bellpanel">
         <div className="row between"><b>Due in 3 days or less</b><button className="link" onClick={() => setOpen(false)}>✕</button></div>
+        <p className="muted" style={{ margin: '.2rem 0' }}>{sound ? '🔊 Sound on' : '🔇 Sound off'} · {notify ? '🖥 Browser alerts on' : '🖥 Browser alerts off'}</p>
         {alerts.length === 0 && <p className="muted">All clear 🎉</p>}
         {alerts.map(a => (
           <NavLink key={a.id} to={a.to} className={`alertrow ${a.days < 0 ? 'over' : a.days <= 1 ? 'soon' : ''}`} onClick={() => setOpen(false)}>
@@ -113,8 +119,8 @@ export function Layout() {
           <Bell alerts={alerts} />
           <button className="ghost" disabled={s.busy} onClick={() => refresh()}>🔄<span className="lbl"> Refresh</span></button>
           <AutoSave />
-          <button disabled={s.busy || n === 0} onClick={() => push()}>
-            ☁<span className="lbl"> Update</span>{n ? ` (${n})` : ''}
+          <button className={n > 0 ? 'pending' : ''} disabled={s.busy || n === 0} onClick={() => push()}>
+            ☁<span className="lbl"> Update</span>{n ? ` (${n})` : ''}{n > 0 && <i className="dot" />}
           </button>
           <button className="ghost" onClick={logout}>🚪<span className="lbl"> Logout</span></button>
         </div>

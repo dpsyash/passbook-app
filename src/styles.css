@@ -336,3 +336,12 @@ img, svg, canvas, video { max-width: 100%; }
   details > summary { overflow-wrap: anywhere; }
   .grid-form input, .grid-form select, .filters input, .filters select, .row input, .row select { max-width: 100%; }
 }
+
+/* notice states */
+.dot { position: absolute; top: 3px; right: 3px; width: 10px; height: 10px; border-radius: 50%; background: #ef4444; border: 2px solid #fff; animation: pulse 1.4s infinite; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 #ef444499 } 70% { box-shadow: 0 0 0 8px #ef444400 } 100% { box-shadow: 0 0 0 0 #ef444400 } }
+.actions button { position: relative; }
+.badge.quiet { background: #94a3b8; }
+.bell.unread { background: #fee2e2; border-color: #fca5a5; color: #991b1b; }
+.actions button.pending { background: #f59e0b; color: #fff; border-color: #f59e0b; animation: glow 2s infinite; }
+@keyframes glow { 50% { box-shadow: 0 0 0 4px #f59e0b55 } }
