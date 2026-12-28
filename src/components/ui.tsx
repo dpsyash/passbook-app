@@ -1,0 +1,156 @@
+import { ReactNode, useEffect, useState } from 'react'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { useAuth } from '../lib/auth'
+import { dirtyCount, getState, push, refresh, useStore } from '../lib/store'
+import { autoPostEmis } from '../pages/Emis'
+import { autoPostRecurring } from './Recurring'
+import { accLabel, daysUntil, Filters, nextDueOf, noFilters, today } from '../lib/utils'
+import { TXN_TYPES } from '../lib/types'
+import { useTableSort } from '../lib/tableSort'
+
+const groups: [string, [string, string, string][]][] = [
+  ['Overview', [['/home', '🏠', 'Home'], ['/', '📊', 'Dashboard'], ['/networth', '💎', 'Net worth'], ['/reports', '📈', 'Reports']]],
+  ['Money', [['/passbook', '📒', 'Passbook'], ['/transactions', '🔁', 'Transactions'], ['/cashflow', '💰', 'Income & expenses']]],
+  ['Accounts', [['/accounts', '🏦', 'Accounts & banks'], ['/cards', '💳', 'Cards'], ['/wealth', '🏧', 'FD / RD & investments']]],
+  ['Bills & EMIs', [['/bills', '📅', 'EMIs, bills & tracker']]],
+  ['Admin', [['/changes', '📝', 'Changes'], ['/family', '👨‍👩‍👧', 'Family']]],
+]
+
+const AUTO_KEY = 'passbook:autosave'
+const OPTIONS: [string, string][] = [['0', 'Manual'], ['10', 'Every 10s'], ['30', 'Every 30s'], ['60', 'Every 1m'], ['300', 'Every 5m'], ['custom', 'Custom…']]
+
+function AutoSave() {
+  const [mode, setMode] = useState(() => localStorage.getItem(AUTO_KEY) ?? '0')
+  const [custom, setCustom] = useState(() => localStorage.getItem(AUTO_KEY + ':custom') ?? '45')
+  const secs = mode === 'custom' ? Math.max(5, Number(custom) || 0) : Number(mode)
+  useEffect(() => { localStorage.setItem(AUTO_KEY, mode); localStorage.setItem(AUTO_KEY + ':custom', custom) }, [mode, custom])
+  useEffect(() => {
+    if (!secs) return
+    const id = setInterval(() => {
+      const st = getState()
+      if (!st.busy && dirtyCount(st) > 0) push()
+    }, secs * 1000)
+    return () => clearInterval(id)
+  }, [secs])
+  return (
+    <span className="row" title="Automatically save local changes to the cloud">
+      <select value={mode} onChange={e => setMode(e.target.value)}>
+        {OPTIONS.map(([v, l]) => <option key={v} value={v}>{v === '0' ? 'Auto-save: Manual' : l}</option>)}
+      </select>
+      {mode === 'custom' && <input type="number" min={5} style={{ width: 70 }} value={custom} onChange={e => setCustom(e.target.value)} aria-label="Seconds" />}
+      {mode === 'custom' && <span className="muted">sec</span>}
+    </span>
+  )
+}
+
+export function Layout() {
+  const { me, logout } = useAuth()
+  const s = useStore()
+  const n = dirtyCount(s)
+  const dueSoon = s.data.emis.filter(e => (e.status ?? 'active') === 'active' && e.paid < e.tenure && !(e.snooze && e.snooze > today()) && daysUntil(nextDueOf(e)) <= 3).length
+  const [open, setOpen] = useState(false)
+  useTableSort()
+  useEffect(() => { if (s.lastSync && !s.busy) autoPostEmis(s.data.emis); autoPostRecurring(s.data.recurring) }, [s.lastSync, s.busy, s.data.emis, s.data.recurring])
+  const loc = useLocation()
+  useEffect(() => setOpen(false), [loc.pathname])
+  return (
+    <div className="shell">
+      <aside className={`side ${open ? 'open' : ''}`}>
+        <div className="brand">{s.family?.name ?? 'Family Passbook'}</div>
+        <nav>{groups.map(([g, items]) => (
+          <div key={g} className="navgroup"><div className="navhead">{g}</div>
+            {items.map(([to, icon, label]) => <NavLink key={to} to={to} end={to === '/'}><span className="ico">{icon}</span>{label}</NavLink>)}
+          </div>))}</nav>
+        <div className="side-foot muted">{me?.name} ({me?.role})</div>
+      </aside>
+      {open && <div className="scrim" onClick={() => setOpen(false)} />}
+      <div className="content">
+      <header className="top">
+        <button className="burger ghost" aria-label="Menu" onClick={() => setOpen(o => !o)}>☰</button>
+        <strong className="mobile-title">{s.family?.name ?? 'Family Passbook'}</strong>
+        <div className="actions">
+          <span className="muted">
+            {s.lastSync ? `Synced ${new Date(s.lastSync).toLocaleTimeString()}` : 'Not synced'}
+          </span>
+          <button className="ghost" disabled={s.busy} onClick={() => refresh()}>🔄 Refresh</button>
+          <AutoSave />
+          <button disabled={s.busy || n === 0} onClick={() => push()}>
+            ☁ Update{n ? ` (${n})` : ''}
+          </button>
+          <button className="ghost" onClick={logout}>🚪 Logout</button>
+        </div>
+      </header>
+      {s.error && <div className="banner err">{s.error}</div>}
+      {dueSoon > 0 && <div className="banner"><NavLink to="/bills">⏰ {dueSoon} EMI / bill{dueSoon > 1 ? 's' : ''} due within 3 days or overdue — review</NavLink></div>}
+      {s.conflicts.length > 0 && <div className="banner err"><NavLink to="/changes">⚠ {s.conflicts.length} conflict{s.conflicts.length > 1 ? 's' : ''} with changes from someone else — review</NavLink></div>}
+      {n > 0 && <div className="banner">You have unsynced changes stored on this device. <NavLink to="/changes">Review them</NavLink>, then press Update to save to the cloud.</div>}
+      <main><Outlet /></main>
+      </div>
+    </div>
+  )
+}
+
+export function Card({ title, children, actions, id }: { title?: string; children: ReactNode; actions?: ReactNode; id?: string }) {
+  return (
+    <section className="panel" id={id}>
+      {(title || actions) && <div className="row between"><h3>{title}</h3>{actions}</div>}
+      {children}
+    </section>
+  )
+}
+
+export function Stat({ label, value, tone }: { label: string; value: string; tone?: 'good' | 'bad' }) {
+  return <div className={`stat ${tone ?? ''}`}><span>{label}</span><b>{value}</b></div>
+}
+
+export function FilterBar({ f, set }: { f: Filters; set: (f: Filters) => void }) {
+  const { data, members } = useStore()
+  const cats = [...new Set(data.txns.map(t => t.category).filter(Boolean))].sort()
+  const up = (k: keyof Filters) => (e: { target: { value: string } }) => set({ ...f, [k]: e.target.value })
+  const sel = (k: keyof Filters, label: string, opts: [string, string][]) => (
+    <label>{label}
+      <select value={f[k]} onChange={up(k)}>
+        <option value="">All</option>
+        {opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
+    </label>
+  )
+  const iso = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
+  const preset = (v: string) => {
+    const n = new Date(), day = (off: number) => iso(new Date(n.getFullYear(), n.getMonth(), n.getDate() + off))
+    const R: Record<string, [string, string]> = {
+      today: [day(0), day(0)], '7': [day(-6), day(0)], '30': [day(-29), day(0)],
+      month: [iso(new Date(n.getFullYear(), n.getMonth(), 1)), day(0)],
+      last: [iso(new Date(n.getFullYear(), n.getMonth() - 1, 1)), iso(new Date(n.getFullYear(), n.getMonth(), 0))],
+      year: [iso(new Date(n.getFullYear(), 0, 1)), day(0)], fy: [iso(new Date(n.getMonth() < 3 ? n.getFullYear() - 1 : n.getFullYear(), 3, 1)), day(0)],
+    }
+    const r = R[v]; set({ ...f, from: r?.[0] ?? '', to: r?.[1] ?? '' })
+  }
+  return (
+    <div className="filters">
+      <label>Period
+        <select value="" onChange={e => preset(e.target.value)}>
+          <option value="">Quick range…</option><option value="today">Today</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option>
+          <option value="month">This month</option><option value="last">Last month</option><option value="year">This calendar year</option><option value="fy">This financial year</option><option value="all">All time</option>
+        </select>
+      </label>
+      <label>From<input type="date" value={f.from} onChange={up('from')} /></label>
+      <label>To<input type="date" value={f.to} onChange={up('to')} /></label>
+      {sel('userId', 'Person', members.map(m => [m.uid, m.name]))}
+      {sel('bankId', 'Bank', data.banks.map(b => [b.id, b.name]))}
+      {sel('accountId', 'Account', data.accounts.map(a => [a.id, accLabel(a, data.banks)]))}
+      {sel('type', 'Type', [...TXN_TYPES, 'adjustment' as const].map(t => [t, t]))}
+      {sel('category', 'Category', cats.map(c => [c, c]))}
+      {sel('direction', 'Flow', [['in', 'Incoming'], ['out', 'Outgoing']])}
+      <label>Min ₹<input type="number" value={f.min} onChange={up('min')} /></label>
+      <label>Max ₹<input type="number" value={f.max} onChange={up('max')} /></label>
+      <label>Search<input value={f.text} onChange={up('text')} placeholder="note, tag…" /></label>
+      <button className="ghost" onClick={() => set(noFilters)}>Clear</button>
+    </div>
+  )
+}
+
+export const LIMITS: [string, string][] = [['10', 'Last 10'], ['25', 'Last 25'], ['50', 'Last 50'], ['100', 'Last 100'], ['0', 'All']]
+export function LimitSelect({ value, set }: { value: string; set: (v: string) => void }) {
+  return <select value={value} onChange={e => set(e.target.value)} title="How many rows to show">{LIMITS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+}

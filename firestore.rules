@@ -1,0 +1,76 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function profile(uid) { return get(/databases/$(db)/documents/users/$(uid)).data; }
+    function hasProfile() { return signedIn() && exists(/databases/$(db)/documents/users/$(request.auth.uid)); }
+    function myFamily() { return profile(request.auth.uid).familyKey; }
+    function isAdminOf(fk) {
+      return hasProfile() && myFamily() == fk && profile(request.auth.uid).role == 'admin';
+    }
+    function famExistsAfter(fk) { return existsAfter(/databases/$(db)/documents/families/$(fk)); }
+    function famCreatedByMe(fk) {
+      return famExistsAfter(fk)
+        && getAfter(/databases/$(db)/documents/families/$(fk)).data.createdBy == request.auth.uid;
+    }
+    function cfg() { return get(/databases/$(db)/documents/config/signup).data; }
+
+    // config/signup = { code: "<admin signup password>" }
+    // Created by hand in the console. Clients can never read or write it.
+    match /config/{d} { allow read, write: if false; }
+
+    // users/{uid}: profile. userKey == uid and never changes. familyKey links the user to a family.
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid
+        || (hasProfile() && myFamily() == resource.data.familyKey));
+
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'email', 'role', 'familyKey', 'userKey', 'code'])
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.userKey == uid
+        && request.resource.data.code == cfg().code
+        && famExistsAfter(request.resource.data.familyKey)
+        && (request.resource.data.role == 'member'
+            || (request.resource.data.role == 'admin' && famCreatedByMe(request.resource.data.familyKey)));
+
+      allow update: if signedIn() && request.resource.data.email == resource.data.email
+        && request.resource.data.userKey == resource.data.userKey
+        && !('code' in request.resource.data)
+        && (
+          // self: strip signup code / rename, or migrate to another (or newly created) family
+          (request.auth.uid == uid
+            && ((request.resource.data.familyKey == resource.data.familyKey
+                  && request.resource.data.role == resource.data.role)
+                || (famExistsAfter(request.resource.data.familyKey)
+                  && (request.resource.data.role == 'member'
+                      || (request.resource.data.role == 'admin' && famCreatedByMe(request.resource.data.familyKey))))))
+          // family admin manages members: role changes or moving to an existing family
+          || (isAdminOf(resource.data.familyKey) && famExistsAfter(request.resource.data.familyKey))
+        );
+
+      allow delete: if signedIn() && (request.auth.uid == uid || isAdminOf(resource.data.familyKey));
+    }
+
+    match /families/{fk} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn() && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.keys().hasOnly(['name', 'createdBy', 'createdAt'])
+        && getAfter(/databases/$(db)/documents/users/$(request.auth.uid)).data.familyKey == fk;
+      allow update: if isAdminOf(fk) && request.resource.data.createdBy == resource.data.createdBy;
+      allow delete: if isAdminOf(fk);
+
+      // Each doc holds a whole collection: { items: [...], rev: n }
+      // Viewers are read-only. Per-account sharing is enforced in the app (docs hold whole collections).
+      match /data/{docId} {
+        allow read: if hasProfile() && myFamily() == fk;
+        // Ledger docs (tx_YYYY) can only grow: posted entries are never deleted, corrections are reversal entries.
+        allow write: if hasProfile() && myFamily() == fk && profile(request.auth.uid).role != 'viewer'
+          && (!docId.matches('tx_.*') || resource == null
+              || request.resource.data.items.size() >= resource.data.items.size());
+        // Only the family admin can erase documents (the "Erase data" tool), for a fresh start.
+        allow delete: if isAdminOf(fk);
+      }
+    }
+  }
+}

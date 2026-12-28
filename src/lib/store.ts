@@ -1,0 +1,515 @@
+import { useMemo, useSyncExternalStore } from 'react'
+import { collection, deleteDoc, doc, getDoc, getDocs, query, runTransaction, where } from 'firebase/firestore/lite'
+import { db } from './firebase'
+import { perm, Perm } from './access'
+import type { Account, Bank, Data, Emi, EmiRevision, Family, Investment, Member, Txn } from './types'
+
+import { checkIntegrity } from './integrity'
+import { dueAt, emiFor, monthsToClear } from './utils'
+type ListKey = 'banks' | 'accounts' | 'emis' | 'recurring' | 'investments' | 'deposits' | 'people'
+
+export type Coll = keyof Data
+export interface Conflict { coll: Coll; id: string; mine: unknown | null; theirs: unknown | null }
+export interface Change { coll: Coll; id: string; kind: 'added' | 'changed' | 'removed'; item: unknown; before?: unknown }
+export interface ChangeLog { at: number; changes: Change[] }
+const COLLS: Coll[] = ['banks', 'accounts', 'txns', 'emis', 'recurring', 'investments', 'deposits', 'people']
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+const byId = (l: unknown[]) => new Map((l as { id: string }[]).map(x => [x.id, x]))
+
+/** What changed going from `from` to `to`. */
+export function diffData(from: Data, to: Data): Change[] {
+  const out: Change[] = []
+  for (const c of COLLS) {
+    const a = byId(from[c] as unknown[]), b = byId(to[c] as unknown[])
+    b.forEach((v, id) => { const o = a.get(id); if (!o) out.push({ coll: c, id, kind: 'added', item: v }); else if (!same(o, v)) out.push({ coll: c, id, kind: 'changed', item: v, before: o }) })
+    a.forEach((v, id) => { if (!b.has(id)) out.push({ coll: c, id, kind: 'removed', item: v }) })
+  }
+  return out
+}
+
+interface State {
+  uid: string | null
+  role: Member['role']
+  familyKey: string | null
+  family: Family | null
+  data: Data
+  members: Member[]
+  rev: Record<string, number> // remote revision each doc was loaded at
+  dirty: Record<string, boolean> // docs changed locally, not yet pushed
+  base: Data // copy of the cloud data as last synced; local changes are diffed against it
+  incoming: ChangeLog | null // what the last refresh brought in
+  conflicts: Conflict[]
+  lastSync: number | null
+  busy: boolean
+  error: string
+}
+
+const emptyData = (): Data => ({ banks: [], accounts: [], txns: [], emis: [], recurring: [], investments: [], deposits: [], people: [] })
+const empty = (): State => ({
+  uid: null, role: 'member', familyKey: null, family: null, data: emptyData(), members: [], rev: {}, dirty: {}, base: emptyData(), incoming: null, conflicts: [], lastSync: null, busy: false, error: '',
+})
+
+let state: State = empty()
+const subs = new Set<() => void>()
+
+function set(p: Partial<State>) {
+  state = { ...state, ...p }
+  if (state.uid) {
+    const { data, members, rev, dirty, lastSync, family, base, incoming, conflicts } = state
+    localStorage.setItem(`passbook:${state.uid}:${state.familyKey}`, JSON.stringify({ data, members, rev, dirty, lastSync, family, base, incoming, conflicts }))
+  }
+  subs.forEach(f => f())
+}
+
+const useRaw = () => useSyncExternalStore(cb => { subs.add(cb); return () => { subs.delete(cb) } }, () => state)
+
+const myPerm = (a: Account | undefined): Perm => (a ? perm(a, state.uid ?? '', state.role) : 'none')
+
+/** State as seen by the signed-in user: accounts they can't view (and their transactions) are hidden. */
+export function useStore(): State {
+  const s = useRaw()
+  return useMemo(() => {
+    const visible = new Set(s.data.accounts.filter(a => perm(a, s.uid ?? '', s.role) !== 'none').map(a => a.id))
+    const data: Data = {
+      ...s.data,
+      accounts: s.data.accounts.filter(a => visible.has(a.id)).sort((a, b) =>
+        (s.members.find(m => m.uid === a.userId)?.name ?? '').localeCompare(s.members.find(m => m.uid === b.userId)?.name ?? '') ||
+        (s.data.banks.find(x => x.id === a.bankId)?.name ?? '').localeCompare(s.data.banks.find(x => x.id === b.bankId)?.name ?? '') ||
+        a.name.localeCompare(b.name)),
+      txns: s.data.txns.filter(t => visible.has(t.accountId)),
+      emis: s.data.emis.filter(e => !e.accountId || visible.has(e.accountId) || e.userId === s.uid || s.role === 'admin'),
+    }
+    const detail = new Map(s.data.people.map(p => [p.id, p]))
+    const users = s.members.map(m => ({ ...m, details: detail.get(m.uid) }))
+    const people: Member[] = s.data.people.filter(p => !s.members.some(m => m.uid === p.id))
+      .map(p => ({ uid: p.id, name: p.name, email: '', role: 'member', familyKey: s.familyKey ?? '', userKey: p.id, managed: true, details: p }))
+    return { ...s, data, members: [...users, ...people] }
+  }, [s])
+}
+
+/** Permission lookup for one account, for the signed-in user. */
+export function useAccess() {
+  const s = useRaw()
+  return useMemo(() => (accountId: string): Perm => myPerm(s.data.accounts.find(a => a.id === accountId)), [s])
+}
+
+const deny = (msg: string) => { set({ error: msg }); return false }
+const canWrite = () => state.role !== 'viewer' || deny('Your role is read-only.')
+
+export const getState = () => state
+export const dirtyCount = (s: State) => Object.keys(s.dirty).length
+export const newId = () => crypto.randomUUID()
+const clean = <T,>(v: T): T => JSON.parse(JSON.stringify(v))
+const txDoc = (date: string) => `tx_${date.slice(0, 4)}`
+
+/** Load the local cache for this user. Hits Firestore only when no cache exists. */
+export async function init(uid: string, familyKey: string, role: Member['role'] = 'member') {
+  const raw = localStorage.getItem(`passbook:${uid}:${familyKey}`)
+  state = empty()
+  state.uid = uid
+  state.familyKey = familyKey
+  state.role = role
+  if (raw) {
+    const c = JSON.parse(raw)
+    state = { ...state, ...c, data: { ...emptyData(), ...c.data }, base: { ...emptyData(), ...(c.base ?? c.data) }, conflicts: c.conflicts ?? [], uid, familyKey, role, busy: false, error: '' }
+    subs.forEach(f => f())
+  } else {
+    subs.forEach(f => f())
+    await refresh(true)
+  }
+}
+
+export function reset() {
+  state = empty()
+  subs.forEach(f => f())
+}
+
+/** Pull everything from Firestore (data docs + family members + family doc). */
+export async function refresh(force = false) {
+  if (!state.uid) return
+  set({ busy: true, error: '' })
+  try {
+    const fk = state.familyKey!
+    const [snap, mem, fam] = await Promise.all([
+      getDocs(collection(db, 'families', fk, 'data')),
+      getDocs(query(collection(db, 'users'), where('familyKey', '==', fk))),
+      getDoc(doc(db, 'families', fk)),
+    ])
+    const data = emptyData()
+    const rev: Record<string, number> = {}
+    snap.forEach(d => {
+      const { items = [], rev: r = 0 } = d.data() as { items: unknown[]; rev: number }
+      rev[d.id] = r
+      if (d.id.startsWith('tx_')) data.txns.push(...(items as Txn[]))
+      else if (d.id in data) (data as unknown as Record<string, unknown[]>)[d.id].push(...items)
+    })
+    const members = mem.docs.map(m => ({ uid: m.id, ...(m.data() as Omit<Member, 'uid'>) }))
+    const family = fam.exists() ? ({ id: fk, ...(fam.data() as Omit<Family, 'id'>) }) : null
+    // three-way merge by id: remote wins unless I changed the same item locally
+    const incoming = diffData(state.base, data)
+    const mine = diffData(state.base, state.data)
+    const merged = emptyData() as unknown as Record<Coll, { id: string }[]>
+    const conflicts: Conflict[] = [...state.conflicts.filter(c => mine.some(m => m.coll === c.coll && m.id === c.id) && !same(c.mine, (byId(data[c.coll] as unknown[]).get(c.id) ?? null)))]
+    const dirty: Record<string, boolean> = { ...state.dirty }
+    for (const c of COLLS) {
+      const remote = byId(data[c] as unknown[]) as Map<string, { id: string }>
+      const local = byId(state.data[c] as unknown[]) as Map<string, { id: string }>
+      const out = new Map(remote)
+      for (const m of mine.filter(x => x.coll === c)) {
+        if (same(remote.get(m.id) ?? null, local.get(m.id) ?? null)) continue // identical on both sides: nothing to merge
+        const theirs = incoming.find(x => x.coll === c && x.id === m.id)
+        if (theirs && !same(theirs.kind === 'removed' ? null : theirs.item, local.get(m.id) ?? null)) {
+          if (!conflicts.some(k => k.coll === c && k.id === m.id)) conflicts.push({ coll: c, id: m.id, mine: local.get(m.id) ?? null, theirs: remote.get(m.id) ?? null })
+        }
+        if (m.kind === 'removed') out.delete(m.id); else out.set(m.id, local.get(m.id)!)
+        dirty[c === 'txns' ? `tx_${(m.item as Txn).date.slice(0, 4)}` : c] = true
+      }
+      merged[c] = [...out.values()]
+    }
+    const seen = new Set<string>()
+    const keepDirty: Record<string, boolean> = {}
+    Object.keys(dirty).forEach(k => { if (dirty[k] && !seen.has(k)) keepDirty[k] = true })
+    set({ data: merged as unknown as Data, base: clean(data), incoming: { at: Date.now(), changes: incoming }, conflicts, members, family, rev, dirty: keepDirty, lastSync: Date.now(), busy: false })
+  } catch (e) {
+    set({ busy: false, error: (e as Error).message })
+  }
+}
+
+/** Push only the changed collection docs (1 transaction per dirty doc). */
+export async function push() {
+  const ids = Object.keys(state.dirty)
+  if (!ids.length) return
+  set({ busy: true, error: '' })
+  const rev = { ...state.rev }
+  const dirty = { ...state.dirty }
+  try {
+    for (const id of ids) {
+      const items = id.startsWith('tx_')
+        ? state.data.txns.filter(t => txDoc(t.date) === id)
+        : (state.data as unknown as Record<string, unknown[]>)[id]
+      const ref = doc(db, 'families', state.familyKey!, 'data', id)
+      const newRev = await runTransaction(db, async tx => {
+        const snap = await tx.get(ref)
+        const remote = snap.exists() ? (snap.data().rev as number) : 0
+        if (remote !== (rev[id] ?? 0)) throw new Error(`Someone else saved "${id}" meanwhile. Press Refresh — your changes are kept and merged, then Update again.`)
+        tx.set(ref, { items: clean(items), rev: remote + 1, updatedAt: Date.now() })
+        return remote + 1
+      })
+      rev[id] = newRev
+      delete dirty[id]
+    }
+    set({ rev, dirty, base: Object.keys(dirty).length ? state.base : clean(state.data), conflicts: Object.keys(dirty).length ? state.conflicts : [], lastSync: Date.now(), busy: false })
+  } catch (e) {
+    set({ rev, dirty, busy: false, error: (e as Error).message })
+  }
+}
+
+/** Replace (or delete, with null) one item by id and mark its document unsaved. */
+export function setItem(coll: Coll, id: string, item: unknown | null) {
+  if (!canWrite()) return
+  const old = (state.data[coll] as { id: string }[]).find(x => x.id === id) as Txn | undefined
+  const list = (state.data[coll] as { id: string }[]).filter(x => x.id !== id)
+  const data = { ...state.data, [coll]: item ? [...list, item as { id: string }] : list }
+  const ref = (item ?? old) as Txn | undefined
+  const key = coll === 'txns' ? `tx_${(ref?.date ?? '').slice(0, 4)}` : coll
+  const dirty = { ...state.dirty, [key]: true }
+  if (coll === 'txns' && old && item && old.date.slice(0, 4) !== (item as Txn).date.slice(0, 4)) dirty[`tx_${old.date.slice(0, 4)}`] = true
+  set({ data, dirty, conflicts: state.conflicts.filter(k => !(k.coll === coll && k.id === id)) })
+}
+
+export function ackIncoming(coll: Coll, id: string) {
+  if (state.incoming) set({ incoming: { ...state.incoming, changes: state.incoming.changes.filter(c => !(c.coll === coll && c.id === id)) } })
+}
+
+export function resolveConflict(c: Conflict, pick: 'mine' | 'theirs') {
+  let data = state.data
+  if (pick === 'theirs') {
+    const list = (data[c.coll] as { id: string }[]).filter(x => x.id !== c.id)
+    const next = c.theirs ? [...list, c.theirs as { id: string }] : list
+    data = { ...data, [c.coll]: next }
+  }
+  set({ data, conflicts: state.conflicts.filter(k => !(k.coll === c.coll && k.id === c.id)) })
+}
+
+/** Throw away one pending local change and go back to the last synced version. */
+export function revertChange(ch: Change) {
+  const list = (state.data[ch.coll] as { id: string }[]).filter(x => x.id !== ch.id)
+  const next = ch.kind === 'added' ? list : [...list, (ch.kind === 'changed' ? ch.before : ch.item) as { id: string }]
+  const data = { ...state.data, [ch.coll]: next }
+  set({ data, dirty: diffData(state.base, data).length ? state.dirty : {}, conflicts: state.conflicts.filter(k => !(k.coll === ch.coll && k.id === ch.id)) })
+}
+
+export function upsert<K extends ListKey>(k: K, item: Data[K][number]) {
+  if (!canWrite()) return
+  const list = state.data[k] as { id: string }[]
+  const i = list.findIndex(x => x.id === item.id)
+  if (k === 'accounts') {
+    const old = state.data.accounts.find(a => a.id === item.id)
+    if (old && myPerm(old) !== 'edit') { deny('You only have read access to this account.'); return }
+    // ownership and sharing only change through handover()/setSharing()
+    if (old && state.data.txns.some(t => t.accountId === old.id) && (item as Account).opening !== old.opening) { deny('Opening balance is locked once an account has transactions — use Adjust balance.'); item = { ...(item as Account), opening: old.opening } as Data[K][number] }
+    if (old) item = { ...(item as Account), userId: old.userId, access: old.access, shared: old.shared, history: old.history } as Data[K][number]
+  }
+  const next = i >= 0 ? list.map(x => (x.id === item.id ? item : x)) : [...list, item]
+  set({ data: { ...state.data, [k]: next }, dirty: { ...state.dirty, [k]: true } })
+}
+
+export function remove(k: ListKey, id: string) {
+  if (!canWrite()) return
+  if (k === 'accounts' && state.data.txns.some(t => t.accountId === id)) { deny('This account has transactions — close it instead; its passbook and history are kept.'); return }
+  if (k === 'banks' && state.data.accounts.some(a => a.bankId === id)) { deny('This bank still has accounts (active or closed) — its history is kept.'); return }
+  if (k === 'accounts') {
+    const a = state.data.accounts.find(x => x.id === id)
+    if (a && !isOwnerOrAdmin(a)) { deny('Only the owner or a family admin can delete this account.'); return }
+  }
+  const list = state.data[k] as { id: string }[]
+  set({ data: { ...state.data, [k]: list.filter(x => x.id !== id) }, dirty: { ...state.dirty, [k]: true } })
+}
+
+const balanceOf = (accountId: string) => {
+  const a = state.data.accounts.find(x => x.id === accountId)
+  return state.data.txns.reduce((s, t) => (t.accountId === accountId ? s + (t.direction === 'in' ? t.amount : -t.amount) : s), a?.opening ?? 0)
+}
+/** Savings and current accounts can't go negative (loans and cards are the ones that carry a debt). */
+export const wouldOverdraw = (accountId: string, amount: number) => {
+  const a = state.data.accounts.find(x => x.id === accountId)
+  return !!a && (a.type === 'savings' || a.type === 'current') && balanceOf(accountId) - amount < -0.005
+}
+const overdrawMsg = (accountId: string, amount: number) => {
+  const a = state.data.accounts.find(x => x.id === accountId)
+  return `Not enough balance in ${a?.name ?? 'this account'}: it has ${balanceOf(accountId).toLocaleString('en-IN')} and ${amount.toLocaleString('en-IN')} is needed. Add money first (income or transfer).`
+}
+
+export function upsertTxn(t: Txn): boolean {
+  if (!canWrite()) return false
+  const acc = state.data.accounts.find(a => a.id === t.accountId)
+  if (acc && myPerm(acc) !== 'edit') { deny('You only have read access to this account.'); return false }
+  const old = state.data.txns.find(x => x.id === t.id)
+  if (!old && t.direction === 'out' && !t.tags.includes('recurring') && wouldOverdraw(t.accountId, t.amount)) { deny(overdrawMsg(t.accountId, t.amount)); return false }
+  // a transaction always belongs to the person who owns its account
+  if (acc) t = { ...t, userId: acc.userId }
+  const nowIso = new Date().toISOString()
+  if (old) {
+    const locked = (['amount', 'date', 'accountId', 'direction', 'type'] as const).filter(k => old[k] !== t[k])
+    if (locked.length) { deny('A posted transaction can\'t be changed — reverse it and enter the correct one. History is never rewritten.'); return false }
+    const log = [...(old.log ?? [])]
+    ;([['Category', old.category, t.category], ['Note', old.note, t.note], ['Tags', old.tags.join(','), t.tags.join(',')]] as const).forEach(([field, from, to]) => { if (from !== to) log.push({ at: nowIso, by: state.uid ?? '', field, from, to }) })
+    t = { ...t, log, reversalOf: old.reversalOf, reversedBy: old.reversedBy }
+  }
+  t = { ...t, createdAt: old?.createdAt ?? t.createdAt ?? nowIso, updatedAt: nowIso }
+  const txns = old ? state.data.txns.map(x => (x.id === t.id ? t : x)) : [...state.data.txns, t]
+  const dirty = { ...state.dirty, [txDoc(t.date)]: true }
+  if (old) dirty[txDoc(old.date)] = true
+  set({ data: { ...state.data, txns }, dirty })
+  return true
+}
+
+/** Banking rule: posted entries are never deleted. Use reverseTxn() to correct one. */
+export function removeTxn(_id: string) { deny('Posted transactions are never deleted. Use Reverse to correct one; the history is kept.') }
+
+export function reverseTxn(id: string, reason: string) {
+  const first = state.data.txns.find(x => x.id === id)
+  if (!first) return
+  const group = first.transferId ? state.data.txns.filter(x => x.transferId === first.transferId) : [first]
+  const nowIso = new Date().toISOString(), date = nowIso.slice(0, 10)
+  for (const old of group) {
+    const acc = state.data.accounts.find(a => a.id === old.accountId)
+    if (acc && myPerm(acc) !== 'edit') { deny('You only have read access to the account(s) involved.'); return }
+    if (acc?.closedOn) { deny('An account involved is closed.'); return }
+    if (old.reversedBy || old.reversalOf) { deny('This entry is already reversed (or is itself a reversal).'); return }
+  }
+  if (!canWrite()) return
+  let txns = state.data.txns
+  const dirty = { ...state.dirty, [txDoc(date)]: true }
+  for (const old of group) {
+    const rid = `rev-${old.id}`
+    const rev: Txn = { ...old, id: rid, date, direction: old.direction === 'in' ? 'out' : 'in', note: `Reversal of ${old.date} ${old.category || old.type}: ${reason}`, tags: ['reversal'], reversalOf: old.id, reversedBy: undefined, log: undefined, createdAt: nowIso, updatedAt: nowIso }
+    const orig: Txn = { ...old, reversedBy: rid, log: [...(old.log ?? []), { at: nowIso, by: state.uid ?? '', field: 'Reversed', from: '', to: reason }] }
+    txns = txns.map(x => (x.id === old.id ? orig : x)).concat(rev)
+    dirty[txDoc(old.date)] = true
+  }
+  set({ data: { ...state.data, txns }, dirty })
+}
+
+/** Move money between two accounts: two linked entries that don't count as income or spending. */
+export function postTransfer(fromId: string, toId: string, amount: number, date: string, note: string) {
+  const f = state.data.accounts.find(x => x.id === fromId), t = state.data.accounts.find(x => x.id === toId)
+  if (!f || !t || fromId === toId) { deny('Pick two different accounts.'); return false }
+  if (!(amount > 0)) { deny('Enter an amount above zero.'); return false }
+  if (f.closedOn || t.closedOn) { deny('A closed account can\'t be used.'); return false }
+  if (wouldOverdraw(fromId, amount)) { deny(overdrawMsg(fromId, amount)); return false }
+  if (myPerm(f) !== 'edit' || myPerm(t) !== 'edit') { deny('You need edit access to both accounts.'); return false }
+  if (!canWrite()) return false
+  const nowIso = new Date().toISOString(), tid = newId()
+  const mk = (a: Account, dir: 'in' | 'out', other: Account): Txn => ({ id: newId(), accountId: a.id, userId: a.userId, date, amount, direction: dir, type: 'transfer', category: 'Transfer', note: `${dir === 'out' ? 'To' : 'From'} ${other.name}${note ? ': ' + note : ''}`, tags: ['transfer'], transferId: tid, createdAt: nowIso, updatedAt: nowIso })
+  set({ data: { ...state.data, txns: [...state.data.txns, mk(f, 'out', t), mk(t, 'in', f)] }, dirty: { ...state.dirty, [txDoc(date)]: true } })
+  return true
+}
+
+/** Reconcile with the bank: posts an adjustment entry for the difference; nothing in the past is altered. */
+export function adjustBalance(accountId: string, actual: number, date: string, reason: string) {
+  const a = state.data.accounts.find(x => x.id === accountId)
+  if (!a || !canWrite()) return
+  if (myPerm(a) !== 'edit') { deny('You only have read access to this account.'); return }
+  if (a.closedOn) { deny('This account is closed.'); return }
+  const current = state.data.txns.reduce((s, t) => (t.accountId === accountId ? s + (t.direction === 'in' ? t.amount : -t.amount) : s), a.opening)
+  const diff = Math.round((actual - current) * 100) / 100
+  if (!diff) return
+  const nowIso = new Date().toISOString()
+  const t: Txn = { id: newId(), accountId, userId: a.userId, date, amount: Math.abs(diff), direction: diff > 0 ? 'in' : 'out', type: 'adjustment', category: 'Balance adjustment', note: `Reconciled to ${actual}: ${reason}`, tags: ['adjustment'], createdAt: nowIso, updatedAt: nowIso }
+  const log = [...(a.log ?? []), { date, field: 'Balance adjusted', from: String(current), to: `${actual} (${reason})` }]
+  set({ data: { ...state.data, txns: [...state.data.txns, t], accounts: state.data.accounts.map(x => (x.id === accountId ? { ...x, log } : x)) }, dirty: { ...state.dirty, [txDoc(date)]: true, accounts: true } })
+}
+
+const isOwnerOrAdmin = (a: Account) => state.role === 'admin' || a.userId === state.uid
+
+function patchAccount(id: string, fn: (a: Account) => Account) {
+  const a = state.data.accounts.find(x => x.id === id)
+  if (!a) return
+  if (!isOwnerOrAdmin(a)) { deny('Only the owner or a family admin can change ownership and sharing.'); return }
+  if (!canWrite()) return
+  set({ data: { ...state.data, accounts: state.data.accounts.map(x => (x.id === id ? fn(x) : x)) }, dirty: { ...state.dirty, accounts: true } })
+}
+
+/** Transfer an account (and, optionally, its transactions' person) to another member. */
+export function handover(id: string, toUid: string, moveTxns: boolean) {
+  const from = state.data.accounts.find(a => a.id === id)?.userId ?? ''
+  patchAccount(id, a => ({
+    ...a, userId: toUid,
+    history: [...(a.history ?? []), { date: new Date().toISOString().slice(0, 10), from, to: toUid, by: state.uid ?? '' }],
+  }))
+  if (moveTxns && state.data.accounts.find(a => a.id === id)?.userId === toUid) {
+    const touched = new Set<string>()
+    const txns = state.data.txns.map(t => {
+      if (t.accountId !== id || t.userId === toUid) return t
+      touched.add(txDoc(t.date))
+      return { ...t, userId: toUid }
+    })
+    const dirty = { ...state.dirty }
+    touched.forEach(d => { dirty[d] = true })
+    set({ data: { ...state.data, txns }, dirty })
+  }
+}
+
+export function setSharing(id: string, access: Account['access'], shared: Account['shared']) {
+  patchAccount(id, a => ({ ...a, access, shared }))
+}
+
+export function setMembers(members: Member[]) { set({ members }) }
+export function setFamily(family: Family | null) { set({ family }) }
+
+export type { Account, Bank, Emi, Investment }
+
+/** Apply the automatic fixes from checkIntegrity() and mark every changed document for saving. */
+export function repairData() {
+  if (!canWrite()) return
+  const { fixed } = checkIntegrity(state.data, state.members)
+  const dirty = { ...state.dirty }
+  ;(['banks', 'accounts', 'emis', 'recurring', 'investments', 'deposits', 'people'] as const).forEach(k => {
+    if (JSON.stringify(fixed[k]) !== JSON.stringify(state.data[k])) dirty[k] = true
+  })
+  const before = new Map(state.data.txns.map(t => [t.id, t]))
+  fixed.txns.forEach(t => { const o = before.get(t.id); if (o && JSON.stringify(o) !== JSON.stringify(t)) dirty[txDoc(t.date)] = true })
+  set({ data: fixed, dirty })
+}
+
+/** Outstanding principal of a loan account (0 when cleared or not a loan). */
+export const loanOutstanding = (loanId: string) => Math.abs(balanceOf(loanId))
+/** Direction that reduces a loan's debt (older loans were entered with a positive opening balance). */
+const repayDir = (loanId: string): 'in' | 'out' => (balanceOf(loanId) <= 0 ? 'in' : 'out')
+
+/**
+ * Posts one EMI instalment: the full EMI leaves the paying (savings) account, and the principal part
+ * is credited to the loan account (interest for the month = outstanding × rate / 12).
+ * Returns false (nothing posted) if the paying account can't cover it.
+ */
+export function postEmi(x: Emi, k: number, due: string, auto: boolean): boolean {
+  const pay = x.accountId ? state.data.accounts.find(a => a.id === x.accountId) : undefined
+  const loan = x.loanAccountId ? state.data.accounts.find(a => a.id === x.loanAccountId) : undefined
+  if (pay && wouldOverdraw(pay.id, x.monthly)) { deny(`EMI ${k} of ${x.title} not paid: ${overdrawMsg(pay.id, x.monthly)}`); return false }
+  const id = auto ? `emi-${x.id}-${k}` : newId()
+  let split: { principal: number; interest: number } | undefined
+  if (loan && !loan.closedOn) {
+    const out = loanOutstanding(loan.id)
+    if (out > 0) {
+      const interest = Math.min(Math.round(out * (loan.rate ?? x.rate) / 1200 * 100) / 100, x.monthly)
+      split = { principal: Math.min(out, Math.round((x.monthly - interest) * 100) / 100), interest }
+    }
+  }
+  const note = `EMI ${k}/${x.tenure}${auto ? ' (auto)' : ''}${split ? ` · principal ${split.principal}, interest ${split.interest}` : ''}`
+  if (pay && !upsertTxn({ id, accountId: pay.id, userId: pay.userId, date: due, amount: x.monthly, direction: 'out', type: 'emi', category: x.title, note, tags: auto ? ['emi', 'auto'] : ['emi'], transferId: split ? id : undefined })) return false
+  if (loan && split && split.principal > 0) upsertTxn({ id: `emip-${id}`, accountId: loan.id, userId: loan.userId, date: due, amount: split.principal, direction: repayDir(loan.id), type: 'transfer', category: x.title, note: `Principal repaid by EMI ${k}/${x.tenure} from ${pay?.name ?? 'cash'}`, tags: ['emi-principal'], transferId: pay ? id : undefined, emiSplit: split })
+  return true
+}
+
+/** Records instalments whose due date has already passed as paid history on the loan only (savings are not touched). */
+export function backfillEmi(x: Emi, loan: Account, principal: number, count: number) {
+  const dir = repayDir(loan.id)
+  let bal = principal
+  for (let k = 1; k <= count && bal > 0; k++) {
+    const interest = Math.min(Math.round(bal * x.rate / 1200 * 100) / 100, x.monthly)
+    const pr = Math.min(bal, Math.round((x.monthly - interest) * 100) / 100)
+    upsertTxn({ id: `emih-${x.id}-${k}`, accountId: loan.id, userId: loan.userId, date: dueAt(x, k - 1), amount: pr, direction: dir, type: 'transfer', category: x.title, note: `EMI ${k}/${x.tenure} paid (past due date) · principal ${pr}, interest ${interest}`, tags: ['emi-principal', 'historical'], emiSplit: { principal: pr, interest } })
+    bal -= pr
+  }
+}
+
+/** Returns the EMI with a revision entry appended (the opening entry is added if missing). */
+export function withRevision(prev: Emi | null, next: Emi, kind: EmiRevision['kind'], date: string, extra: Partial<EmiRevision> = {}): Emi {
+  const hist = [...(prev?.revisions ?? next.revisions ?? [])]
+  if (kind === 'opening') return { ...next, revisions: [{ date, kind, emi: next.monthly, tenure: next.tenure, outstanding: next.principal, note: 'Opening EMI', ...extra }] }
+  if (!hist.length && prev) hist.push({ date: prev.startDate, kind: 'opening', emi: prev.monthly, tenure: prev.tenure, outstanding: prev.principal, note: 'Opening EMI' })
+  return { ...next, revisions: [...hist, { date, kind, emi: next.monthly, tenure: next.tenure, ...extra }] }
+}
+
+/** Part-payment (prepayment): reduces the principal now; either shortens the tenure or lowers the EMI. */
+export function prepayLoan(loanId: string, payFromId: string, amount: number, date: string, mode: 'tenure' | 'emi') {
+  const loan = state.data.accounts.find(a => a.id === loanId), pay = state.data.accounts.find(a => a.id === payFromId)
+  const emi = state.data.emis.find(e => e.loanAccountId === loanId && (e.status ?? 'active') !== 'closed')
+  if (!loan || !pay) return deny('Pick the account the part-payment comes from.')
+  const out = loanOutstanding(loanId)
+  if (!(amount > 0) || amount > out) return deny(`Enter an amount between 1 and the outstanding ${out.toLocaleString('en-IN')}.`)
+  if (wouldOverdraw(payFromId, amount)) return deny(overdrawMsg(payFromId, amount))
+  const id = newId()
+  const ok = upsertTxn({ id, accountId: pay.id, userId: pay.userId, date, amount, direction: 'out', type: 'emi', category: 'Loan part-payment', note: `Part-payment to ${loan.name}`, tags: ['prepayment'], transferId: id })
+  if (!ok) return false
+  upsertTxn({ id: `emip-${id}`, accountId: loan.id, userId: loan.userId, date, amount, direction: repayDir(loan.id), type: 'transfer', category: 'Loan part-payment', note: `Part-payment from ${pay.name}`, tags: ['prepayment'], transferId: id, emiSplit: { principal: amount, interest: 0 } })
+  const left = out - amount
+  let change = `Part-payment ${amount}`
+  if (emi) {
+    const rate = loan.rate ?? emi.rate, remaining = Math.max(1, emi.tenure - emi.paid)
+    let next = emi
+    if (left <= 0) next = { ...emi, status: 'closed', paid: emi.tenure }
+    else if (mode === 'tenure') { const n = monthsToClear(left, rate, emi.monthly); if (isFinite(n)) next = { ...emi, tenure: emi.paid + n } }
+    else next = { ...emi, monthly: Math.max(1, Math.round(emiFor(left, rate, remaining))) }
+    change += mode === 'tenure' ? ` · tenure ${emi.tenure}→${next.tenure}` : ` · EMI ${emi.monthly}→${next.monthly}`
+    upsert('emis', withRevision(emi, next, 'part-payment', date, { prepaid: amount, outstanding: left, note: mode === 'tenure' ? 'EMI kept, tenure shortened' : 'Tenure kept, EMI lowered' }))
+  }
+  upsert('accounts', { ...loan, log: [...(loan.log ?? []), { date, field: 'Part-payment', from: String(out), to: `${left} outstanding (${change})` }] })
+  return true
+}
+
+/**
+ * Admin only: permanently erases data for a fresh start. 'transactions' clears every ledger entry (accounts stay, balances return to opening);
+ * 'finance' also clears banks, accounts, EMIs, recurring, investments and deposits (family members are kept).
+ */
+export async function wipeData(scope: 'transactions' | 'finance') {
+  if (state.role !== 'admin' || !state.familyKey) return deny('Only the family admin can erase data.')
+  set({ busy: true, error: '' })
+  try {
+    const colls: Coll[] = scope === 'finance' ? ['banks', 'accounts', 'emis', 'recurring', 'investments', 'deposits'] : []
+    const snap = await getDocs(collection(db, 'families', state.familyKey, 'data'))
+    const kill = snap.docs.map(d => d.id).filter(id => id.startsWith('tx_') || (colls as string[]).includes(id))
+    for (const id of kill) await deleteDoc(doc(db, 'families', state.familyKey, 'data', id))
+    const data = { ...state.data, txns: [] as Txn[] } as Data
+    colls.forEach(c => { (data as unknown as Record<string, unknown[]>)[c] = [] })
+    const rev = { ...state.rev }
+    kill.forEach(id => delete rev[id])
+    const dirty = Object.fromEntries(Object.entries(state.dirty).filter(([k]) => !kill.includes(k)))
+    set({ data, base: clean(data), rev, dirty, conflicts: [], incoming: null, lastSync: Date.now(), busy: false })
+    return true
+  } catch (e) {
+    set({ busy: false, error: (e as Error).message })
+    return false
+  }
+}

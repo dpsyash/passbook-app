@@ -1,0 +1,77 @@
+import { FormEvent, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { FamilyChoice, useAuth } from '../lib/auth'
+import { configured } from '../lib/firebase'
+
+function Setup() {
+  return configured ? null : (
+    <p className="err">
+      Firebase is not configured. Copy <code>.env.example</code> to <code>.env</code> and fill in
+      the web app's apiKey and appId (Firebase console → Project settings → Your apps).
+    </p>
+  )
+}
+
+export function FamilyPicker({ value, onChange }: { value: FamilyChoice; onChange: (c: FamilyChoice) => void }) {
+  return (
+    <div className="picker">
+      <div className="seg" role="tablist">
+        <button type="button" className={value.mode === 'new' ? 'on' : ''} onClick={() => onChange({ mode: 'new', name: '' })}>＋ New family</button>
+        <button type="button" className={value.mode === 'join' ? 'on' : ''} onClick={() => onChange({ mode: 'join', key: '' })}>🔑 Join with key</button>
+      </div>
+      {value.mode === 'new'
+        ? <input placeholder="Family name (e.g. Devaraju family)" value={value.name} onChange={e => onChange({ mode: 'new', name: e.target.value })} required />
+        : <input placeholder="Paste family key" value={value.key} onChange={e => onChange({ mode: 'join', key: e.target.value })} required />}
+    </div>
+  )
+}
+
+export function Login() {
+  const { login } = useAuth()
+  const nav = useNavigate()
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    try { await login(email, password); nav('/') } catch (err) { setError((err as Error).message) }
+  }
+  return (
+    <form className="card auth" onSubmit={submit}>
+      <h2>Login</h2><Setup />
+      <input type="email" placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} required />
+      <input type="password" placeholder="Password" value={password} onChange={e => setPassword(e.target.value)} required />
+      {error && <p className="err">{error}</p>}
+      <button>Login</button>
+      <p>New here? <Link to="/signup">Sign up</Link></p>
+    </form>
+  )
+}
+
+export function Signup() {
+  const { signup } = useAuth()
+  const nav = useNavigate()
+  const [f, setF] = useState({ name: '', email: '', password: '', code: '' })
+  const [params] = useSearchParams()
+  const [choice, setChoice] = useState<FamilyChoice>(params.get('family') ? { mode: 'join', key: params.get('family')! } : { mode: 'new', name: '' })
+  const [error, setError] = useState('')
+  const up = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    if (f.password.length < 10) return setError('Password must be at least 10 characters')
+    try { await signup(f.name, f.email, f.password, f.code, choice); nav('/') } catch (err) { setError((err as Error).message) }
+  }
+  return (
+    <form className="card auth" onSubmit={submit}>
+      <h2>Sign up</h2><Setup />
+      <input placeholder="Your name" value={f.name} onChange={up('name')} required />
+      <input type="email" placeholder="Email" value={f.email} onChange={up('email')} required />
+      <input type="password" placeholder="Password (min 10 chars)" value={f.password} onChange={up('password')} required />
+      <input type="password" placeholder="Admin signup password" value={f.code} onChange={up('code')} required />
+      <FamilyPicker value={choice} onChange={setChoice} />
+      {error && <p className="err">{error}</p>}
+      <button>Create account</button>
+      <p>Have an account? <Link to="/login">Login</Link></p>
+    </form>
+  )
+}
