@@ -7,6 +7,8 @@ import { autoPostRecurring } from './Recurring'
 import { accLabel, daysUntil, Filters, nextDueOf, noFilters, today } from '../lib/utils'
 import { TXN_TYPES } from '../lib/types'
 import { useTableSort } from '../lib/tableSort'
+import { Alert, beep, computeAlerts, prefs, useAlertWatcher, whenText } from '../lib/alerts'
+import { inr } from '../lib/utils'
 
 const groups: [string, [string, string, string][]][] = [
   ['Overview', [['/home', '🏠', 'Home'], ['/', '📊', 'Dashboard'], ['/networth', '💎', 'Net worth'], ['/reports', '📈', 'Reports']]],
@@ -43,11 +45,47 @@ function AutoSave() {
   )
 }
 
+function Bell({ alerts }: { alerts: Alert[] }) {
+  const [open, setOpen] = useState(false)
+  const [sound, setSound] = useState(prefs.sound())
+  const [notify, setNotify] = useState(prefs.notify())
+  const urgent = alerts.filter(a => a.days <= 1).length
+  async function toggleNotify() {
+    if (notify) { prefs.setNotify(false); setNotify(false); return }
+    if (typeof Notification === 'undefined') return window.alert('This browser does not support notifications.')
+    const p = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission()
+    if (p === 'granted') { prefs.setNotify(true); setNotify(true) } else window.alert('Notifications are blocked in browser settings.')
+  }
+  return (
+    <span className="bellwrap">
+      <button className={`ghost bell ${urgent ? 'ring' : ''}`} aria-label="Alerts" onClick={() => setOpen(o => !o)}>
+        🔔{alerts.length > 0 && <span className={`badge ${urgent ? 'hot' : ''}`}>{alerts.length}</span>}
+      </button>
+      {open && <div className="bellpanel">
+        <div className="row between"><b>Due in 3 days or less</b><button className="link" onClick={() => setOpen(false)}>✕</button></div>
+        {alerts.length === 0 && <p className="muted">All clear 🎉</p>}
+        {alerts.map(a => (
+          <NavLink key={a.id} to={a.to} className={`alertrow ${a.days < 0 ? 'over' : a.days <= 1 ? 'soon' : ''}`} onClick={() => setOpen(false)}>
+            <span>{a.icon}</span><span style={{ flex: 1 }}><b>{a.title}</b><br /><small>{a.kind} · {a.date}</small></span>
+            <span style={{ textAlign: 'right' }}><b>{a.amount ? inr(a.amount) : ''}</b><br /><small>{whenText(a.days)}</small></span>
+          </NavLink>))}
+        <div className="row" style={{ marginTop: '.5rem' }}>
+          <label><input type="checkbox" checked={sound} onChange={e => { prefs.setSound(e.target.checked); setSound(e.target.checked); if (e.target.checked) beep() }} /> 🔊 Sound</label>
+          <label><input type="checkbox" checked={notify} onChange={toggleNotify} /> 🖥 Browser alerts</label>
+        </div>
+      </div>}
+    </span>
+  )
+}
+
 export function Layout() {
   const { me, logout } = useAuth()
   const s = useStore()
   const n = dirtyCount(s)
   const dueSoon = s.data.emis.filter(e => (e.status ?? 'active') === 'active' && e.paid < e.tenure && !(e.snooze && e.snooze > today()) && daysUntil(nextDueOf(e)) <= 3).length
+  const alerts = computeAlerts(s.data)
+  const { toast, dismiss } = useAlertWatcher(alerts)
+  const billCount = alerts.filter(a => a.to === '/bills').length
   const [open, setOpen] = useState(false)
   useTableSort()
   useEffect(() => { if (s.lastSync && !s.busy) autoPostEmis(s.data.emis); autoPostRecurring(s.data.recurring) }, [s.lastSync, s.busy, s.data.emis, s.data.recurring])
@@ -59,7 +97,7 @@ export function Layout() {
         <div className="brand">{s.family?.name ?? 'Family Passbook'}</div>
         <nav>{groups.map(([g, items]) => (
           <div key={g} className="navgroup"><div className="navhead">{g}</div>
-            {items.map(([to, icon, label]) => <NavLink key={to} to={to} end={to === '/'}><span className="ico">{icon}</span>{label}</NavLink>)}
+            {items.map(([to, icon, label]) => <NavLink key={to} to={to} end={to === '/'}><span className="ico">{icon}</span>{label}{to === '/bills' && billCount > 0 && <span className="badge hot">{billCount}</span>}</NavLink>)}
           </div>))}</nav>
         <div className="side-foot muted">{me?.name} ({me?.role})</div>
       </aside>
@@ -69,23 +107,26 @@ export function Layout() {
         <button className="burger ghost" aria-label="Menu" onClick={() => setOpen(o => !o)}>☰</button>
         <strong className="mobile-title">{s.family?.name ?? 'Family Passbook'}</strong>
         <div className="actions">
-          <span className="muted">
+          <span className="muted lbl">
             {s.lastSync ? `Synced ${new Date(s.lastSync).toLocaleTimeString()}` : 'Not synced'}
           </span>
-          <button className="ghost" disabled={s.busy} onClick={() => refresh()}>🔄 Refresh</button>
+          <Bell alerts={alerts} />
+          <button className="ghost" disabled={s.busy} onClick={() => refresh()}>🔄<span className="lbl"> Refresh</span></button>
           <AutoSave />
           <button disabled={s.busy || n === 0} onClick={() => push()}>
-            ☁ Update{n ? ` (${n})` : ''}
+            ☁<span className="lbl"> Update</span>{n ? ` (${n})` : ''}
           </button>
-          <button className="ghost" onClick={logout}>🚪 Logout</button>
+          <button className="ghost" onClick={logout}>🚪<span className="lbl"> Logout</span></button>
         </div>
       </header>
+      {toast.length > 0 && <div className="toast" onClick={dismiss}>{toast.slice(0, 4).map(a => <div key={a.id}>{a.icon} <b>{a.title}</b> — {whenText(a.days)}{a.amount ? ` · ${inr(a.amount)}` : ''}</div>)}{toast.length > 4 && <div>+{toast.length - 4} more…</div>}</div>}
       {s.error && <div className="banner err">{s.error}</div>}
       {dueSoon > 0 && <div className="banner"><NavLink to="/bills">⏰ {dueSoon} EMI / bill{dueSoon > 1 ? 's' : ''} due within 3 days or overdue — review</NavLink></div>}
       {s.conflicts.length > 0 && <div className="banner err"><NavLink to="/changes">⚠ {s.conflicts.length} conflict{s.conflicts.length > 1 ? 's' : ''} with changes from someone else — review</NavLink></div>}
       {n > 0 && <div className="banner">You have unsynced changes stored on this device. <NavLink to="/changes">Review them</NavLink>, then press Update to save to the cloud.</div>}
       <main><Outlet /></main>
       </div>
+      <nav className="bottombar">{[['/home', '🏠', 'Home'], ['/', '📊', 'Dash'], ['/passbook', '📒', 'Passbook'], ['/bills', '📅', 'Bills'], ['/cards', '💳', 'Cards']].map(([to, icon, label]) => <NavLink key={to} to={to} end={to === '/'}><span>{icon}{to === '/bills' && billCount > 0 && <i className="badge hot">{billCount}</i>}</span><small>{label}</small></NavLink>)}<button className="ghost" onClick={() => setOpen(true)}><span>☰</span><small>More</small></button></nav>
     </div>
   )
 }

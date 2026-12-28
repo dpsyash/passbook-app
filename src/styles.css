@@ -277,3 +277,39 @@ tr.muted td { color: var(--good); }
 .alertrow.over { border-color: #7f1d1d; background: #fee2e2; }
 .toast { position: fixed; right: 1rem; bottom: 1rem; z-index: 80; background: #111827; color: #fff; padding: .8rem 1rem; border-radius: 12px; box-shadow: 0 12px 32px #0005; cursor: pointer; max-width: 90vw; animation: pop .3s; }
 @keyframes pop { from { transform: translateY(20px); opacity: 0 } }
+
+/* mobile polish */
+.bottombar { display: none; }
+@media (max-width: 860px) {
+  body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  input, select, textarea { font-size: 16px; }
+  button, .btn { min-height: 38px; }
+  .top { padding: .5rem .6rem; position: sticky; top: 0; z-index: 25; }
+  .top .actions { gap: .3rem; flex-wrap: nowrap; margin-left: auto; }
+  .top .actions .lbl, .top .actions select { display: none; }
+  .top .actions button { padding: .4rem .6rem; }
+  .actions .muted.lbl { display: none; }
+  .bellpanel { position: fixed; left: .5rem; right: .5rem; top: 3.4rem; width: auto; }
+  .bottombar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: #fff; border-top: 1px solid var(--line); padding: .3rem .2rem calc(.3rem + env(safe-area-inset-bottom)); box-shadow: 0 -4px 16px #0001; }
+  .bottombar a, .bottombar button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 0; padding: .2rem 0; min-height: 0; border: 0; border-radius: 10px; background: none; color: var(--muted); text-decoration: none; box-shadow: none; }
+  .bottombar span { font-size: 1.35rem; position: relative; line-height: 1.5; }
+  .bottombar small { font-size: .65rem; }
+  .bottombar a.active { color: var(--brand); font-weight: 700; background: #eef2ff; }
+  .bottombar .badge { position: absolute; top: -2px; right: -10px; margin: 0; font-size: .6rem; min-width: 1rem; line-height: 1rem; font-style: normal; }
+  .toast { bottom: 4.8rem; left: .75rem; right: .75rem; }
+  .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: .2rem; }
+  .tabs button { white-space: nowrap; flex: none; }
+  .emis, .features { grid-template-columns: 1fr; }
+  td button, td .btn { padding: .35rem .7rem; font-size: .82rem; margin: .1rem .2rem .1rem 0; }
+  .card h2, .card h3 { font-size: 1.05rem; }
+  .row.between { gap: .4rem; }
+  svg { max-width: 100%; height: auto; }
+  .banner { font-size: .88rem; }
+  .hero { padding: 1.2rem 1rem; }
+}
+@media (max-width: 480px) {
+  .grid-form, .filters { grid-template-columns: 1fr; }
+  main { padding: 0 .5rem; gap: .9rem; }
+  .side { width: 82vw; max-width: 300px; }
+  .row > input, .row > select { flex: 1 1 8rem; min-width: 0; }
+}
