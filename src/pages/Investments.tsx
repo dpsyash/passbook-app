@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { FormEvent, useState } from 'react'
 import AccountPicker, { payable } from '../components/AccountPicker'
 import { Card } from '../components/ui'
@@ -93,7 +94,7 @@ export default function Investments() {
           <tbody>{list.map(x => (
             <tr key={x.id}><td>{x.name}</td><td>{x.instrument}</td><td>{nameOf.user(members, x.userId)}</td><td>{x.date}</td><td>{x.status ?? 'active'}{x.closedAmount ? ` (${inr(x.closedAmount)})` : ''}</td>
               <td className="num">{inr(x.invested)}</td><td className="num">{inr(x.current)}</td>
-              <td className="row">{(x.status ?? 'active') === 'active' ? <button className="link" onClick={() => closeIt(x)}>Close / sell</button> : <button className="link" onClick={() => upsert('investments', { ...x, status: 'active', closedDate: '', closedAmount: 0 })}>Reopen</button>}
+              <td className="row">{x.accountId && <Link className="link" to={`/accounts/${x.accountId}`}>View details ↗</Link>}{(x.status ?? 'active') === 'active' ? <button className="link" onClick={() => closeIt(x)}>Close / sell</button> : <button className="link" onClick={() => upsert('investments', { ...x, status: 'active', closedDate: '', closedAmount: 0 })}>Reopen</button>}
                 <button className="link" onClick={() => { setI(x); window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }) }}>Edit</button>
                 <button className="link" onClick={() => window.confirm('Delete?') && remove('investments', x.id)}>Delete</button></td></tr>))}</tbody>
         </table></div>

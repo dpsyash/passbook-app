@@ -67,7 +67,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }), [loadProfile])
 
   async function login(email: string, password: string) {
-    await signInWithEmailAndPassword(auth, email, password)
+    sessionStorage.setItem('passbook:login', '1')
+    try { await signInWithEmailAndPassword(auth, email, password) } catch (e) { sessionStorage.removeItem('passbook:login'); throw e }
   }
 
   async function familyBatch(u: User, choice: FamilyChoice) {

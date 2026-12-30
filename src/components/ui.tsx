@@ -12,10 +12,10 @@ import { inr } from '../lib/utils'
 
 const groups: [string, [string, string, string][]][] = [
   ['Overview', [['/home', '🏠', 'Home'], ['/', '📊', 'Dashboard'], ['/networth', '💎', 'Net worth'], ['/reports', '📈', 'Reports']]],
-  ['Money', [['/passbook', '📒', 'Passbook'], ['/transactions', '🔁', 'Transactions'], ['/cashflow', '💰', 'Income & expenses']]],
-  ['Accounts', [['/accounts', '🏦', 'Accounts & banks'], ['/cards', '💳', 'Cards'], ['/wealth', '🏧', 'FD / RD & investments']]],
-  ['Bills & EMIs', [['/bills', '📅', 'EMIs, bills & tracker']]],
-  ['Admin', [['/changes', '📝', 'Changes'], ['/family', '👨‍👩‍👧', 'Family']]],
+  ['Money', [['/passbook', '📒', 'Passbook & transactions'], ['/cashflow', '💰', 'Income & expenses']]],
+  ['Accounts', [['/accounts', '🏦', 'Accounts & banks'], ['/wealth', '🏧', 'FD / RD & investments']]],
+  ['Bills & EMIs', [['/bills', '🗓️', 'Calendar & bills']]],
+  ['Admin', [['/changes', '📝', 'Changes'], ['/history', '🕘', 'Login & update history'], ['/family', '👨‍👩‍👧', 'Family']]],
 ]
 
 const AUTO_KEY = 'passbook:autosave'
@@ -84,6 +84,8 @@ function Bell({ alerts }: { alerts: Alert[] }) {
   )
 }
 
+import { useTheme } from '../lib/theme'
+
 export function Layout() {
   const { me, logout } = useAuth()
   const s = useStore()
@@ -94,6 +96,7 @@ export function Layout() {
   const billCount = alerts.filter(a => a.to === '/bills').length
   const [open, setOpen] = useState(false)
   useTableSort()
+  const [theme, toggleTheme] = useTheme()
   useEffect(() => { if (s.lastSync && !s.busy) autoPostEmis(s.data.emis); autoPostRecurring(s.data.recurring) }, [s.lastSync, s.busy, s.data.emis, s.data.recurring])
   const loc = useLocation()
   useEffect(() => setOpen(false), [loc.pathname])
@@ -103,19 +106,20 @@ export function Layout() {
         <div className="brand">{s.family?.name ?? 'Family Passbook'}</div>
         <nav>{groups.map(([g, items]) => (
           <div key={g} className="navgroup"><div className="navhead">{g}</div>
-            {items.map(([to, icon, label]) => <NavLink key={to} to={to} end={to === '/'}><span className="ico">{icon}</span>{label}{to === '/bills' && billCount > 0 && <span className="badge hot">{billCount}</span>}</NavLink>)}
+            {items.map(([to, icon, label]) => <NavLink key={to} to={to} end={to === '/'}><span className="ico">{icon}</span><span className="nl">{label}</span>{to === '/bills' && billCount > 0 && <span className="badge hot">{billCount}</span>}</NavLink>)}
           </div>))}</nav>
-        <div className="side-foot muted">{me?.name} ({me?.role})</div>
+        <div className="side-foot"><span className="avatar-sm">{(me?.name ?? '?').slice(0, 1).toUpperCase()}</span><span className="nl"><b>{me?.name}</b><small>{me?.role}</small></span></div>
       </aside>
       {open && <div className="scrim" onClick={() => setOpen(false)} />}
       <div className="content">
       <header className="top">
         <button className="burger ghost" aria-label="Menu" onClick={() => setOpen(o => !o)}>☰</button>
-        <strong className="mobile-title">{s.family?.name ?? 'Family Passbook'}</strong>
+        <h1 className="page-title">{groups.flatMap(g => g[1]).find(([to]) => to === loc.pathname)?.[2] ?? s.family?.name ?? 'Family Passbook'}</h1>
         <div className="actions">
           <span className="muted lbl">
             {s.lastSync ? `Synced ${new Date(s.lastSync).toLocaleTimeString()}` : 'Not synced'}
           </span>
+          <button className="ghost" title="Switch light / dark mode (press Update to save it)" onClick={toggleTheme}>{theme === 'dark' ? '☀️' : '🌙'}</button>
           <Bell alerts={alerts} />
           <button className="ghost" disabled={s.busy} onClick={() => refresh()}>🔄<span className="lbl"> Refresh</span></button>
           <AutoSave />
@@ -132,7 +136,7 @@ export function Layout() {
       {n > 0 && <div className="banner">You have unsynced changes stored on this device. <NavLink to="/changes">Review them</NavLink>, then press Update to save to the cloud.</div>}
       <main><Outlet /></main>
       </div>
-      <nav className="bottombar">{[['/home', '🏠', 'Home'], ['/', '📊', 'Dash'], ['/passbook', '📒', 'Passbook'], ['/bills', '📅', 'Bills'], ['/cards', '💳', 'Cards']].map(([to, icon, label]) => <NavLink key={to} to={to} end={to === '/'}><span>{icon}{to === '/bills' && billCount > 0 && <i className="badge hot">{billCount}</i>}</span><small>{label}</small></NavLink>)}<button className="ghost" onClick={() => setOpen(true)}><span>☰</span><small>More</small></button></nav>
+      <nav className="bottombar">{[['/', '📊', 'Dash'], ['/passbook', '📒', 'Passbook'], ['/bills', '🗓️', 'Bills'], ['/accounts', '🏦', 'Accounts']].map(([to, icon, label]) => <NavLink key={to} to={to} end={to === '/'}><span>{icon}{to === '/bills' && billCount > 0 && <i className="badge hot">{billCount}</i>}</span><small>{label}</small></NavLink>)}<button className="ghost" onClick={() => setOpen(true)}><span>☰</span><small>More</small></button></nav>
     </div>
   )
 }
@@ -146,7 +150,8 @@ export function Card({ title, children, actions, id }: { title?: string; childre
   )
 }
 
-export function Stat({ label, value, tone }: { label: string; value: string; tone?: 'good' | 'bad' }) {
+export function Stat({ label, value, tone, onClick, active }: { label: string; value: string; tone?: 'good' | 'bad'; onClick?: () => void; active?: boolean }) {
+  if (onClick) return <button type="button" className={`stat pick ${tone ?? ''} ${active ? 'on' : ''}`} onClick={onClick}><span>{label}</span><b>{value}</b></button>
   return <div className={`stat ${tone ?? ''}`}><span>{label}</span><b>{value}</b></div>
 }
 

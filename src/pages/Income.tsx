@@ -4,12 +4,13 @@ import { Card, Stat } from '../components/ui'
 import RecurringPlans from '../components/Recurring'
 import { TxnForm } from './Transactions'
 import { useStore } from '../lib/store'
+import { useCategories } from '../lib/categories'
 import { isFlow, byTxnDate, inr, nameOf, today } from '../lib/utils'
 
-const SOURCES = ['Salary', 'Bonus', 'Business', 'Rent', 'Interest', 'Dividend', 'Refund', 'Gift', 'Other']
 
 export default function Income() {
   const { data, members } = useStore()
+  const SOURCES = useCategories().list('income')
   const [formKey, setFormKey] = useState(0)
   const [source, setSource] = useState('Salary')
   const [year, setYear] = useState(today().slice(0, 4))

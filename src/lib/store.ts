@@ -2,17 +2,17 @@ import { useMemo, useSyncExternalStore } from 'react'
 import { collection, deleteDoc, doc, getDoc, getDocs, query, runTransaction, where } from 'firebase/firestore/lite'
 import { db } from './firebase'
 import { perm, Perm } from './access'
-import type { Account, Bank, Data, Emi, EmiRevision, Family, Investment, Member, Txn } from './types'
+import type { Activity, Account, Bank, Data, Emi, EmiRevision, Family, Investment, Member, Txn } from './types'
 
 import { checkIntegrity } from './integrity'
 import { dueAt, emiFor, monthsToClear } from './utils'
-type ListKey = 'banks' | 'accounts' | 'emis' | 'recurring' | 'investments' | 'deposits' | 'people'
+type ListKey = 'banks' | 'accounts' | 'emis' | 'recurring' | 'investments' | 'deposits' | 'people' | 'events' | 'settings'
 
 export type Coll = keyof Data
 export interface Conflict { coll: Coll; id: string; mine: unknown | null; theirs: unknown | null }
 export interface Change { coll: Coll; id: string; kind: 'added' | 'changed' | 'removed'; item: unknown; before?: unknown }
 export interface ChangeLog { at: number; changes: Change[] }
-const COLLS: Coll[] = ['banks', 'accounts', 'txns', 'emis', 'recurring', 'investments', 'deposits', 'people']
+const COLLS: Coll[] = ['banks', 'accounts', 'txns', 'emis', 'recurring', 'investments', 'deposits', 'people', 'events', 'settings', 'activity']
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const byId = (l: unknown[]) => new Map((l as { id: string }[]).map(x => [x.id, x]))
 
@@ -42,11 +42,12 @@ interface State {
   lastSync: number | null
   busy: boolean
   error: string
+  showArchived: boolean
 }
 
-const emptyData = (): Data => ({ banks: [], accounts: [], txns: [], emis: [], recurring: [], investments: [], deposits: [], people: [] })
+const emptyData = (): Data => ({ banks: [], accounts: [], txns: [], emis: [], recurring: [], investments: [], deposits: [], people: [], events: [], settings: [], activity: [] })
 const empty = (): State => ({
-  uid: null, role: 'member', familyKey: null, family: null, data: emptyData(), members: [], rev: {}, dirty: {}, base: emptyData(), incoming: null, conflicts: [], lastSync: null, busy: false, error: '',
+  uid: null, role: 'member', familyKey: null, family: null, data: emptyData(), members: [], rev: {}, dirty: {}, base: emptyData(), incoming: null, conflicts: [], lastSync: null, busy: false, error: '', showArchived: false,
 })
 
 let state: State = empty()
@@ -69,7 +70,9 @@ const myPerm = (a: Account | undefined): Perm => (a ? perm(a, state.uid ?? '', s
 export function useStore(): State {
   const s = useRaw()
   return useMemo(() => {
-    const visible = new Set(s.data.accounts.filter(a => perm(a, s.uid ?? '', s.role) !== 'none').map(a => a.id))
+    const hidden = new Set(s.showArchived ? [] : s.data.accounts.filter(a => a.archivedOn).map(a => a.id))
+    const visible = new Set(s.data.accounts.filter(a => !hidden.has(a.id) && perm(a, s.uid ?? '', s.role) !== 'none').map(a => a.id))
+    const live = <T extends { accountId?: string }>(x: T) => !x.accountId || !hidden.has(x.accountId)
     const data: Data = {
       ...s.data,
       accounts: s.data.accounts.filter(a => visible.has(a.id)).sort((a, b) =>
@@ -77,7 +80,10 @@ export function useStore(): State {
         (s.data.banks.find(x => x.id === a.bankId)?.name ?? '').localeCompare(s.data.banks.find(x => x.id === b.bankId)?.name ?? '') ||
         a.name.localeCompare(b.name)),
       txns: s.data.txns.filter(t => visible.has(t.accountId)),
-      emis: s.data.emis.filter(e => !e.accountId || visible.has(e.accountId) || e.userId === s.uid || s.role === 'admin'),
+      recurring: s.data.recurring.filter(live),
+      investments: s.data.investments.filter(live),
+      deposits: s.data.deposits.filter(d => live(d) && !(d.fdAccountId && hidden.has(d.fdAccountId))),
+      emis: s.data.emis.filter(e => !(e.accountId && hidden.has(e.accountId)) && !(e.loanAccountId && hidden.has(e.loanAccountId))).filter(e => !e.accountId || visible.has(e.accountId) || e.userId === s.uid || s.role === 'admin'),
     }
     const detail = new Map(s.data.people.map(p => [p.id, p]))
     const users = s.members.map(m => ({ ...m, details: detail.get(m.uid) }))
@@ -117,6 +123,51 @@ export async function init(uid: string, familyKey: string, role: Member['role'] 
     subs.forEach(f => f())
     await refresh(true)
   }
+  if (sessionStorage.getItem('passbook:login') === '1') { sessionStorage.removeItem('passbook:login'); logActivity('login', 'Signed in') }
+}
+
+const deviceName = () => {
+  const u = navigator.userAgent
+  const os = /iPhone|iPad/.test(u) ? 'iOS' : /Android/.test(u) ? 'Android' : /Mac/.test(u) ? 'Mac' : /Windows/.test(u) ? 'Windows' : /Linux/.test(u) ? 'Linux' : 'Device'
+  const br = /Edg\//.test(u) ? 'Edge' : /Chrome\//.test(u) ? 'Chrome' : /Firefox\//.test(u) ? 'Firefox' : /Safari\//.test(u) ? 'Safari' : 'Browser'
+  return `${br} on ${os}`
+}
+
+/** Append to the audit trail. It is saved with the next Update like any other change. */
+function logActivity(kind: Activity['kind'], summary: string, details?: Activity['details']) {
+  if (!state.uid || state.role === 'viewer') return
+  const name = state.members.find(m => m.uid === state.uid)?.name ?? ''
+  const entry: Activity = { id: newId(), at: new Date().toISOString(), uid: state.uid, name, kind, summary, device: deviceName(), ...(details ? { details } : {}) }
+  set({ data: { ...state.data, activity: pruneActivity([...state.data.activity, entry]).slice(-1000) }, dirty: { ...state.dirty, activity: true } })
+}
+
+/** Days to keep history (family-wide, in the shared settings item). 0 / unset = keep forever. */
+export const activityTtl = (d: Data = state.data) => Number((d.settings.find(x => x.id === 'family') as { historyTtlDays?: number } | undefined)?.historyTtlDays) || 0
+const pruneActivity = (list: Activity[]) => {
+  const ttl = activityTtl()
+  if (!ttl) return list
+  const cut = new Date(Date.now() - ttl * 864e5).toISOString()
+  return list.filter(a => a.at >= cut)
+}
+
+/** Admin: delete history up to and including `date` (YYYY-MM-DD). Returns how many entries went. */
+export function clearActivity(date: string): number {
+  if (state.role !== 'admin') { deny('Only a family admin can delete history.'); return 0 }
+  const keep = state.data.activity.filter(a => a.at.slice(0, 10) > date)
+  const n = state.data.activity.length - keep.length
+  if (n) set({ data: { ...state.data, activity: keep }, dirty: { ...state.dirty, activity: true } })
+  return n
+}
+
+/** Admin: keep history for this many days (0 = forever); older entries are dropped now and on every new entry. */
+export function setActivityTtl(days: number) {
+  if (state.role !== 'admin') { deny('Only a family admin can change the history retention.'); return }
+  const cur = state.data.settings.find(x => x.id === 'family') ?? { id: 'family' }
+  const settings = [...state.data.settings.filter(x => x.id !== 'family'), { ...cur, historyTtlDays: days, updatedAt: new Date().toISOString() }]
+  const activity = pruneActivity.call(null, state.data.activity)
+  set({ data: { ...state.data, settings }, dirty: { ...state.dirty, settings: true } })
+  const kept = pruneActivity(state.data.activity)
+  if (kept.length !== activity.length || kept.length !== state.data.activity.length) set({ data: { ...state.data, activity: kept }, dirty: { ...state.dirty, activity: true, settings: true } })
 }
 
 export function reset() {
@@ -177,6 +228,13 @@ export async function refresh(force = false) {
 
 /** Push only the changed collection docs (1 transaction per dirty doc). */
 export async function push() {
+  const real = diffData(state.base, state.data).filter(c => c.coll !== 'activity')
+  if (real.length) {
+    const n = (k: string) => real.filter(c => c.kind === k).length
+    const lbl = (c: Change) => { const x = c.item as Record<string, unknown>; return String(x.name ?? x.title ?? x.note ?? x.category ?? x.id) + (typeof x.amount === 'number' ? ` · ${x.amount}` : '') }
+    logActivity('update', [n('added') && `${n('added')} added`, n('changed') && `${n('changed')} changed`, n('removed') && `${n('removed')} removed`].filter(Boolean).join(', '),
+      real.slice(0, 100).map(c => ({ coll: c.coll, kind: c.kind, label: lbl(c) })))
+  }
   const ids = Object.keys(state.dirty)
   if (!ids.length) return
   set({ busy: true, error: '' })
@@ -305,7 +363,34 @@ export function upsertTxn(t: Txn): boolean {
 }
 
 /** Banking rule: posted entries are never deleted. Use reverseTxn() to correct one. */
-export function removeTxn(_id: string) { deny('Posted transactions are never deleted. Use Reverse to correct one; the history is kept.') }
+/** Full edit of one entry (owner or admin): any field, logged on the entry. */
+export function editTxn(next: Txn): boolean {
+  if (!canWrite()) return false
+  const old = state.data.txns.find(x => x.id === next.id)
+  if (!old) return false
+  const a = state.data.accounts.find(x => x.id === old.accountId)
+  if (!a || !isOwnerOrAdmin(a)) { deny('Only the account owner or a family admin can edit entries.'); return false }
+  if (!(next.amount > 0)) { deny('Enter an amount above zero.'); return false }
+  const at = new Date().toISOString()
+  const log = [...(old.log ?? [])]
+  ;(['date', 'amount', 'direction', 'type', 'category', 'note'] as const).forEach(k => { if (old[k] !== next[k]) log.push({ at, field: k, from: String(old[k]), to: String(next[k]) } as NonNullable<Txn['log']>[number]) })
+  const t = { ...next, accountId: old.accountId, userId: old.userId, log, updatedAt: at }
+  const dirty = { ...state.dirty, [txDoc(old.date)]: true, [txDoc(t.date)]: true }
+  set({ data: { ...state.data, txns: state.data.txns.map(x => (x.id === t.id ? t : x)) }, dirty })
+  return true
+}
+
+/** Hard-delete one entry from a passbook (owner or admin). Prefer Reverse when you want to keep an audit trail. */
+export function removeTxn(id: string) {
+  if (!canWrite()) return
+  const t = state.data.txns.find(x => x.id === id)
+  if (!t) return
+  const a = state.data.accounts.find(x => x.id === t.accountId)
+  if (!a || !isOwnerOrAdmin(a)) { deny('Only the account owner or a family admin can delete entries.'); return }
+  const dirty = { ...state.dirty, [txDoc(t.date)]: true }
+  const txns = state.data.txns.filter(x => x.id !== id).map(x => (x.reversedBy === id ? { ...x, reversedBy: undefined } : x))
+  set({ data: { ...state.data, txns }, dirty })
+}
 
 export function reverseTxn(id: string, reason: string) {
   const first = state.data.txns.find(x => x.id === id)
@@ -512,4 +597,71 @@ export async function wipeData(scope: 'transactions' | 'finance') {
     set({ busy: false, error: (e as Error).message })
     return false
   }
+}
+
+export const setShowArchived = (showArchived: boolean) => set({ showArchived })
+
+/** Everything that belongs to an account: used to preview a delete. */
+export function accountFootprint(id: string) {
+  const d = state.data
+  const txns = d.txns.filter(t => t.accountId === id)
+  const txnIds = new Set(txns.map(t => t.id))
+  const otherLegs = d.txns.filter(t => t.accountId !== id && t.transferId && txns.some(x => x.transferId === t.transferId))
+  const emis = d.emis.filter(e => e.accountId === id || e.loanAccountId === id)
+  const recurring = d.recurring.filter(r => r.accountId === id)
+  const investments = d.investments.filter(i => i.accountId === id)
+  const deposits = d.deposits.filter(x => x.accountId === id || x.fdAccountId === id)
+  const refs = new Set([id, ...emis.map(e => e.id), ...recurring.map(r => r.id), ...deposits.map(x => x.id), ...txnIds])
+  const events = d.events.filter(e => e.link && refs.has(e.link.id))
+  const linkedFrom = d.accounts.filter(a => a.id !== id && a.linked?.includes(id))
+  return { txns, otherLegs, emis, recurring, investments, deposits, events, linkedFrom }
+}
+
+/** Soft delete: the account and all its entries are hidden until "Show archived" is on. */
+export function archiveAccount(id: string) {
+  if (!canWrite()) return
+  const a = state.data.accounts.find(x => x.id === id)
+  if (!a) return
+  if (!isOwnerOrAdmin(a)) { deny('Only the owner or a family admin can delete this account.'); return }
+  const log = [...(a.log ?? []), { date: new Date().toISOString().slice(0, 10), field: 'Account archived', from: '', to: '' }]
+  set({ data: { ...state.data, accounts: state.data.accounts.map(x => (x.id === id ? { ...x, archivedOn: log[log.length - 1].date, log } : x)) }, dirty: { ...state.dirty, accounts: true } })
+}
+
+export function restoreAccount(id: string) {
+  if (!canWrite()) return
+  const a = state.data.accounts.find(x => x.id === id)
+  if (!a) return
+  if (!isOwnerOrAdmin(a)) { deny('Only the owner or a family admin can restore this account.'); return }
+  const log = [...(a.log ?? []), { date: new Date().toISOString().slice(0, 10), field: 'Account restored', from: '', to: '' }]
+  set({ data: { ...state.data, accounts: state.data.accounts.map(x => (x.id === id ? { ...x, archivedOn: undefined, log } : x)) }, dirty: { ...state.dirty, accounts: true } })
+}
+
+/** Hard delete (admin only): the account and everything that belongs to it, no trace. */
+export function eraseAccount(id: string) {
+  if (state.role !== 'admin') { deny('Only a family admin can permanently erase an account.'); return }
+  const fp = accountFootprint(id)
+  const gone = (arr: { id: string }[]) => new Set(arr.map(x => x.id))
+  const tx = gone(fp.txns), em = gone(fp.emis), rc = gone(fp.recurring), inv = gone(fp.investments), dp = gone(fp.deposits), ev = gone(fp.events)
+  const dirty: Record<string, boolean> = { ...state.dirty, accounts: true }
+  fp.txns.forEach(t => { dirty[txDoc(t.date)] = true })
+  if (em.size) dirty.emis = true
+  if (rc.size) dirty.recurring = true
+  if (inv.size) dirty.investments = true
+  if (dp.size) dirty.deposits = true
+  if (ev.size) dirty.events = true
+  const d = state.data
+  set({
+    data: {
+      ...d,
+      txns: d.txns.filter(t => !tx.has(t.id)),
+      emis: d.emis.filter(x => !em.has(x.id)),
+      recurring: d.recurring.filter(x => !rc.has(x.id)),
+      investments: d.investments.filter(x => !inv.has(x.id)),
+      deposits: d.deposits.filter(x => !dp.has(x.id)),
+      events: d.events.filter(x => !ev.has(x.id)),
+      accounts: d.accounts.filter(a => a.id !== id).map(a => (a.linked?.includes(id) ? { ...a, linked: a.linked.filter(x => x !== id) } : a)),
+    },
+    dirty,
+  })
+  if (fp.linkedFrom.length) dirty.accounts = true
 }

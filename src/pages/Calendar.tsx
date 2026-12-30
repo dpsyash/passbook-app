@@ -1,0 +1,329 @@
+import { FormEvent, useEffect, useMemo, useState } from 'react'
+import { NavLink } from 'react-router-dom'
+import { Card, Stat } from '../components/ui'
+import ItemDetail, { type DetailRef } from '../components/ItemDetail'
+import { dueOf, occAmount, occDate } from '../components/Recurring'
+import { useCategories, type CatGroup } from '../lib/categories'
+import { useAuth } from '../lib/auth'
+import { newId, useAccess, postEmi, postTransfer, remove, upsert, upsertTxn, useStore } from '../lib/store'
+import type { CalEvent, Emi, Recurring } from '../lib/types'
+import { accLabel, addDays, dueAt, inr, isFlow, nextDueOf, today } from '../lib/utils'
+
+type Kind = 'income' | 'spend' | 'emi' | 'due' | 'event'
+interface NewItem { kind: 'bill' | 'income' | 'emi' | 'entry' | 'event'; flow: CatGroup; title: string; amount: number; category: string; freq: Recurring['freq']; date: string; accountId: string; tenure: number }
+interface Item { key: string; date: string; kind: Kind; title: string; amount: number; to?: string; sub?: string; ev?: CalEvent; done?: boolean; src?: { t: 'emi' | 'rec' | 'card' | 'txn'; id: string; k: number } }
+
+const LINK_TO: Record<NonNullable<CalEvent['link']>['kind'], string> = { emi: '/bills', recurring: '/bills', account: '/accounts', deposit: '/wealth', txn: '/passbook' }
+const KIND_ICON: Record<Kind, string> = { income: '⬇', spend: '⬆', emi: '📅', due: '⏳', event: '🔔' }
+const KIND_NAME: Record<Kind, string> = { income: 'Income', spend: 'Spend', emi: 'EMI paid', due: 'Due / pending', event: 'Event' }
+const pad = (n: number) => String(n).padStart(2, '0')
+const daysIn = (y: number, m: number) => new Date(y, m, 0).getDate()
+
+/** Dates a (possibly repeating) event falls on within the month. */
+function occurrences(e: CalEvent, y: number, m: number): string[] {
+  const ym = `${y}-${pad(m)}`
+  if (!e.repeat || e.repeat === 'none') return e.date.slice(0, 7) === ym ? [e.date] : []
+  if (e.date > `${ym}-31`) return []
+  if (e.repeat === 'yearly' && Number(e.date.slice(5, 7)) !== m) return []
+  return [`${ym}-${pad(Math.min(Number(e.date.slice(8, 10)), daysIn(y, m)))}`]
+}
+
+export default function Calendar() {
+  const { data, members, banks } = useStoreWithBanks()
+  const { me } = useAuth()
+  const now = new Date()
+  const [y, setY] = useState(now.getFullYear())
+  const [m, setM] = useState(now.getMonth() + 1)
+  const [sel, setSel] = useState(today())
+  const blank = (date: string): CalEvent => ({ id: newId(), userId: me?.uid ?? '', title: '', date, repeat: 'none' })
+  const [ev, setEv] = useState<CalEvent | null>(null)
+  const [open, setOpen] = useState(false)
+
+  const ym = `${y}-${pad(m)}`, first = `${ym}-01`, last = `${ym}-${pad(daysIn(y, m))}`
+  const move = (d: number) => { const t = new Date(y, m - 1 + d, 1); setY(t.getFullYear()); setM(t.getMonth() + 1) }
+
+  const items = useMemo(() => {
+    const out: Item[] = []
+    const acc = (id: string) => data.accounts.find(a => a.id === id)?.name ?? ''
+    data.txns.filter(t => isFlow(t) && t.date >= first && t.date <= last).forEach(t => out.push({
+      key: 't' + t.id, date: t.date, amount: t.amount, to: '/passbook', title: t.note || t.category || t.type, sub: `${acc(t.accountId)} · ${t.type}`, src: { t: 'txn', id: t.id, k: 0 },
+      kind: t.direction === 'in' ? 'income' : t.type === 'emi' ? 'emi' : 'spend',
+    }))
+    data.emis.filter(x => (x.status ?? 'active') === 'active').forEach(x => {
+      for (let k = x.paid; k < x.tenure && k < x.paid + 600; k++) {
+        const d = k === x.paid ? nextDueOf(x) : dueAt(x, k)
+        if (d > last) break
+        if (d >= first) out.push({ key: `e${x.id}${k}`, date: d, kind: 'due', title: x.title, amount: x.monthly, to: '/bills', sub: `EMI / bill · ${k + 1}/${x.tenure}`, src: { t: 'emi', id: x.id, k } })
+      }
+    })
+    data.recurring.filter(r => r.active).forEach(r => {
+      for (let k = r.posted; k < r.posted + 600; k++) {
+        const base = dueOf(r, k), d = occDate(r, k)
+        if (base > last || (r.endDate && base > r.endDate)) break
+        if (d >= first && d <= last) out.push({ key: `r${r.id}${k}`, date: d, kind: r.direction === 'in' ? 'income' : 'due', title: r.title, amount: occAmount(r, k), to: '/bills', sub: r.direction === 'in' ? 'Recurring income (expected)' : 'Recurring payment', src: { t: 'rec', id: r.id, k } })
+      }
+    })
+    data.accounts.filter(a => a.type === 'credit_card' && a.dueDay && !a.closedOn).forEach(a => {
+      const d = `${ym}-${pad(Math.min(28, a.dueDay!))}`
+      out.push({ key: 'c' + a.id, date: d, kind: 'due', title: `${a.name} card bill`, amount: 0, to: '/accounts/' + a.id, sub: 'Credit card due date', src: { t: 'card', id: a.id, k: 0 } })
+    })
+    data.deposits.filter(d => (d.status ?? 'active') === 'active' && d.maturityDate >= first && d.maturityDate <= last)
+      .forEach(d => out.push({ key: 'd' + d.id, date: d.maturityDate, kind: 'event', title: `${d.kind} maturity: ${d.name}`, amount: d.maturityAmount, to: '/wealth', sub: 'Deposit' }))
+    data.events.forEach(e => occurrences(e, y, m).forEach(date => out.push({
+      key: `v${e.id}${date}`, date, kind: 'event', title: e.title, amount: e.overrides?.[date]?.amount ?? e.amount ?? 0, ev: e, done: !!e.paidOn?.includes(date) || (!!e.done && (!e.repeat || e.repeat === 'none')),
+      to: e.link ? LINK_TO[e.link.kind] : undefined, sub: e.link ? `Linked ${e.link.kind}` : e.note,
+    })))
+    return out.sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title))
+  }, [data, y, m, first, last, ym])
+
+  const sum = (f: (i: Item) => boolean) => items.filter(f).reduce((s, i) => s + i.amount, 0)
+  const income = sum(i => i.kind === 'income'), spend = sum(i => i.kind === 'spend'), emiPaid = sum(i => i.kind === 'emi')
+  const pendingItems = items.filter(i => i.kind === 'due' || (i.ev && !i.done && i.amount > 0))
+  const pending = pendingItems.reduce((s, i) => s + i.amount, 0)
+
+  const byDay = new Map<string, Item[]>()
+  items.forEach(i => byDay.set(i.date, [...(byDay.get(i.date) ?? []), i]))
+  const lead = (new Date(y, m - 1, 1).getDay() + 6) % 7
+  const cells = Array.from({ length: Math.ceil((lead + daysIn(y, m)) / 7) * 7 }, (_, k) => k - lead + 1)
+  const dayItems = byDay.get(sel) ?? []
+
+  const linkChoices: Record<string, { id: string; label: string }[]> = {
+    emi: data.emis.map(x => ({ id: x.id, label: x.title })),
+    recurring: data.recurring.map(x => ({ id: x.id, label: x.title })),
+    account: data.accounts.map(a => ({ id: a.id, label: accLabel(a, banks) })),
+    deposit: data.deposits.map(d => ({ id: d.id, label: `${d.kind}: ${d.name}` })),
+    txn: data.txns.filter(isFlow).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 100).map(t => ({ id: t.id, label: `${t.date} · ${t.note || t.category} · ${inr(t.amount)}` })),
+  }
+
+  function save(e: FormEvent) {
+    e.preventDefault()
+    if (!ev || !ev.title.trim() || !ev.date) return
+    const clean: CalEvent = { ...ev, title: ev.title.trim(), amount: ev.amount && ev.amount > 0 ? ev.amount : undefined, time: ev.time || undefined, note: ev.note || undefined, link: ev.link?.id ? ev.link : undefined }
+    upsert('events', clean)
+    setSel(clean.date)
+    if (clean.date.slice(0, 7) !== ym && !clean.repeat) { setY(Number(clean.date.slice(0, 4))); setM(Number(clean.date.slice(5, 7))) }
+    setEv(null)
+  }
+  useEffect(() => {
+    if (!open) return
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); setEv(null) } }
+    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
+  }, [open])
+  const payEmi = (id: string) => {
+    const x = data.emis.find(e => e.id === id); if (!x) return
+    if ((x.accountId || x.loanAccountId) && !postEmi(x, x.paid + 1, today(), false)) return
+    upsert('emis', { ...x, paid: x.paid + 1, nextDue: undefined, snooze: undefined, status: x.paid + 1 >= x.tenure ? 'closed' : x.status })
+  }
+  const snoozeEmi = (id: string, n: number) => { const x = data.emis.find(e => e.id === id); if (x) upsert('emis', { ...x, snooze: addDays(today(), n) }) }
+  const payRec = (id: string, k: number, post: boolean) => {
+    const r = data.recurring.find(e => e.id === id); if (!r) return
+    const due = occDate(r, k)
+    if (post && r.accountId && !upsertTxn({ id: `rec-${r.id}-${k}`, accountId: r.accountId, userId: r.userId, date: due, amount: occAmount(r, k), direction: r.direction, type: r.type, category: r.category, note: `${r.title} (recurring)`, tags: ['recurring'] })) return
+    upsert('recurring', { ...r, posted: k + 1 })
+  }
+  const [pc, setPc] = useState<{ id: string; from: string; amount: number; date?: string } | null>(null)
+  const markEv = (e: CalEvent, date: string, on: boolean) => {
+    const rest = (e.paidOn ?? []).filter(d => d !== date)
+    upsert('events', { ...e, done: false, paidOn: on ? [...rest, date] : rest })
+  }
+  const payCard = () => {
+    if (!pc || !pc.from || pc.amount <= 0) { alert('Pick the account to pay from and an amount.'); return }
+    if (pc.date) {
+      const e = data.events.find(x => x.id === pc.id), a = data.accounts.find(x => x.id === pc.from)
+      if (!e || !a) return
+      if (!upsertTxn({ id: newId(), accountId: a.id, userId: a.userId, date: today(), amount: pc.amount, direction: 'out', type: 'expense', category: 'Bills', note: e.title, tags: ['calendar'] })) return
+      markEv(e, pc.date, true); setPc(null); return
+    }
+    const a = data.accounts.find(x => x.id === pc.id)
+    if (a && postTransfer(pc.from, a.id, pc.amount, today(), `Card bill: ${a.name}`)) setPc(null)
+  }
+  const [det, setDet] = useState<DetailRef | null>(null)
+  const can = useAccess()
+  const cats = useCategories()
+  const [nw, setNw] = useState<NewItem | null>(null)
+  const startNew = (date: string) => { setSel(date); setOpen(true); setEv(null); setNw({ kind: 'bill', flow: 'expense', title: '', amount: 0, category: 'Rent', freq: 'monthly', date, accountId: '', tenure: 12 }) }
+  function saveNew(e: FormEvent) {
+    e.preventDefault()
+    if (!nw) return
+    const uid = me?.uid ?? ''
+    if (nw.kind === 'event') { setEv({ ...blank(nw.date), title: nw.title, amount: nw.amount || undefined }); setNw(null); return }
+    if (!nw.accountId) { alert('Pick the account this is paid from / received in.'); return }
+    if (nw.kind === 'entry') {
+      const inc = nw.flow === 'income'
+      if (!upsertTxn({ id: newId(), accountId: nw.accountId, userId: uid, date: nw.date, amount: nw.amount, direction: inc ? 'in' : 'out', type: inc ? 'income' : nw.flow === 'saving' ? 'investment' : 'expense', category: nw.category, note: nw.title, tags: ['calendar'] })) return
+    } else if (nw.kind === 'emi') {
+      const x: Emi = { id: newId(), userId: uid, accountId: nw.accountId, title: nw.title, principal: nw.amount * nw.tenure, rate: 0, tenure: nw.tenure, monthly: nw.amount, dueDay: Number(nw.date.slice(8)), billDate: nw.date, freq: 'monthly', startDate: nw.date, paid: 0 }
+      upsert('emis', x)
+    } else {
+      const inc = nw.kind === 'income'
+      const r: Recurring = { id: newId(), userId: uid, accountId: nw.accountId, title: nw.title, category: nw.category, direction: inc ? 'in' : 'out', type: inc ? 'income' : 'expense', freq: nw.freq, startDate: nw.date, active: true, posted: 0, revisions: [{ from: nw.date, amount: nw.amount }] }
+      upsert('recurring', r)
+    }
+    setNw(null); setSel(nw.date); setY(Number(nw.date.slice(0, 4))); setM(Number(nw.date.slice(5, 7)))
+  }
+  const openDay = (date: string) => { setSel(date); setEv(null); setOpen(true) }
+  const close = () => { setOpen(false); setEv(null); setNw(null); setDet(null) }
+
+  const who = (id: string) => members.find(x => x.uid === id)?.name ?? ''
+  const monthName = new Date(y, m - 1, 1).toLocaleString('en-IN', { month: 'long' })
+  const selLabel = new Date(sel + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+
+  return (
+    <>
+      <div className="calbar">
+        <div className="calnav">
+          <button className="ghost" aria-label="Previous month" onClick={() => move(-1)}>‹</button>
+          <h2>{monthName} {y}</h2>
+          <button className="ghost" aria-label="Next month" onClick={() => move(1)}>›</button>
+          <button className="ghost" onClick={() => { setY(now.getFullYear()); setM(now.getMonth() + 1); setSel(today()) }}>Today</button>
+        </div>
+        <button onClick={() => startNew(sel.slice(0, 7) === ym ? sel : first)}>＋ Add</button>
+      </div>
+
+      <div className="stats">
+        <Stat label="Income" value={inr(income)} tone="good" />
+        <Stat label="Spend" value={inr(spend)} tone="bad" />
+        <Stat label="EMIs paid" value={inr(emiPaid)} />
+        <Stat label={`Pending (${pendingItems.length})`} value={inr(pending)} tone={pending > 0 ? 'bad' : undefined} />
+        <Stat label="Net" value={inr(income - spend - emiPaid)} tone={income - spend - emiPaid >= 0 ? 'good' : 'bad'} />
+      </div>
+
+      <Card>
+        <div className="calgrid">
+          {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => <div key={d} className="calhead">{d}</div>)}
+          {cells.map((d, k) => {
+            if (d < 1 || d > daysIn(y, m)) {
+              const t = new Date(y, m - 1 + (d < 1 ? -1 : 1), 1)
+              const day = d < 1 ? daysIn(t.getFullYear(), t.getMonth() + 1) + d : d - daysIn(y, m)
+              const go = `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(day)}`
+              return <button key={k} type="button" className="calcell off" onClick={() => { setY(t.getFullYear()); setM(t.getMonth() + 1); setSel(go) }}><span className="dn">{day}</span></button>
+            }
+            const date = `${ym}-${pad(d)}`, list = byDay.get(date) ?? []
+            return (
+              <button key={k} type="button" className={`calcell ${k % 7 > 4 ? 'weekend' : ''} ${date === sel && open ? 'sel' : ''} ${date === today() ? 'today' : ''}`} onClick={() => openDay(date)}>
+                <span className="dn">{d}</span>
+                {list.slice(0, 3).map(i => <span key={i.key} className={`evchip ${i.kind} ${i.done ? 'done' : ''}`} title={i.title}>{i.title}</span>)}
+                {list.length > 3 && <span className="more">+{list.length - 3} more</span>}
+                <span className="evdots">{list.slice(0, 6).map(i => <i key={i.key} className={i.kind} />)}</span>
+              </button>)
+          })}
+        </div>
+        <div className="callegend">{(Object.keys(KIND_NAME) as Kind[]).map(kd => <span key={kd} style={{ ['--c' as string]: `var(--c-${kd})` }}>{KIND_NAME[kd]}</span>)}</div>
+      </Card>
+
+      <Card title={`Bills pending in ${monthName} (${pendingItems.length})`}>
+        {pendingItems.length === 0 ? <p className="muted">Nothing pending this month.</p> : (
+          <div className="scroll"><table>
+            <thead><tr><th>Date</th><th>Item</th><th>Details</th><th className="num">Amount</th></tr></thead>
+            <tbody>{pendingItems.map(i => (
+              <tr key={i.key} className={i.date < today() ? 'bad' : ''} style={{ cursor: 'pointer' }} onClick={() => openDay(i.date)}><td>{i.date}</td><td>{i.title}</td><td className="muted">{i.sub}</td><td className="num">{i.amount ? inr(i.amount) : '—'}</td></tr>))}</tbody>
+          </table></div>)}
+      </Card>
+
+      {open && (
+        <div className="modal-back" onMouseDown={e => { if (e.target === e.currentTarget) close() }}>
+          <div className="modal" role="dialog" aria-modal="true">
+            {det && !nw && !ev ? (
+              <ItemDetail d={det} back={() => setDet(null)} editEvent={e => { setDet(null); setEv({ ...e }) }}
+                payEmi={payEmi} payRec={payRec} payCard={id => { setDet(null); setPc({ id, from: '', amount: 0 }) }} />
+            ) : nw ? (
+              <>
+                <div className="modal-head"><h3>Add to calendar</h3><button className="ghost" onClick={() => setNw(null)} aria-label="Back">←</button></div>
+                <form onSubmit={saveNew} className="modal-body">
+                  <div className="row" style={{ flexWrap: 'wrap' }}>
+                    {([['entry', '💰 Log now (spend / income / saving)'], ['bill', '🧾 Repeating bill'], ['income', '⬇ Repeating income'], ['emi', '📅 Loan EMI'], ['event', '🔔 Reminder']] as const).map(([k, l]) =>
+                      <button type="button" key={k} className={nw.kind === k ? '' : 'ghost'} onClick={() => { const f: CatGroup = k === 'income' ? 'income' : 'expense'; setNw({ ...nw, kind: k, flow: f, category: cats.list(f)[0] }) }}>{l}</button>)}
+                  </div>
+                  <small className="muted">{nw.kind === 'entry' ? 'Record a daily wage, spend or saving right now (or on the chosen date). It goes straight to the passbook.' : nw.kind === 'bill' ? 'Rent, insurance, subscriptions… repeats and can be marked paid from the calendar.' : nw.kind === 'income' ? 'Salary or any repeating income.' : nw.kind === 'emi' ? 'Monthly instalment with a fixed number of months.' : 'A reminder or one-off bill. You can add an amount and link it afterwards.'}</small>
+                  <input required autoFocus placeholder="Name / note (e.g. House rent, Day wages)" value={nw.title} onChange={e => setNw({ ...nw, title: e.target.value })} style={{ width: '100%', fontSize: '1.05rem' }} />
+                  <div className="grid-form">
+                    <label>{nw.kind === 'event' || nw.kind === 'entry' ? 'Date' : 'First due date'}<input type="date" required value={nw.date} onChange={e => setNw({ ...nw, date: e.target.value })} /></label>
+                    <label>{nw.kind === 'emi' ? 'EMI amount' : 'Amount'}<input type="number" min="0" step="0.01" required={nw.kind !== 'event'} value={nw.amount || ''} onChange={e => setNw({ ...nw, amount: Number(e.target.value) })} /></label>
+                    {nw.kind === 'entry' && <label>Type<select value={nw.flow} onChange={e => { const f = e.target.value as CatGroup; setNw({ ...nw, flow: f, category: cats.list(f)[0] }) }}>
+                      <option value="expense">Spend</option><option value="income">Income / wages</option><option value="saving">Saving / investment</option></select></label>}
+                    {(nw.kind === 'bill' || nw.kind === 'income' || nw.kind === 'entry') && <label>Category<select value={nw.category} onChange={e => {
+                      if (e.target.value !== '__new') return setNw({ ...nw, category: e.target.value })
+                      const n = prompt('New category name'); if (n?.trim()) setNw({ ...nw, category: cats.add(nw.flow, n) })
+                    }}>{cats.list(nw.flow).map(c => <option key={c}>{c}</option>)}{!cats.list(nw.flow).includes(nw.category) && <option>{nw.category}</option>}<option value="__new">＋ New category…</option></select></label>}
+                    {(nw.kind === 'bill' || nw.kind === 'income') && <>
+                      <label>Repeats<select value={nw.freq} onChange={e => setNw({ ...nw, freq: e.target.value as Recurring['freq'] })}>
+                        <option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="halfyearly">Half-yearly</option><option value="yearly">Yearly</option></select></label></>}
+                    {nw.kind === 'emi' && <label>Months<input type="number" min="1" required value={nw.tenure} onChange={e => setNw({ ...nw, tenure: Number(e.target.value) })} /></label>}
+                    {nw.kind !== 'event' && <label>{nw.flow === 'income' || nw.kind === 'income' ? 'Received in' : nw.flow === 'saving' ? 'Saved from' : 'Paid from'}<select required value={nw.accountId} onChange={e => setNw({ ...nw, accountId: e.target.value })}>
+                      <option value="">Select account…</option>{data.accounts.filter(a => !a.closedOn && a.type !== 'credit_card' && can(a.id) === 'edit').map(a => <option key={a.id} value={a.id}>{accLabel(a, data.banks)}</option>)}</select></label>}
+                  </div>
+                  <div className="row"><button type="submit">{nw.kind === 'event' ? 'Next →' : 'Save'}</button><button type="button" className="ghost" onClick={() => setNw(null)}>Cancel</button></div>
+                </form>
+              </>
+            ) : ev ? (
+              <>
+                <div className="modal-head"><h3>{data.events.some(x => x.id === ev.id) ? 'Edit event' : 'New event'}</h3><button className="ghost" onClick={() => setEv(null)} aria-label="Back">←</button></div>
+                <form onSubmit={save} className="modal-body">
+                  <input required autoFocus placeholder="Event title" value={ev.title} onChange={e => setEv({ ...ev, title: e.target.value })} style={{ width: '100%', fontSize: '1.05rem' }} />
+                  <div className="grid-form">
+                    <label>Date<input type="date" required value={ev.date} onChange={e => setEv({ ...ev, date: e.target.value })} /></label>
+                    <label>Time<input type="time" value={ev.time ?? ''} onChange={e => setEv({ ...ev, time: e.target.value })} /></label>
+                    <label>Amount (optional)<input type="number" min="0" step="0.01" value={ev.amount ?? ''} onChange={e => setEv({ ...ev, amount: e.target.value ? Number(e.target.value) : undefined })} /></label>
+                    <label>Repeat<select value={ev.repeat ?? 'none'} onChange={e => setEv({ ...ev, repeat: e.target.value as CalEvent['repeat'] })}>
+                      <option value="none">Does not repeat</option><option value="monthly">Every month</option><option value="yearly">Every year</option></select></label>
+                    <label>Link to<select value={ev.link?.kind ?? ''} onChange={e => setEv({ ...ev, link: e.target.value ? { kind: e.target.value as NonNullable<CalEvent['link']>['kind'], id: '' } : undefined })}>
+                      <option value="">Nothing</option><option value="emi">EMI / bill</option><option value="recurring">Recurring payment</option><option value="account">Account / card</option><option value="deposit">FD / RD</option><option value="txn">Transaction (recent)</option></select></label>
+                    {ev.link && <label>Which one<select required value={ev.link.id} onChange={e => setEv({ ...ev, link: { ...ev.link!, id: e.target.value } })}>
+                      <option value="">Select…</option>{linkChoices[ev.link.kind].map(c => <option key={c.id} value={c.id}>{c.label}</option>)}</select></label>}
+                  </div>
+                  <input placeholder="Note" value={ev.note ?? ''} onChange={e => setEv({ ...ev, note: e.target.value })} style={{ width: '100%' }} />
+                  <div className="row"><button type="submit">Save</button><button type="button" className="ghost" onClick={() => setEv(null)}>Cancel</button></div>
+                </form>
+              </>
+            ) : (
+              <>
+                <div className="modal-head">
+                  <div><h3>{selLabel}</h3><small>{dayItems.length} item{dayItems.length === 1 ? '' : 's'}</small></div>
+                  <div className="row"><button onClick={() => startNew(sel)}>＋ Add</button><button className="ghost" onClick={close} aria-label="Close">✕</button></div>
+                </div>
+                <div className="modal-body">
+                  {dayItems.length === 0 && <p className="muted" style={{ margin: 0 }}>Nothing on this day. Add an event to get started.</p>}
+                  {dayItems.map(i => (
+                    <div key={i.key} className={`agenda ${i.kind} ${i.done ? 'doneitem' : ''}`}>
+                      <span>{KIND_ICON[i.kind]}</span>
+                      <div className="grow" role="button" tabIndex={0} style={{ cursor: 'pointer' }} title="Open full details"
+                        onClick={() => { const d: DetailRef | null = i.ev ? { t: 'event', id: i.ev.id } : i.src ? { t: i.src.t, id: i.src.id } : null; if (d) setDet(d) }}><b>{i.title}{i.ev?.time ? ` · ${i.ev.time}` : ''}{i.ev?.repeat && i.ev.repeat !== 'none' ? ' 🔁' : ''}</b>
+                        <small>{KIND_NAME[i.kind]}{i.sub ? ` · ${i.sub}` : ''}{i.ev && who(i.ev.userId) ? ` · ${who(i.ev.userId)}` : ''}</small></div>
+                      <span className="amt">{i.amount ? inr(i.amount) : ''}</span>
+                      <div className="acts">
+                        {i.src?.t === 'emi' && (() => { const x = data.emis.find(e => e.id === i.src!.id); return x && (x.paid !== i.src!.k ? <small className="muted">Pay earlier instalments first</small> : <>
+                          <button className="ghost" onClick={() => payEmi(x.id)}>✓ Paid</button>
+                          <button className="ghost" onClick={() => snoozeEmi(x.id, 3)}>Snooze 3d</button>
+                          <button className="ghost" onClick={() => snoozeEmi(x.id, 7)}>Snooze 7d</button></>) })()}
+                        {i.src?.t === 'card' && <button className="ghost" onClick={() => setPc(pc?.id === i.src!.id ? null : { id: i.src!.id, from: '', amount: 0 })}>💳 Pay bill</button>}
+                        {i.src?.t === 'rec' && (() => { const r = data.recurring.find(e => e.id === i.src!.id); return r && (r.posted !== i.src!.k ? <small className="muted">Handle earlier dues first</small> : <>
+                          <button className="ghost" onClick={() => payRec(r.id, i.src!.k, true)}>{r.direction === 'in' ? '✓ Received' : '✓ Paid'}</button>
+                          <button className="ghost" onClick={() => payRec(r.id, i.src!.k, false)}>Skip</button></>) })()}
+                        {(i.ev || i.src) && <button className="ghost" onClick={() => setDet(i.ev ? { t: 'event', id: i.ev.id } : { t: i.src!.t, id: i.src!.id })}>Details</button>}
+                        {i.to && <NavLink to={i.to}>Open ↗</NavLink>}
+                        {i.ev && <>
+                          {i.amount > 0 && !i.done && <button className="ghost" onClick={() => setPc(pc?.id === i.ev!.id && pc.date === i.date ? null : { id: i.ev!.id, from: '', amount: i.amount, date: i.date })}>💸 Pay</button>}
+                          <button className="ghost" onClick={() => markEv(i.ev!, i.date, !i.done)}>{i.done ? 'Undo' : '✓ Done'}</button>
+                          <button className="ghost" onClick={() => setEv({ ...i.ev! })}>Edit</button>
+                          <button className="ghost" onClick={() => { if (confirm(`Delete "${i.ev!.title}"${i.ev!.repeat && i.ev!.repeat !== 'none' ? ' and all its repeats' : ''}?`)) remove('events', i.ev!.id) }}>Delete</button>
+                        </>}
+                      </div>
+                    </div>))}
+                  {pc && <div className="agenda due" style={{ flexWrap: 'wrap' }}>
+                    <select value={pc.from} onChange={e => setPc({ ...pc, from: e.target.value })}><option value="">Pay from…</option>{data.accounts.filter(a => a.type !== 'credit_card' && !a.closedOn).map(a => <option key={a.id} value={a.id}>{accLabel(a, data.banks)}</option>)}</select>
+                    <input type="number" placeholder="Amount" value={pc.amount || ''} onChange={e => setPc({ ...pc, amount: Number(e.target.value) })} style={{ width: '7rem' }} />
+                    <button onClick={payCard}>Pay</button><button className="ghost" onClick={() => setPc(null)}>Cancel</button>
+                  </div>}
+                </div>
+              </>
+            )}
+          </div>
+        </div>)}
+    </>
+  )
+}
+
+function useStoreWithBanks() {
+  const s = useStore()
+  return { ...s, banks: s.data.banks }
+}

@@ -7,6 +7,8 @@ import { accLabel, dueAt, FREQS, inr, nameOf, today } from '../lib/utils'
 import type { Recurring, TxnType } from '../lib/types'
 
 export const amountOn = (r: Recurring, date: string) => [...r.revisions].filter(v => v.from <= date).sort((a, b) => b.from.localeCompare(a.from))[0]?.amount ?? r.revisions[0]?.amount ?? 0
+export const occAmount = (r: Recurring, k: number) => r.overrides?.[k]?.amount ?? amountOn(r, occDate(r, k))
+export const occDate = (r: Recurring, k: number) => r.overrides?.[k]?.date ?? dueOf(r, k)
 export const dueOf = (r: Recurring, k: number) => dueAt({ startDate: r.startDate, dueDay: 1, billDate: r.startDate, freq: r.freq, every: r.every, paid: 0 }, k)
 
 /** Adds every occurrence that has fallen due. Past postings are never touched; only unposted ones use the latest amount. */
@@ -15,9 +17,9 @@ export function autoPostRecurring(list: Recurring[]) {
   list.filter(r => r.active && r.accountId).forEach(r => {
     let posted = r.posted
     for (let k = posted; k < 2000; k++) {
-      const due = dueOf(r, k)
+      const due = occDate(r, k)
       if (due > t0 || (r.endDate && due > r.endDate)) break
-      upsertTxn({ id: `rec-${r.id}-${k}`, accountId: r.accountId, userId: r.userId, date: due, amount: amountOn(r, due), direction: r.direction, type: r.type, category: r.category, note: `${r.title} (recurring)`, tags: ['recurring'] })
+      upsertTxn({ id: `rec-${r.id}-${k}`, accountId: r.accountId, userId: r.userId, date: due, amount: occAmount(r, k), direction: r.direction, type: r.type, category: r.category, note: `${r.title} (recurring)${r.overrides?.[k]?.note ? ' · ' + r.overrides[k].note : ''}`, tags: ['recurring'] })
       posted = k + 1
     }
     if (posted !== r.posted) upsert('recurring', { ...r, posted })

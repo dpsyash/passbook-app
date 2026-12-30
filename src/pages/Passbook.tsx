@@ -72,10 +72,10 @@ export default function Passbook() {
         <FilterBar f={f} set={setF} />
         <div className="stats" style={{ marginTop: '.75rem' }}>
           <Stat label="Opening balance" value={inr(opening)} />
-          <Stat label="Total credits" value={inr(credits)} tone="good" />
-          <Stat label="Total debits" value={inr(debits)} tone="bad" />
+          <Stat label="Total credits" value={inr(credits)} tone="good" active={f.direction === 'in'} onClick={() => setF({ ...f, direction: f.direction === 'in' ? '' : 'in' })} />
+          <Stat label="Total debits" value={inr(debits)} tone="bad" active={f.direction === 'out'} onClick={() => setF({ ...f, direction: f.direction === 'out' ? '' : 'out' })} />
           <Stat label="Closing balance" value={inr(run)} />
-          <Stat label="Entries / largest" value={`${rows.length} / ${inr(largest)}`} />
+          <Stat label="Entries / largest" value={`${rows.length} / ${inr(largest)}`} onClick={() => setF(noFilters)} />
         </div>
         <div className="scroll"><table>
           <thead><tr><th>Date</th><th>Person</th><th>Bank</th><th>Account</th><th>Particulars</th><th className="num">Debit</th><th className="num">Credit</th><th className="num">Balance</th></tr></thead>

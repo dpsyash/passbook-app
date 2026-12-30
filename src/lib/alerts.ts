@@ -31,7 +31,7 @@ export function computeAlerts(data: Data, window = 3): Alert[] {
     const t = today(); const dd = String(Math.min(28, a.dueDay!)).padStart(2, '0')
     let dt = t.slice(0, 8) + dd
     if (dt < t) dt = addMonths(dt, 1)
-    add(`card-${a.id}`, '💳', 'Card bill', a.name, dt, 0, '/cards')
+    add(`card-${a.id}`, '💳', 'Card bill', a.name, dt, 0, '/accounts/' + a.id)
   })
   data.recurring.filter(r => r.active && r.direction === 'out').forEach(r =>
     add(`rec-${r.id}`, '🔁', 'Recurring', r.title, dueOf(r, r.posted), r.revisions[r.revisions.length - 1]?.amount ?? 0, '/bills'))

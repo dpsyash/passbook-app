@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { FormEvent, useState } from 'react'
 import AccountPicker, { payable } from '../components/AccountPicker'
 import { Card, Stat } from '../components/ui'
@@ -122,6 +123,7 @@ export default function Deposits() {
                 <td className="num">{inr(x.kind === 'RD' ? x.monthly : x.principal)}{x.kind === 'RD' ? '/mo' : ''}</td><td>{x.rate}%</td><td>{x.status ?? 'active'}{x.closedAmount ? ` (${inr(x.closedAmount)})` : ''}</td><td>{x.maturityDate}</td>
                 <td className={days <= 30 ? 'bad' : ''}>{days < 0 ? 'matured' : days}</td><td className="num">{inr(x.maturityAmount)}</td>
                 <td className="row">
+                  {(x.fdAccountId || x.accountId) && <Link className="link" to={`/accounts/${x.fdAccountId || x.accountId}`}>View details ↗</Link>}
                   {(x.status ?? 'active') === 'active' ? <>
                     {x.kind === 'RD' && x.accountId && <button className="link" onClick={() => payInstalment(x)}>Pay instalment</button>}
                     <button className="link" onClick={() => closeIt(x, 'matured')}>Mark matured</button>

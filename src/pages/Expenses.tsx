@@ -4,12 +4,14 @@ import { Card, Stat } from '../components/ui'
 import RecurringPlans from '../components/Recurring'
 import { TxnForm } from './Transactions'
 import { useStore } from '../lib/store'
+import { useCategories } from '../lib/categories'
 import { isFlow, inr, today } from '../lib/utils'
 
 const COLORS = ['#2563eb', '#16a34a', '#dc2626', '#d97706', '#7c3aed', '#0891b2', '#db2777', '#65a30d']
 
 export default function Expenses() {
   const { data, members } = useStore()
+  const catStore = useCategories()
   const [formKey, setFormKey] = useState(0)
   const [mode, setMode] = useState<'daily' | 'monthly'>('daily')
   const [month, setMonth] = useState(today().slice(0, 7))
@@ -37,7 +39,7 @@ export default function Expenses() {
         <TxnForm key={formKey} onDone={() => setFormKey(k => k + 1)} />
         <p className="muted">Pick the account, amount and category (Groceries, Fuel…). It appears in Transactions, the Passbook and these charts. For regular bills or EMIs use the EMIs &amp; Bills tab.</p>
       </Card>
-      <RecurringPlans direction="out" type="expense" categories={['Rent', 'Subscription', 'Utilities', 'Insurance', 'School fees', 'SIP', 'Other']} title="Recurring expenses / auto-renewals" />
+      <RecurringPlans direction="out" type="expense" categories={catStore.list('expense')} title="Recurring expenses / auto-renewals" />
       <Card title="Expenses" actions={
         <div className="row">
           <select value={mode} onChange={e => setMode(e.target.value as typeof mode)}><option value="daily">Daily</option><option value="monthly">Monthly</option></select>

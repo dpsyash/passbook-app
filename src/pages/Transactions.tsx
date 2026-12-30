@@ -2,12 +2,14 @@ import { FormEvent, useState } from 'react'
 import AccountPicker, { payable } from '../components/AccountPicker'
 import { Card, FilterBar, LimitSelect } from '../components/ui'
 import { useAuth } from '../lib/auth'
+import { useCategories } from '../lib/categories'
 import { newId, postTransfer, reverseTxn, upsert, upsertTxn, useAccess, useStore } from '../lib/store'
 import { Recurring, Txn, TXN_TYPES } from '../lib/types'
 import { isFlow, byTxnDate, stamp, accLabel, applyFilters, FREQS, downloadCsv, inr, nameOf, noFilters, today } from '../lib/utils'
 
 export function TxnForm({ initial, onDone, preset }: { initial?: Txn; onDone: () => void; preset?: Partial<Txn> }) {
   const { data, members } = useStore()
+  const cats = useCategories()
   const { me } = useAuth()
   const can = useAccess()
   const writable = data.accounts.filter(a => can(a.id) === 'edit' && !a.closedOn)
@@ -43,7 +45,7 @@ export function TxnForm({ initial, onDone, preset }: { initial?: Txn; onDone: ()
           {(locked ? [...TXN_TYPES, 'adjustment' as const] : TXN_TYPES).map(x => <option key={x}>{x}</option>)}
         </select>
       </label>
-      <label>Category<input value={t.category} onChange={e => setT({ ...t, category: e.target.value })} placeholder="Groceries, Rent, SIP…" /></label>
+      <label>Category<input value={t.category} onChange={e => setT({ ...t, category: e.target.value })} placeholder="Groceries, Rent, SIP…" list="cat-list" /><datalist id="cat-list">{cats.list(t.direction === 'in' ? 'income' : t.type === 'investment' ? 'saving' : 'expense').map(c => <option key={c} value={c} />)}</datalist></label>
       <label>Note<input value={t.note} onChange={e => setT({ ...t, note: e.target.value })} /></label>
       <label>Tags (comma separated)<input value={t.tags.join(',')} onChange={e => setT({ ...t, tags: e.target.value.split(',').map(s => s.trim()).filter(Boolean) })} /></label>
       {locked && <p className="muted" style={{ gridColumn: '1/-1', margin: 0 }}>🔒 Posted entries keep their date, account, amount and type. You can edit the category, note and tags (every edit is logged). To correct an amount, use <b>Reverse</b> and enter a new transaction.</p>}

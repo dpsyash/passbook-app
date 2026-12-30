@@ -105,8 +105,8 @@ export default function Changes() {
   const [open, setOpen] = useState<string>('')
   const s = useStore()
   const st = getState()
-  const pending = diffData(st.base, st.data)
-  const incoming = s.incoming?.changes ?? []
+  const pending = diffData(st.base, st.data).filter(c => c.coll !== 'activity')
+  const incoming = (s.incoming?.changes ?? []).filter(c => c.coll !== 'activity')
   return (
     <>
       <Card title={`Conflicts (${s.conflicts.length})`}>

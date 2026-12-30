@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { FormEvent, useState } from 'react'
 import AccountPicker, { loansOnly, payable } from '../components/AccountPicker'
 import { Card } from '../components/ui'
@@ -105,6 +106,7 @@ export default function Emis() {
                 <select value={st} title="Status" onChange={ev => upsert('emis', { ...x, status: ev.target.value as Emi['status'] })}>
                   <option value="active">Active</option><option value="paused">Paused</option><option value="closed">Closed</option>
                 </select>
+                {(x.loanAccountId || x.accountId) && <Link className="link" to={`/accounts/${x.loanAccountId || x.accountId}${x.loanAccountId ? '?tab=loan' : ''}`}>View details ↗</Link>}
                 <button className="link" onClick={() => { setE(x); window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }) }}>Edit</button>
                 <button className="link" onClick={() => window.confirm('Delete?') && remove('emis', x.id)}>Delete</button>
               </div>

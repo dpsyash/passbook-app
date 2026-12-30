@@ -1,0 +1,97 @@
+import { useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import CardsTab from '../components/CardsTab'
+import { Card, Stat } from '../components/ui'
+import { remove, upsert, useStore } from '../lib/store'
+import { balances, inr, monthsDiff, nameOf, today } from '../lib/utils'
+
+const debt = (t: string) => t === 'loan' || t === 'credit_card'
+
+export default function BankView() {
+  const { id = '' } = useParams()
+  const nav = useNavigate()
+  const { data, members } = useStore()
+  const [view, setView] = useState<'cards' | 'list' | 'person'>('cards')
+  const [closed, setClosed] = useState(false)
+  const [type, setType] = useState('')
+  const [q, setQ] = useState('')
+  const [tab, setTab] = useState<'acc' | 'cards'>('acc')
+  const [name, setName] = useState<string | null>(null)
+  const b = data.banks.find(x => x.id === id)
+  if (!b) return <Card title="Bank"><p className="muted">Bank not found.</p><Link to="/accounts">← Back</Link></Card>
+
+  const bal = balances(data.accounts, data.txns)
+  const all = data.accounts.filter(x => x.bankId === b.id)
+  const ids = new Set(all.map(x => x.id))
+  const accs = all.filter(x => (closed || !x.closedOn) && (!type || x.type === type) && (!q || (x.name + x.last4).toLowerCase().includes(q.toLowerCase())))
+  const val = (x: (typeof all)[number]) => debt(x.type) ? -Math.abs(bal.get(x.id) ?? 0) : bal.get(x.id) ?? 0
+  const net = (l: typeof all) => l.reduce((s, x) => s + val(x), 0)
+  const deps = data.deposits.filter(d => (d.bankId === b.id || (d.accountId && ids.has(d.accountId))) && (d.status ?? 'active') === 'active' && !d.fdAccountId)
+  const invs = data.investments.filter(i => i.accountId && ids.has(i.accountId) && (i.status ?? 'active') === 'active')
+  const emis = data.emis.filter(e => (ids.has(e.accountId) || (e.loanAccountId && ids.has(e.loanAccountId))) && (e.status ?? 'active') === 'active' && e.paid < e.tenure)
+  const depVal = deps.reduce((t, d) => t + (d.kind === 'RD' ? d.monthly * Math.min(d.tenure ?? 9999, Math.max(1, monthsDiff(d.startDate, today()) + 1)) : d.principal), 0)
+  const invVal = invs.reduce((t, i) => t + i.current, 0)
+  const open = (x: string) => nav('/accounts/' + x)
+  const groups: [string, typeof all][] = view === 'person'
+    ? [...new Set(accs.map(x => x.userId))].map(u => [nameOf.user(members, u), accs.filter(x => x.userId === u)] as [string, typeof all])
+    : [...new Set(accs.map(x => x.type))].map(t => [t.replace('_', ' '), accs.filter(x => x.type === t)] as [string, typeof all])
+  const Row = ({ x }: { x: (typeof all)[number] }) => (
+    <tr className="clickable" onClick={() => open(x.id)} style={x.closedOn ? { opacity: .6 } : undefined}>
+      <td><b>{x.name}</b> {x.last4 && <span className="muted">••{x.last4}</span>}{x.closedOn && <span className="chip bad">closed</span>}</td>
+      <td>{nameOf.user(members, x.userId)}</td><td>{x.type}</td>
+      <td className={`num ${debt(x.type) ? 'bad' : ''}`}>{debt(x.type) ? 'owes ' : ''}{inr(Math.abs(val(x)))}</td>
+    </tr>)
+  const rename = () => {
+    const n = (name ?? '').trim()
+    if (!n) return
+    if (data.banks.some(z => z.id !== b.id && z.name.toLowerCase() === n.toLowerCase())) { alert('That bank already exists.'); return }
+    upsert('banks', { ...b, name: n }); setName(null)
+  }
+  const activeAny = all.some(x => !x.closedOn) || deps.length > 0 || invs.length > 0
+
+  return (
+    <>
+      <div className="acc-hero">
+        <div className="row between"><button className="link" onClick={() => nav('/accounts')}>← Banks</button>
+          <select value={id} onChange={e => nav('/banks/' + e.target.value)}>{data.banks.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></div>
+        <h2>🏦 {b.name} {b.closed && <span className="chip bad">closed</span>}</h2>
+        <div className="big">{inr(net(all.filter(x => !x.closedOn)) + depVal + invVal)}</div>
+        <div className="muted">Total with deposits &amp; investments · {all.filter(x => !x.closedOn).length} active accounts · {members.filter(m => all.some(x => x.userId === m.uid)).map(m => m.name).join(', ') || 'no owners'}</div>
+        {<div className="row" style={{ marginTop: '.6rem' }}>
+          <button className="ghost" onClick={() => nav('/accounts?newbank=' + b.id)}>＋ Account</button>
+          <button className="ghost" onClick={() => setName(b.name)}>Rename</button>
+          {b.closed ? <button className="ghost" onClick={() => upsert('banks', { ...b, closed: false })}>Reopen</button>
+            : <button className="ghost" onClick={() => activeAny ? alert('Close its active accounts, deposits and investments first.') : confirm(`Close ${b.name}?`) && upsert('banks', { ...b, closed: true })}>Close bank</button>}
+          {!all.length && !deps.length && <button className="ghost" onClick={() => confirm(`Delete ${b.name}?`) && (remove('banks', b.id), nav('/accounts'))}>Delete</button>}
+        </div>}
+      </div>
+      {name !== null && <Card title="Rename bank"><div className="row"><input value={name} onChange={e => setName(e.target.value)} autoFocus /><button onClick={rename}>Save</button><button className="ghost" onClick={() => setName(null)}>Cancel</button></div></Card>}
+      <div className="stats">
+        <Stat label="Accounts net" value={inr(net(all.filter(x => !x.closedOn)))} tone={net(all) >= 0 ? 'good' : 'bad'} onClick={() => { setType(''); setView('list') }} />
+        <Stat label={`Deposits (${deps.length})`} value={inr(depVal)} onClick={() => nav('/deposits')} />
+        <Stat label={`Investments (${invs.length})`} value={inr(invVal)} onClick={() => nav('/investments')} />
+        <Stat label={`EMIs (${emis.length})`} tone="bad" value={inr(emis.reduce((s, e) => s + e.monthly, 0)) + '/mo'} onClick={() => nav('/bills')} />
+      </div>
+      <div className="tabs">{([['acc', '💳 Accounts'], ['cards', '🪪 Cards']] as const).map(([k, l]) => <button key={k} className={tab === k ? 'on' : 'ghost'} onClick={() => setTab(k)}>{l}</button>)}</div>
+      {tab === 'cards' && <CardsTab bankId={b.id} />}
+      {tab === 'acc' && <Card title={`Accounts (${accs.length})`} actions={<div className="seg">
+        {([['cards', '▦ By type'], ['person', '👤 By person'], ['list', '☰ List']] as const).map(([k, l]) => <button key={k} className={view === k ? 'on' : 'ghost'} onClick={() => setView(k)}>{l}</button>)}</div>}>
+        <div className="filters">
+          <input placeholder="Search…" value={q} onChange={e => setQ(e.target.value)} />
+          <select value={type} onChange={e => setType(e.target.value)}><option value="">All types</option>{['savings', 'current', 'credit_card', 'loan', 'investment'].map(t => <option key={t}>{t}</option>)}</select>
+          <label className="inline"><input type="checkbox" checked={closed} onChange={e => setClosed(e.target.checked)} />Show closed</label>
+        </div>
+        {view === 'list'
+          ? <div className="scroll"><table><thead><tr><th>Account</th><th>Person</th><th>Type</th><th className="num">Balance</th></tr></thead><tbody>{accs.map(x => <Row key={x.id} x={x} />)}</tbody></table></div>
+          : groups.map(([g, l]) => <details key={g} open className="tree"><summary><b style={{ textTransform: 'capitalize' }}>{g}</b> <span className="muted">{l.length}</span> <span className="t-sum">{inr(net(l))}</span></summary>
+            <div className="scroll"><table><tbody>{l.map(x => <Row key={x.id} x={x} />)}</tbody></table></div></details>)}
+        {!accs.length && <p className="muted">No accounts match.</p>}
+      </Card>}
+      {(deps.length > 0 || invs.length > 0 || emis.length > 0) && <Card title="Also at this bank"><ul>
+        {deps.map(d => <li key={d.id}>{d.kind} <b>{d.name}</b> · {inr(d.kind === 'RD' ? d.monthly : d.principal)}{d.kind === 'RD' ? '/mo' : ''} @ {d.rate}% · matures {d.maturityDate}</li>)}
+        {invs.map(i => <li key={i.id}>Investment <b>{i.name}</b> · {inr(i.current)}</li>)}
+        {emis.map(e => <li key={e.id}>EMI <b>{e.title}</b> · {inr(e.monthly)}/mo · {e.tenure - e.paid} left</li>)}
+      </ul></Card>}
+    </>
+  )
+}

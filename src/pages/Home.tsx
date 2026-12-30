@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 const features: [string, string, string, string][] = [
   ['📊', 'Dashboard', '/', 'Net worth, income vs expense, active investments and upcoming dues at a glance.'],
   ['📒', 'Passbook', '/passbook', 'Bank-style statements by account, user, bank or all, with running balances, filters, CSV and print.'],
-  ['💸', 'Transactions', '/transactions', 'Add, edit and delete credits and debits with category, user, account and date filters.'],
+  ['💸', 'Transactions', '/passbook', 'Add, edit and delete credits and debits with category, user, account and date filters.'],
   ['🏦', 'Accounts', '/accounts', 'Banks and accounts for every member, with ownership handover and per-account read-only or edit sharing.'],
   ['📈', 'Investments', '/investments', 'Track stocks, funds, gold and more. Mark active, sold or closed, and reopen anytime.'],
   ['🔒', 'FD / RD', '/deposits', 'Fixed and recurring deposits with rate, maturity date, maturity value and status.'],
