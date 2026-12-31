@@ -36,6 +36,17 @@ import './styles.css'
 applyTheme(localTheme())
 applyZoom(localZoom())
 
+class Boundary extends React.Component<{ children: ReactNode }, { err?: Error }> {
+  state: { err?: Error } = {}
+  static getDerivedStateFromError(err: Error) { return { err } }
+  render() {
+    return this.state.err ? (
+      <div className="card auth"><h2>Something went wrong</h2><p className="err">{this.state.err.message}</p>
+        <button onClick={() => { Object.keys(localStorage).filter(k => k.startsWith('passbook:') && !k.startsWith('passbook:pin') && !k.startsWith('passbook:fails')).forEach(k => localStorage.removeItem(k)); location.reload() }}>Clear local cache &amp; reload</button></div>
+    ) : this.props.children
+  }
+}
+
 function Protected({ children }: { children: ReactNode }) {
   const { user, me, loading, logout, profileError, claim } = useAuth()
   const [name, setName] = useState('')
@@ -66,7 +77,7 @@ function Protected({ children }: { children: ReactNode }) {
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <AuthProvider>
+    <AuthProvider><Boundary>
       <HashRouter>
         <Suspense fallback={<p className="center">Loading…</p>}><Routes>
           <Route path="/login" element={<Login />} />
@@ -104,6 +115,6 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           </Route>
         </Routes></Suspense>
       </HashRouter>
-    </AuthProvider>
+    </Boundary></AuthProvider>
   </React.StrictMode>,
 )

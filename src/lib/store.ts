@@ -71,11 +71,11 @@ const myPerm = (a: Account | undefined): Perm => (a ? perm(a, state.uid ?? '', s
 export function useStore(): State {
   const s = useRaw()
   return useMemo(() => {
+    const mons = monitorsOf(s.data)
+    const monitoring = (owner: string) => monitorLevel(mons, owner, s.uid ?? '') !== 'none'
     const hidden = new Set(s.showArchived ? [] : s.data.accounts.filter(a => a.archivedOn).map(a => a.id))
     const visible = new Set(s.data.accounts.filter(a => !hidden.has(a.id) && perm(a, s.uid ?? '', s.role, mons) !== 'none').map(a => a.id))
     const admin = s.role === 'admin'
-    const mons = monitorsOf(s.data)
-    const monitoring = (owner: string) => monitorLevel(mons, owner, s.uid ?? '') !== 'none'
     const accById = new Map(s.data.accounts.map(a => [a.id, a]))
     const shareMap = (s.data.settings.find(x => x.id === 'family') as { itemShare?: Record<string, string[]> } | undefined)?.itemShare ?? {}
     const seesOwner = (owner?: string) => admin || !owner || owner === s.uid || !!shareMap[owner]?.includes(s.uid ?? '') || monitoring(owner)
