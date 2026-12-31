@@ -634,3 +634,27 @@ details.more .more-menu button { text-align: left; padding: .35rem .5rem }
 .acc-hero.hero-acc.ty-credit_card{border-left-color:#e0a030;background:linear-gradient(90deg,rgba(224,160,48,.16),transparent 70%)}
 .acc-hero.hero-acc.ty-current{border-left-color:#3b82f6;background:linear-gradient(90deg,rgba(59,130,246,.14),transparent 70%)}
 .acc-hero.hero-acc.ty-investment{border-left-color:#8b5cf6;background:linear-gradient(90deg,rgba(139,92,246,.14),transparent 70%)}
+
+.pb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:.7rem}
+.pb-group{margin-bottom:1rem}.pb-head{display:flex;gap:.5rem;align-items:baseline;margin:.3rem 0 .5rem}.pb-head .t-sum{margin-left:auto}
+.pb-card{cursor:pointer;border:1px solid var(--border,#ddd);border-left:6px solid #2f9e6e;border-radius:12px;padding:.7rem .85rem;background:var(--card,transparent);transition:transform .1s,box-shadow .1s}
+.pb-card:hover{transform:translateY(-2px);box-shadow:0 4px 14px rgba(0,0,0,.12)}
+.pb-card.closed{opacity:.55}
+.pb-card.ty-loan{border-left-color:#d64545}.pb-card.ty-credit_card{border-left-color:#e0a030}.pb-card.ty-current{border-left-color:#3b82f6}.pb-card.ty-investment{border-left-color:#8b5cf6}
+.pb-type{font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;font-weight:700;opacity:.7}
+.pb-name{font-weight:700;font-size:1.02rem;margin-top:.2rem}.pb-bal{font-size:1.35rem;font-weight:800;margin:.35rem 0}.pb-sub{font-size:.8rem}
+
+.ccards{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:1rem}
+.ccard{position:relative;cursor:pointer;color:#fff;border-radius:16px;padding:1rem 1.1rem;min-height:190px;display:flex;flex-direction:column;gap:.35rem;box-shadow:0 6px 18px rgba(0,0,0,.25);transition:transform .12s}
+.ccard:hover{transform:translateY(-3px)}
+.cc-credit{background:linear-gradient(135deg,#7c3aed,#2563eb)}
+.cc-debit{background:linear-gradient(135deg,#0f766e,#16a34a)}
+.ccard.off{filter:grayscale(.85);opacity:.7}
+.ccard .link{color:#fff;text-decoration:underline}
+.cc-bank{font-weight:700}.cc-kind{font-size:.68rem;letter-spacing:.14em;opacity:.85}
+.cc-chip{width:36px;height:26px;border-radius:5px;background:linear-gradient(135deg,#f5d37a,#c89b2c);margin:.2rem 0}
+.cc-num{font-size:1.15rem;letter-spacing:.12em;font-family:ui-monospace,monospace}
+.cc-name{font-weight:600}.cc-exp,.cc-owner{font-size:.8rem;opacity:.85}
+.cc-use{font-size:.78rem}.cc-bar{height:6px;background:rgba(255,255,255,.3);border-radius:4px;overflow:hidden;margin:.2rem 0}.cc-bar i{display:block;height:100%;background:#fff}
+.cc-st{position:absolute;top:.6rem;right:.6rem}
+.cc-act{display:flex;gap:.8rem;margin-top:auto;font-size:.8rem}

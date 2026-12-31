@@ -11,7 +11,8 @@ export default function BankView() {
   const { id = '' } = useParams()
   const nav = useNavigate()
   const { data, members } = useStore()
-  const [view, setView] = useState<'cards' | 'list' | 'person'>('cards')
+  const [view, setView] = useState<'cards' | 'list' | 'person'>('person')
+  const [pf, setPf] = useState('')
   const [closed, setClosed] = useState(false)
   const [type, setType] = useState('')
   const [q, setQ] = useState('')
@@ -23,7 +24,8 @@ export default function BankView() {
   const bal = balances(data.accounts, data.txns)
   const all = data.accounts.filter(x => x.bankId === b.id)
   const ids = new Set(all.map(x => x.id))
-  const accs = all.filter(x => (closed || !x.closedOn) && (!type || x.type === type) && (!q || (x.name + x.last4).toLowerCase().includes(q.toLowerCase())))
+  const depAcc = new Set(data.deposits.map(d => d.fdAccountId).filter(Boolean))
+  const accs = all.filter(x => !depAcc.has(x.id) && (!pf || x.userId === pf) && (closed || !x.closedOn) && (!type || x.type === type) && (!q || (x.name + x.last4).toLowerCase().includes(q.toLowerCase())))
   const val = (x: (typeof all)[number]) => debt(x.type) ? -Math.abs(bal.get(x.id) ?? 0) : bal.get(x.id) ?? 0
   const net = (l: typeof all) => l.reduce((s, x) => s + val(x), 0)
   const deps = data.deposits.filter(d => (d.bankId === b.id || (d.accountId && ids.has(d.accountId))) && (d.status ?? 'active') === 'active' && !d.fdAccountId)
@@ -35,12 +37,18 @@ export default function BankView() {
   const groups: [string, typeof all][] = view === 'person'
     ? [...new Set(accs.map(x => x.userId))].map(u => [nameOf.user(members, u), accs.filter(x => x.userId === u)] as [string, typeof all])
     : [...new Set(accs.map(x => x.type))].map(t => [t.replace('_', ' '), accs.filter(x => x.type === t)] as [string, typeof all])
-  const Row = ({ x }: { x: (typeof all)[number] }) => (
-    <tr className="clickable" onClick={() => open(x.id)} style={x.closedOn ? { opacity: .6 } : undefined}>
-      <td><b>{x.name}</b> {x.last4 && <span className="muted">••{x.last4}</span>}{x.closedOn && <span className="chip bad">closed</span>}</td>
-      <td>{nameOf.user(members, x.userId)}</td><td>{x.type}</td>
-      <td className={`num ${debt(x.type) ? 'bad' : ''}`}>{x.balHidden ? '🔒' : <>{debt(x.type) ? 'owes ' : ''}{inr(Math.abs(val(x)))}</>}</td>
-    </tr>)
+  const Row = ({ x }: { x: (typeof all)[number] }) => {
+    const tx = data.txns.filter(t => t.accountId === x.id)
+    const last = tx.reduce<(typeof tx)[number] | undefined>((m, t) => (!m || t.date > m.date ? t : m), undefined)
+    const ds = data.deposits.filter(d => d.accountId === x.id && (d.status ?? 'active') === 'active')
+    return <div className={`pb-card ty-${x.type}${x.closedOn ? ' closed' : ''}`} onClick={() => open(x.id)}>
+      <div className="row between"><span className="pb-type">{x.type.replace('_', ' ')}</span>{x.closedOn && <span className="chip bad">closed</span>}</div>
+      <div className="pb-name">{x.name}</div>
+      <div className="muted pb-sub">{x.last4 ? '•••• ' + x.last4 + ' · ' : ''}{nameOf.user(members, x.userId)}</div>
+      <div className={`pb-bal ${debt(x.type) ? 'bad' : ''}`}>{x.balHidden ? '🔒 hidden' : <>{debt(x.type) ? 'owes ' : ''}{inr(Math.abs(val(x)))}</>}</div>
+      <div className="muted pb-sub">{last ? `${tx.length} entries · last ${last.date}` : 'No entries'}{ds.length ? ` · 🏦 ${ds.length} deposit${ds.length > 1 ? 's' : ''}` : ''}</div>
+    </div>
+  }
   const rename = () => {
     const n = (name ?? '').trim()
     if (!n) return
@@ -76,16 +84,17 @@ export default function BankView() {
       <div className="tabs">{([['acc', '💳 Accounts'], ['cards', '🪪 Cards']] as const).map(([k, l]) => <button key={k} className={tab === k ? 'on' : 'ghost'} onClick={() => setTab(k)}>{l}</button>)}</div>
       {tab === 'cards' && <CardsTab bankId={b.id} />}
       {tab === 'acc' && <Card title={`Accounts (${accs.length})`} actions={<div className="seg">
-        {([['cards', '▦ By type'], ['person', '👤 By person'], ['list', '☰ List']] as const).map(([k, l]) => <button key={k} className={view === k ? 'on' : 'ghost'} onClick={() => setView(k)}>{l}</button>)}</div>}>
+        {([['person', '👤 By person'], ['cards', '▦ By type'], ['list', '☰ All']] as const).map(([k, l]) => <button key={k} className={view === k ? 'on' : 'ghost'} onClick={() => setView(k)}>{l}</button>)}</div>}>
         <div className="filters">
           <input placeholder="Search…" value={q} onChange={e => setQ(e.target.value)} />
+          <select value={pf} onChange={e => setPf(e.target.value)}><option value="">All people</option>{members.filter(m => all.some(x => x.userId === m.uid)).map(m => <option key={m.uid} value={m.uid}>{m.name}</option>)}</select>
           <select value={type} onChange={e => setType(e.target.value)}><option value="">All types</option>{['savings', 'current', 'credit_card', 'loan', 'investment'].map(t => <option key={t}>{t}</option>)}</select>
           <label className="inline"><input type="checkbox" checked={closed} onChange={e => setClosed(e.target.checked)} />Show closed</label>
         </div>
         {view === 'list'
-          ? <div className="scroll"><table><thead><tr><th>Account</th><th>Person</th><th>Type</th><th className="num">Balance</th></tr></thead><tbody>{accs.map(x => <Row key={x.id} x={x} />)}</tbody></table></div>
-          : groups.map(([g, l]) => <details key={g} open className="tree"><summary><b style={{ textTransform: 'capitalize' }}>{g}</b> <span className="muted">{l.length}</span> <span className="t-sum">{inr(net(l))}</span></summary>
-            <div className="scroll"><table><tbody>{l.map(x => <Row key={x.id} x={x} />)}</tbody></table></div></details>)}
+          ? <div className="pb-grid">{accs.map(x => <Row key={x.id} x={x} />)}</div>
+          : groups.map(([g, l]) => <div key={g} className="pb-group"><div className="pb-head"><b style={{ textTransform: 'capitalize' }}>{g}</b> <span className="muted">{l.length}</span> <span className="t-sum">{inr(net(l))}</span></div>
+            <div className="pb-grid">{l.map(x => <Row key={x.id} x={x} />)}</div></div>)}
         {!accs.length && <p className="muted">No accounts match.</p>}
       </Card>}
       {(deps.length > 0 || invs.length > 0 || emis.length > 0) && <Card title="Also at this bank"><ul>

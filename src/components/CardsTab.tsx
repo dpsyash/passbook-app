@@ -90,26 +90,27 @@ export default function CardsTab({ bankId = '', accountId = '' }: { bankId?: str
               <label>Interest % p.a.<input type="number" step="0.01" value={f.rate} onChange={set('rate')} /></label></>}
             <div className="row"><button onClick={save}>Save card</button></div>
           </div>)}
-        <div className="scroll"><table>
-          <thead><tr><th>Card</th><th>Type</th><th>Bank</th><th>Person</th><th>Account</th><th className="num">Owed / limit</th><th>Status</th><th /></tr></thead>
-          <tbody>{shown.map(r => (
-            <tr key={r.key} className="clickable" onClick={() => nav('/accounts/' + r.acc.id)} style={r.closed ? { opacity: .6 } : undefined}>
-              <td><b>{r.label}</b> <span className="muted">••{r.last4}</span>{r.expiry && <span className="muted"> · {r.expiry}</span>}</td>
-              <td>{r.kind}</td><td>{nameOf.bank(data.banks, r.acc.bankId)}</td><td>{nameOf.user(members, r.acc.userId)}</td>
-              <td>{r.kind === 'Debit' ? r.acc.name : '—'}</td>
-              <td className="num">{r.kind === 'Credit' ? <><span className="bad">{inr(r.owed)}</span> / {r.limit ? inr(r.limit) : '—'}</> : '—'}</td>
-              <td>{r.closed ? <span className="chip bad">closed</span> : r.blocked ? <span className="chip bad">blocked</span> : <span className="chip">active</span>}</td>
-              <td className="row" onClick={e => e.stopPropagation()}>
-                <Link className="link" to={`/accounts/${r.acc.id}${r.kind === 'Debit' ? '?tab=cards' : ''}`}>View details ↗</Link>
-                {can(r.acc.id) === 'edit' && (r.kind === 'Debit' ? <>
-                  <button className="link" onClick={() => patchDebit(r, c => ({ ...c, blocked: !c.blocked }))}>{r.blocked ? 'Unblock' : 'Block'}</button>
-                  <button className="link bad" onClick={() => confirm('Remove this card?') && patchDebit(r, () => null)}>Remove</button></>
-                  : r.closed ? <button className="link" onClick={() => upsert('accounts', { ...r.acc, closedOn: undefined })}>Reopen</button>
-                    : <button className="link bad" onClick={() => r.owed > 0 ? alert('Clear the outstanding amount before closing.') : confirm(`Close ${r.label}?`) && upsert('accounts', { ...r.acc, closedOn: today() })}>Close</button>)}
-              </td>
-            </tr>))}
-            {!shown.length && <tr><td colSpan={8} className="muted">No cards match. Press ＋ Add card.</td></tr>}</tbody>
-        </table></div>
+        <div className="ccards">{shown.map(r => {
+          const pct = r.limit ? Math.min(100, Math.round(r.owed / r.limit * 100)) : 0
+          return <div key={r.key} className={`ccard ${r.kind === 'Credit' ? 'cc-credit' : 'cc-debit'}${r.closed || r.blocked ? ' off' : ''}`} onClick={() => nav('/accounts/' + r.acc.id)}>
+            <div className="row between"><span className="cc-bank">{nameOf.bank(data.banks, r.acc.bankId)}</span><span className="cc-kind">{r.kind.toUpperCase()}</span></div>
+            <div className="cc-chip" />
+            <div className="cc-num">•••• •••• •••• {r.last4 || '••••'}</div>
+            <div className="row between"><span className="cc-name">{r.label}</span>{r.expiry && <span className="cc-exp">{r.expiry}</span>}</div>
+            <div className="cc-owner">{nameOf.user(members, r.acc.userId)}{r.kind === 'Debit' ? ' · ' + r.acc.name : ''}</div>
+            {r.kind === 'Credit' && <div className="cc-use"><div className="cc-bar"><i style={{ width: pct + '%' }} /></div><span>{inr(r.owed)} owed{r.limit ? ` of ${inr(r.limit)} (${pct}%)` : ''}</span></div>}
+            {(r.closed || r.blocked) && <span className="chip bad cc-st">{r.closed ? 'closed' : 'blocked'}</span>}
+            <div className="cc-act" onClick={e => e.stopPropagation()}>
+              <Link className="link" to={`/accounts/${r.acc.id}${r.kind === 'Debit' ? '?tab=cards' : ''}`}>Details ↗</Link>
+              {can(r.acc.id) === 'edit' && (r.kind === 'Debit' ? <>
+                <button className="link" onClick={() => patchDebit(r, c => ({ ...c, blocked: !c.blocked }))}>{r.blocked ? 'Unblock' : 'Block'}</button>
+                <button className="link" onClick={() => confirm('Remove this card?') && patchDebit(r, () => null)}>Remove</button></>
+                : r.closed ? <button className="link" onClick={() => upsert('accounts', { ...r.acc, closedOn: undefined })}>Reopen</button>
+                  : <button className="link" onClick={() => r.owed > 0 ? alert('Clear the outstanding amount before closing.') : confirm(`Close ${r.label}?`) && upsert('accounts', { ...r.acc, closedOn: today() })}>Close</button>)}
+            </div>
+          </div>
+        })}</div>
+        {!shown.length && <p className="muted">No cards match. Press ＋ Add card.</p>}
       </Card>
     </>
   )
