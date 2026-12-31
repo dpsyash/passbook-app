@@ -243,7 +243,7 @@ function PastPayments({ loan, out, pays }: { loan: Account; out: number; pays: A
     </div>
     {done.length > 0 && <ul style={{ margin: '.5rem 0 0' }}>{done.map(t => <li key={t.id} className={t.reversedBy || t.reversalOf ? 'muted' : ''} style={t.reversedBy || t.reversalOf ? { textDecoration: 'line-through' } : undefined}>{t.date} · <b>{inr(t.amount)}</b> <span className="muted">{t.note}</span>
       {!t.reversedBy && !t.reversalOf && <>
-        {!t.transferId && <button className="link" onClick={() => { const d = prompt('Date (YYYY-MM-DD)', t.date); if (!d) return; const m = prompt('Amount ₹', String(t.amount)); if (!m) return; if (/^\d{4}-\d{2}-\d{2}$/.test(d) && Number(m) > 0) editTxn({ ...t, date: d, amount: Number(m) }) }}> ✎ Edit</button>}
+        {<button className="link" onClick={() => { const d = prompt('Date (YYYY-MM-DD)', t.date); if (!d) return; const m = prompt('Amount ₹', String(t.amount)); if (!m) return; if (/^\d{4}-\d{2}-\d{2}$/.test(d) && Number(m) > 0) editTxn({ ...t, date: d, amount: Number(m) }) }}> ✎ Edit</button>}
         <button className="link" onClick={() => { if (confirm('Reverse this part-payment? The loan balance goes back up.')) reverseTxn(t.id, 'Part-payment correction') }}> ↩ Reverse</button></>}</li>)}</ul>}
   </details>
 }

@@ -223,7 +223,7 @@ export default function AccountView() {
           <Stat label="Entries" value={String(rows.length)} onClick={() => { setDir(''); setTab('pass') }} />
           <Stat label="EMIs / month" value={inr(emisPaid.reduce((s, e) => s + e.monthly, 0))} onClick={() => setTab('loan')} />
         </div>
-        <Card title="Recent activity" actions={<button className="ghost" onClick={() => setTab('pass')}>Full passbook →</button>}><Txns list={recent} /></Card>
+        <Card title="Recent activity" actions={<button className="ghost" onClick={() => setTab('pass')}>Full passbook →</button>}>{Txns({ list: recent })}</Card>
         <FlowPanel account={a} onOpen={i => nav('/accounts/' + i)} />
       </>}
 
@@ -236,7 +236,7 @@ export default function AccountView() {
             <button className="ghost" onClick={() => { setQ(''); setDir(''); setMonth('') }}>Reset</button>
           </div>
           <p className="muted">Opening {inr(a.opening)} · {shown.length} entries</p>
-          <Txns list={shown.slice(0, limit)} full />
+          {Txns({ list: shown.slice(0, limit), full: true })}
           {shown.length > limit && <button className="ghost" onClick={() => setLimit(limit + 50)}>Show more ({shown.length - limit} left)</button>}
         </Card>)}
 

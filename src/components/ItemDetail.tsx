@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { dueOf, amountOn, occAmount, occDate } from './Recurring'
 import { useCategories } from '../lib/categories'
-import { newId, remove, reverseTxn, upsert, upsertTxn, useStore, isAdmin } from '../lib/store'
+import { editTxn, newId, remove, reverseTxn, upsert, upsertTxn, useStore, isAdmin } from '../lib/store'
 import type { CalEvent, Emi, Recurring, Txn } from '../lib/types'
 import { DateInput } from './ui'
 import { accLabel, addDays, dueAt, inr, nextDueOf, today } from '../lib/utils'
@@ -247,10 +247,12 @@ export default function ItemDetail({ d, back, editEvent, payEmi, payRec, payCard
         {tx && t && <section><h4>Details</h4>
           <p style={{ margin: 0 }}>{tx.date} · {acc(tx.accountId)} · <b>{tx.direction === 'in' ? '+' : '−'}{inr(tx.amount)}</b> · {tx.type}</p>
           <div className="grid-form">
+            <label>Amount<input type="number" min="0" step="0.01" value={t.amount} onChange={x => setT({ ...t, amount: Number(x.target.value) })} /></label>
+            <label>Date<DateInput value={t.date} onChange={x => setT({ ...t, date: x.target.value })} /></label>
             <label>Category<input value={t.category} list="cat-list" onChange={x => setT({ ...t, category: x.target.value })} /></label>
             <label>Note<input value={t.note} onChange={x => setT({ ...t, note: x.target.value })} /></label>
           </div>
-          <div className="row"><button onClick={() => upsertTxn(t)}>Save changes</button>
+          <div className="row"><button disabled={!!tx.reversedBy || !!tx.reversalOf} onClick={() => { if (t.amount !== tx.amount || t.date !== tx.date) editTxn(t); else upsertTxn(t) }}>Save changes</button>
             {!tx.reversedBy && !tx.reversalOf && <button className="ghost" onClick={() => { const why = window.prompt('Reason for reversing this entry?'); if (why) reverseTxn(tx.id, why) }}>Reverse / delete</button>}</div></section>}
 
         {card && <section><h4>Details</h4>

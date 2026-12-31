@@ -439,8 +439,17 @@ export function editTxn(next: Txn): boolean {
   const log = [...(old.log ?? [])]
   ;(['date', 'amount', 'direction', 'type', 'category', 'note'] as const).forEach(k => { if (old[k] !== next[k]) log.push({ at, field: k, from: String(old[k]), to: String(next[k]) } as NonNullable<Txn['log']>[number]) })
   const t = { ...next, accountId: old.accountId, userId: old.userId, log, updatedAt: at }
-  const dirty = { ...state.dirty, [txDoc(old.date)]: true, [txDoc(t.date)]: true }
-  set({ data: { ...state.data, txns: state.data.txns.map(x => (x.id === t.id ? t : x)) }, dirty })
+  const dirty: Record<string, boolean> = { ...state.dirty, [txDoc(old.date)]: true, [txDoc(t.date)]: true }
+  // The other leg of a transfer / EMI / part-payment follows the new date and amount so both passbooks stay in step.
+  const moved = old.date !== t.date || old.amount !== t.amount
+  const txns = state.data.txns.map(x => {
+    if (x.id === t.id) return t
+    if (!moved || !old.transferId || x.transferId !== old.transferId || x.reversedBy || x.reversalOf) return x
+    dirty[txDoc(x.date)] = true; dirty[txDoc(t.date)] = true
+    const split = x.emiSplit ? { principal: Math.max(0, t.amount - x.emiSplit.interest), interest: Math.min(x.emiSplit.interest, t.amount) } : undefined
+    return { ...x, date: t.date, amount: t.amount, ...(split ? { emiSplit: split } : {}), updatedAt: at }
+  })
+  set({ data: { ...state.data, txns }, dirty })
   return true
 }
 
