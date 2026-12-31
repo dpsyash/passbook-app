@@ -189,7 +189,7 @@ export default function AccountView() {
             {(act === 'in' || act === 'out') && <label>Category<input list="acc-cats" value={f.category} onChange={e => setF({ ...f, category: e.target.value })} /><datalist id="acc-cats">{cats.list(act === 'in' ? 'income' : 'expense').map(c => <option key={c} value={c} />)}</datalist></label>}
             {act === 'xfer' && <>
               <label>To bank<select value={xb} onChange={e => { setXb(e.target.value); setF({ ...f, to: '' }) }}><option value="">Select bank…</option>{[...new Set(others.map(x => x.bankId))].map(b => <option key={b} value={b}>{nameOf.bank(data.banks, b)}</option>)}</select></label>
-              <label>To account<select value={f.to} disabled={!xb} onChange={e => setF({ ...f, to: e.target.value })}><option value="">{xb ? 'Select account…' : 'Pick a bank first'}</option>{others.filter(x => x.bankId === xb).map(x => <option key={x.id} value={x.id}>{x.name}{x.last4 ? ` ·${x.last4}` : ''} · {x.type}</option>)}</select></label></>}
+              <label>To account<select value={f.to} disabled={!xb} onChange={e => setF({ ...f, to: e.target.value })}><option value="">{xb ? 'Select account…' : 'Pick a bank first'}</option>{others.filter(x => x.bankId === xb).map(x => <option key={x.id} value={x.id}>{x.name}{(x.last4 || (x.accountNo ?? '').slice(-4)) ? ` ••${x.last4 || (x.accountNo ?? '').slice(-4)}` : ''} · {x.type}</option>)}</select></label></>}
             {act === 'xfer' && <label className="autopay-toggle" style={{ gridColumn: '1/-1' }}><input type="checkbox" checked={auto.on} onChange={e => setAuto({ ...auto, on: e.target.checked })} /><span className="sw" /><span><b>🔁 Make this an auto-pay</b><small>Repeats automatically; instalments already due since the start are added now.</small></span></label>}
             {act === 'xfer' && auto.on && <>
               <label>Repeats<select value={auto.freq} onChange={e => setAuto({ ...auto, freq: e.target.value as Recurring['freq'] })}>{FREQS.filter(x => x[0] !== 'custom').map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
@@ -204,7 +204,7 @@ export default function AccountView() {
         </Card>)}
 
       {(() => { const mine = data.recurring.filter(r => r.toAccountId && (r.accountId === a.id || r.toAccountId === a.id)); if (!mine.length) return null
-        const nm = (id?: string) => data.accounts.find(x => x.id === id)?.name ?? '?'
+        const nm = (id?: string) => { const x = data.accounts.find(y => y.id === id); if (!x) return '?'; const l4 = x.last4 || (x.accountNo ?? '').slice(-4); return `${x.name}${l4 ? ` ••${l4}` : ''}` }
         return <Card title={`🔁 Auto-pays (${mine.length})`}>
           {mine.map(r => <div key={r.id} className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: '.4rem', padding: '.3rem 0', opacity: r.active ? 1 : .55 }}>
             <span><b>{inr(amountOn(r, today()))}</b> {r.freq} · {nm(r.accountId)} → {nm(r.toAccountId)} <span className="muted">· from {r.startDate}{r.endDate ? ` till ${r.endDate}` : ' · no end'} · {r.posted} posted{r.active ? '' : ' · stopped'}</span></span>
