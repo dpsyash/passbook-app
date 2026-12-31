@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Card } from './ui'
 import { useStore } from '../lib/store'
 import { addMonths, inr, monthsDiff, nameOf, today } from '../lib/utils'
@@ -9,16 +10,17 @@ const daysTo = (iso: string) => Math.round((Date.parse(iso) - Date.parse(today()
 /** Clickable picture of FD / RD / scheme / investment wealth: allocation donut, per-person bars and a maturity timeline. */
 export default function WealthMap() {
   const { data, members } = useStore()
+  const nav = useNavigate()
   const [sel, setSel] = useState('')
   const [who, setWho] = useState('')
   const t0 = today()
-  type It = { cat: string; name: string; user: string; bank: string; amount: number; rate?: number; matures?: string; maturity?: number; contrib: (date: string) => number }
+  type It = { accId?: string; cat: string; name: string; user: string; bank: string; amount: number; rate?: number; matures?: string; maturity?: number; contrib: (date: string) => number }
   const items: It[] = [
     ...data.deposits.filter(d => (d.status ?? 'active') === 'active').map(d => ({
-      cat: d.kind === 'FD' ? 'FD' : d.kind === 'RD' ? 'RD' : d.kind === 'Bond' ? 'Bond' : d.kind === 'Policy' ? 'Policy' : 'PPF / schemes', name: d.name, user: d.userId, bank: nameOf.bank(data.banks, d.bankId),
+      accId: d.fdAccountId || d.accountId, cat: d.kind === 'FD' ? 'FD' : d.kind === 'RD' ? 'RD' : d.kind === 'Bond' ? 'Bond' : d.kind === 'Policy' ? 'Policy' : 'PPF / schemes', name: d.name, user: d.userId, bank: nameOf.bank(data.banks, d.bankId),
       amount: d.kind === 'RD' ? d.monthly * (monthsDiff(d.startDate, t0) + 1) : d.principal, rate: d.rate, matures: d.maturityDate, maturity: d.maturityAmount || undefined,
       contrib: (date: string) => d.kind === 'RD' ? d.monthly * Math.min(d.tenure ?? 9999, Math.max(0, monthsDiff(d.startDate, date) + 1)) : d.principal })),
-    ...data.investments.filter(i => (i.status ?? 'active') === 'active').map(i => ({ cat: 'Investments', name: i.name, user: i.userId, bank: i.instrument, amount: i.current, contrib: () => i.invested })),
+    ...data.investments.filter(i => (i.status ?? 'active') === 'active').map(i => ({ accId: (i as { accountId?: string }).accountId, cat: 'Investments', name: i.name, user: i.userId, bank: i.instrument, amount: i.current, contrib: () => i.invested })),
   ].filter(i => !who || i.user === who)
   const cats = Object.keys(COLORS).map(c => ({ c, v: items.filter(i => i.cat === c).reduce((s, i) => s + i.amount, 0) }))
   const total = cats.reduce((s, c) => s + c.v, 0)
@@ -116,7 +118,7 @@ export default function WealthMap() {
         {soon.length === 0 ? <p className="muted">No upcoming maturities.</p> : (
           <div style={{ display: 'flex', gap: '.8rem', overflowX: 'auto', paddingBottom: '.4rem' }}>
             {soon.map((i, k) => (
-              <div key={k} style={{ minWidth: 170, borderLeft: `4px solid ${COLORS[i.cat]}`, background: 'color-mix(in srgb, var(--ink) 7%, transparent)', border: '1px solid var(--line)', flex: '0 0 auto', borderRadius: 10, padding: '.6rem .8rem' }}>
+              <div key={k} role={i.accId ? 'button' : undefined} onClick={() => i.accId && nav(`/accounts/${i.accId}`)} style={{ cursor: i.accId ? 'pointer' : undefined, minWidth: 170, borderLeft: `4px solid ${COLORS[i.cat]}`, background: 'color-mix(in srgb, var(--ink) 7%, transparent)', border: '1px solid var(--line)', flex: '0 0 auto', borderRadius: 10, padding: '.6rem .8rem' }}>
                 <div className="muted" style={{ fontSize: '.75rem' }}>{i.matures} · in {daysTo(i.matures!)}d</div>
                 <b>{i.name}</b>
                 <div>{inr(i.amount)}{i.rate ? ` @ ${i.rate}%` : ''}</div>
@@ -129,7 +131,7 @@ export default function WealthMap() {
 
       <Card title={`${sel || 'All holdings'} (${shown.length})`} actions={sel ? <button className="btn" onClick={() => setSel('')}>✕ Clear filter</button> : undefined}>
         <table><thead><tr><th>Holding</th><th>Type</th><th>Owner</th><th>Bank / instrument</th><th>Rate</th><th>Value now</th><th>Maturity amount</th><th>Matures</th></tr></thead><tbody>
-          {shown.map((i, k) => <tr key={k}><td>{i.name}</td><td><span className="chip" style={{ background: COLORS[i.cat] + '22', color: COLORS[i.cat] }}>{i.cat}</span></td><td>{nameOf.user(members, i.user)}</td><td>{i.bank}</td><td>{i.rate ? `${i.rate}%` : '—'}</td><td>{inr(i.amount)}</td><td>{i.maturity ? inr(i.maturity) : '—'}</td><td>{i.matures ?? '—'}</td></tr>)}
+          {shown.map((i, k) => <tr key={k} onClick={() => i.accId && nav(`/accounts/${i.accId}`)} style={{ cursor: i.accId ? 'pointer' : undefined }}><td>{i.name}</td><td><span className="chip" style={{ background: COLORS[i.cat] + '22', color: COLORS[i.cat] }}>{i.cat}</span></td><td>{nameOf.user(members, i.user)}</td><td>{i.bank}</td><td>{i.rate ? `${i.rate}%` : '—'}</td><td>{inr(i.amount)}</td><td>{i.maturity ? inr(i.maturity) : '—'}</td><td>{i.matures ?? '—'}</td></tr>)}
         </tbody></table>
       </Card>
     </>
