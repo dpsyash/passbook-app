@@ -123,10 +123,10 @@ export default function MemberPage() {
     </>}
 
     {tab === 'advanced' && <>
-    {admin && !mine && <DangerZone>
-      {!m.managed && <DangerAction label="Move to another family" word="MOVE" prompt="Target family key"
+    {admin && !mine && <DangerZone always>
+      {!m.managed && <DangerAction strict label="Move to another family" word="MOVE" prompt="Target family key"
         onConfirm={k => run(async () => { await moveMember(uid, k); await refresh(true); nav('/family') }, 'Moved')} />}
-      <DangerAction label="Remove member" word="REMOVE" desc={`Removes ${m.name} from the family.`}
+      <DangerAction strict label="Remove member" word="REMOVE" desc={`Removes ${m.name} from the family.`}
         onConfirm={() => m.managed ? (remove('people', m.uid), nav('/family')) : run(async () => { await deleteDoc(doc(db, 'users', uid)); await refresh(true); nav('/family') }, 'Removed')} />
     </DangerZone>}
 

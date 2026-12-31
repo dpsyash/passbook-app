@@ -168,18 +168,18 @@ export default function Family() {
 
       </>}
       {tab === 'advanced' && <>
-      {admin && <DangerZone>
-        <DangerAction label="Erase all transactions" word="ERASE" desc="Permanently deletes every transaction for everyone, on every device. Accounts are kept. Export CSVs first."
+      {admin && <DangerZone always>
+        <DangerAction strict label="Erase all transactions" word="ERASE ALL TRANSACTIONS" desc="Permanently deletes every transaction for everyone, on every device. Accounts are kept. Export CSVs first."
           onConfirm={() => run(async () => { if (!(await wipeData('transactions'))) throw new Error('Erase failed — see the error banner') }, 'All transactions erased; accounts kept')} />
-        <DangerAction label="Erase everything financial" word="ERASE" desc="Deletes accounts, banks, EMIs, FD/RD and investments. Members are kept."
+        <DangerAction strict label="Erase everything financial" word="ERASE ALL FINANCE" desc="Deletes accounts, banks, EMIs, FD/RD and investments. Members are kept."
           onConfirm={() => run(async () => { if (!(await wipeData('finance'))) throw new Error('Erase failed — see the error banner') }, 'Everything financial erased; members kept')} />
-        <DangerAction label="Delete family" word="DELETE" desc="Deletes this family and ALL its data. Cannot be undone."
+        <DangerAction strict label="Delete family" word="DELETE FAMILY" desc="Deletes this family and ALL its data. Cannot be undone."
           onConfirm={() => run(deleteFamily, 'Family deleted')} />
         <div style={{ borderTop: '1px solid var(--border, #ddd)', paddingTop: '.75rem' }}>
           <p className="muted" style={{ marginTop: 0 }}>Switch my family — your account stays the same; only the family you belong to changes. Data stays with the old family.</p>
           <div className="grid-form"><FamilyPicker value={choice} onChange={setChoice} /></div>
         </div>
-        <DangerAction label="Switch family" word="SWITCH" onConfirm={() => run(() => switchFamily(choice), 'Switched family')} />
+        <DangerAction strict label="Switch family" word="SWITCH FAMILY" onConfirm={() => run(() => switchFamily(choice), 'Switched family')} />
       </DangerZone>}
       </>}
     </>
