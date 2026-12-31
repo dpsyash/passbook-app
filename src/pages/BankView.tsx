@@ -96,7 +96,7 @@ export default function BankView() {
         </div>
         {view === 'list'
           ? <div className="pb-grid">{accs.map(x => <Row key={x.id} x={x} />)}</div>
-          : groups.map(([g, l]) => <div key={g} className="pb-group"><div className="pb-head"><b style={{ textTransform: 'capitalize' }}>{g}</b> <span className="muted">{l.length}</span> <span className="t-sum">{inr(net(l))}</span></div>
+          : groups.map(([g, l]) => <div key={g} className="pb-group"><div className="pb-head"><b style={{ textTransform: 'capitalize' }}>{g}</b> <span className="muted">{l.length}</span> <span className={`t-sum ${net(l) < 0 ? 'bad' : ''}`}>{inr(net(l))}</span></div>
             <div className="pb-grid">{l.map(x => <Row key={x.id} x={x} />)}</div></div>)}
         {!accs.length && <p className="muted">No accounts match.</p>}
       </Card>}
