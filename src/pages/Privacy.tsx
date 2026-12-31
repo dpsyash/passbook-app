@@ -71,10 +71,18 @@ export default function Privacy() {
           </tr>)}</tbody></table></div>}
       </Card>
 
-      <Card title="Your FDs, policies, investments & recurring items without an account">
-        <p className="muted" style={{ marginTop: 0 }}>Items linked to an account follow that account. Ones with no account are hidden from others unless you tick them here.</p>
-        <div className="row">{people.filter(m => m.uid !== uid).map(m => <label key={m.uid} className="inline"><input type="checkbox" checked={shareFor.includes(m.uid)} onChange={() => toggleItems(m.uid)} />Share with {m.name}</label>)}</div>
-        <p className="muted">Changes are local until you press Update. This hides data inside the app; the database itself is not encrypted per person, so only admins should hold the Admin role.</p>
+      <Card title="Items without an account">
+        <p className="muted" style={{ marginTop: 0 }}>FDs, policies, investments and recurring items that have <b>no account</b>. Private to you unless you switch a person on.</p>
+        <div className="swlist">{people.filter(m => m.uid !== uid).map(m => {
+          const on = shareFor.includes(m.uid)
+          return <button key={m.uid} type="button" role="switch" aria-checked={on} className={'swrow' + (on ? ' on' : '')} onClick={() => toggleItems(m.uid)}>
+            <span className="sw-av">{m.name.slice(0, 1).toUpperCase()}</span>
+            <span className="sw-n"><b>{m.name}</b><small>{on ? 'Can see these items' : 'Hidden from them'}</small></span>
+            <span className="sw-t"><i /></span>
+          </button>
+        })}</div>
+        {!people.some(m => m.uid !== uid) && <p className="muted">No other members yet.</p>}
+        <p className="pnote">ℹ️ Changes stay local until you press Update. This hides data inside the app only — the database isn't encrypted per person, so keep the Admin role to people you trust.</p>
       </Card>
     </>
   )
