@@ -200,8 +200,8 @@ export default function Accounts() {
         </Card>)}
       {tab === 'cards' && <CardsTab />}
       {tab === 'map' && (
-        <Card title="Person → Bank → Account" actions={<div className="row"><label className="inline"><input type="checkbox" checked={showClosed} onChange={e => setShowClosed(e.target.checked)} />Show closed</label><button onClick={() => openForm()} disabled={!data.banks.length}>＋ Account</button></div>}>
-          {!data.banks.length && <p className="muted">Start with the Banks tab and add a bank.</p>}
+        <Card title="Person → Bank → Account" actions={<div className="row"><label className="inline"><input type="checkbox" checked={showClosed} onChange={e => setShowClosed(e.target.checked)} />Show closed</label></div>}>
+          {!data.banks.length && <p className="muted">Start with the Banks tab, add a bank, then add accounts from the bank's page.</p>}
           {people.map(m => {
             const mine = data.accounts.filter(x => x.userId === m.uid && x.type !== 'credit_card' && !loanHasParent(data, x) && !depAccIds.has(x.id) && (showClosed || !x.closedOn))
             if (!mine.length) return null
@@ -213,8 +213,7 @@ export default function Accounts() {
                   if (!accs.length) return null
                   return (
                     <details key={b.id} open={openSet.has('b' + m.uid + b.id)} onToggle={tog('b' + m.uid + b.id)} className="tree sub bank" style={{ '--bc': hue(b.id) } as React.CSSProperties}>
-                      <summary style={{ cursor: 'pointer' }} onClick={e => { if ((e.target as HTMLElement).closest('.chev')) return; if ((e.target as HTMLElement).closest('button,a')) return; e.preventDefault(); setBankSel(b.id) }}><span className="chev" title="Expand / collapse">›</span><span className="bank-badge">{b.name.trim().slice(0, 2).toUpperCase()}</span> <button className="link" onClick={e => { e.preventDefault(); setBankSel(b.id) }}><b>{b.name}</b></button> <span className="muted">{accs.length}</span> {sums(accs)}
-                        <button className="link" onClick={e => { e.preventDefault(); openForm(undefined, { userId: m.uid, bankId: b.id }) }}>＋ add here</button></summary>
+                      <summary style={{ cursor: 'pointer' }} onClick={e => { if ((e.target as HTMLElement).closest('.chev')) return; if ((e.target as HTMLElement).closest('button,a')) return; e.preventDefault(); setBankSel(b.id) }}><span className="chev" title="Expand / collapse">›</span><span className="bank-badge">{b.name.trim().slice(0, 2).toUpperCase()}</span> <button className="link" onClick={e => { e.preventDefault(); setBankSel(b.id) }}><b>{b.name}</b></button> <span className="muted">{accs.length}</span> {sums(accs)}</summary>
                       {accs.map(x => <AccRow key={x.id} x={x} />)}
                     </details>)
                 })}
