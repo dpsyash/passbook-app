@@ -140,7 +140,7 @@ export interface UserSettings { id: string; theme?: ThemeMode; updatedAt?: strin
 export interface FieldDef { id: string; label: string; type: 'text' | 'number' | 'money' | 'date' | 'select' | 'checkbox' | 'account'; options?: string[]; required?: boolean; /** Investment types: quantity × buy price = invested, quantity × current price = current value. */ role?: 'qty' | 'buy' | 'now' }
 /** One month's salary slip. net = gross − employee deductions; employer EPF / NPS sit on top of gross (together they make the CTC). */
 export interface SalarySlip {
-  id: string; userId: string; month: string; employer: string
+  id: string; userId: string; month: string; employer: string; role?: string
   basic: number; hra: number; allowances: number; bonus: number
   epfEmp: number; epfEr: number; npsEmp: number; npsEr: number
   pt: number; tds: number; otherDed: number

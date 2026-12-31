@@ -42,7 +42,7 @@ export default function Salary({ uid }: { uid?: string } = {}) {
   function startNew(copy?: SalarySlip) {
     const b = blank()
     const base = copy ?? [...mine].reverse()[0]
-    setF(base ? { ...b, employer: base.employer, accountId: base.accountId, custom: (base.custom ?? []).map(c => ({ ...c, id: newId() })), ...Object.fromEntries(NUM.map(k => [k, base[k]])) } : b)
+    setF(base ? { ...b, employer: base.employer, role: base.role, accountId: base.accountId, custom: (base.custom ?? []).map(c => ({ ...c, id: newId() })), ...Object.fromEntries(NUM.map(k => [k, base[k]])) } : b)
     setOpen(true)
   }
   function save(e: FormEvent) {
@@ -89,7 +89,9 @@ export default function Salary({ uid }: { uid?: string } = {}) {
         <form className="grid-form" onSubmit={save}>
           <label>Month<input type="month" value={f.month} onChange={e => setF({ ...f, month: e.target.value })} required /></label>
           <label>Person<select value={f.userId} disabled={!isAdmin()} onChange={e => setF({ ...f, userId: e.target.value, accountId: '' })}>{members.map(m => <option key={m.uid} value={m.uid}>{m.name}</option>)}</select></label>
-          <label>Employer<input value={f.employer} onChange={e => setF({ ...f, employer: e.target.value })} placeholder="Company name" /></label>
+          <label>Employer<input value={f.employer} onChange={e => setF({ ...f, employer: e.target.value })} placeholder="Company name" list="emp-list" /></label>
+          <datalist id="emp-list">{[...new Set(data.salary.map(x => x.employer).filter(Boolean))].map(x => <option key={x} value={x} />)}</datalist>
+          <label>Role / designation<input value={f.role ?? ''} onChange={e => setF({ ...f, role: e.target.value })} placeholder="e.g. Senior Engineer" /></label>
           <p className="muted small" style={{ gridColumn: '1/-1', margin: 0 }}><b>Earnings</b></p>
           {(['basic', 'hra', 'allowances', 'bonus'] as Num[]).map(k => <label key={k}>{LABEL[k]} ₹<input type="number" step="any" value={f[k] || ''} onChange={e => setF({ ...f, [k]: Number(e.target.value) })} /></label>)}
           <p className="muted small" style={{ gridColumn: '1/-1', margin: 0 }}><b>Cut from your pay</b></p>
@@ -137,7 +139,7 @@ export default function Salary({ uid }: { uid?: string } = {}) {
       {hasSlips && <div className="chart"><ResponsiveContainer width="100%" height={240}><BarChart data={inFy.map(x => ({ m: mlabel(x.month), Takehome: x.net, Cuts: x.gross - x.net }))}><CartesianGrid strokeDasharray="3 3" stroke="var(--line)" /><XAxis dataKey="m" fontSize={11} /><YAxis tickFormatter={sh} fontSize={11} width={42} />{tip}<Legend /><Bar dataKey="Takehome" name="Take-home" stackId="a" fill="#10b981" /><Bar dataKey="Cuts" name="Cuts (EPF, NPS, tax…)" stackId="a" fill="#f59e0b" radius={[5, 5, 0, 0]} /></BarChart></ResponsiveContainer></div>}
       {!mine.length ? <p className="muted">No salary slips yet. Add one to track take-home, EPF, NPS and tax cut each month.</p> :
         <div className="tablewrap"><table className="stbl"><thead><tr><th>Month</th><th>Person</th><th className="num">Gross</th><th className="num">EPF</th><th className="num">NPS</th><th className="num">TDS</th><th className="num">Take-home</th><th>Credited to</th><th /></tr></thead><tbody>
-          {[...mine].reverse().map(x => <tr key={x.id}><td>{mlabel(x.month)}{x.employer && <div className="muted small">{x.employer}</div>}{(x.custom ?? []).map(c => <div key={c.id} className="muted small">{c.kind === 'cut' ? '−' : c.kind === 'employer' ? '🏢' : '+'} {c.label} {inr(c.amount)}</div>)}</td><td>{who2(x.userId)}</td><td className="num">{inr(x.gross)}</td><td className="num">{inr(x.epfEmp)}</td><td className="num">{inr(x.npsEmp)}</td><td className="num">{inr(x.tds)}</td><td className="num"><b>{inr(x.net)}</b></td><td>{x.accountId ? <Link className="link" to={`/accounts/${x.accountId}`}>{accLabel(data.accounts.find(a => a.id === x.accountId) ?? ({} as never), data.banks)}</Link> : <span className="muted">not logged</span>}</td>
+          {[...mine].reverse().map(x => <tr key={x.id}><td>{mlabel(x.month)}{x.employer && <div className="muted small">{x.employer}{x.role ? ' · ' + x.role : ''}</div>}{(x.custom ?? []).map(c => <div key={c.id} className="muted small">{c.kind === 'cut' ? '−' : c.kind === 'employer' ? '🏢' : '+'} {c.label} {inr(c.amount)}</div>)}</td><td>{who2(x.userId)}</td><td className="num">{inr(x.gross)}</td><td className="num">{inr(x.epfEmp)}</td><td className="num">{inr(x.npsEmp)}</td><td className="num">{inr(x.tds)}</td><td className="num"><b>{inr(x.net)}</b></td><td>{x.accountId ? <Link className="link" to={`/accounts/${x.accountId}`}>{accLabel(data.accounts.find(a => a.id === x.accountId) ?? ({} as never), data.banks)}</Link> : <span className="muted">not logged</span>}</td>
             <td className="row">{isMine(x) && <button className="link" onClick={() => { setF(x); setOpen(true) }}>Edit</button>}{isAdmin() && <button className="link" onClick={() => window.confirm('Delete this slip?') && remove('salary', x.id)}>Delete</button>}</td></tr>)}
         </tbody></table></div>}
     </>)
