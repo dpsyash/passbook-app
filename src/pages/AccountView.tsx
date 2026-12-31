@@ -2,6 +2,7 @@ import { canEditEntries } from '../lib/access'
 import TxnEditor from '../components/TxnEditor'
 import CardsTab from '../components/CardsTab'
 import { useMemo, useState } from 'react'
+import MemberPicker from '../components/MemberPicker'
 import type React from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { FlowPanel, LoanPanel, LoanOverview } from '../components/AccountInfo'
@@ -257,9 +258,7 @@ export default function AccountView() {
             <p className="muted" style={{ marginTop: 0 }}>Even people who can open this account won't see these entries — anywhere (passbook, reports, calendar, charts). </p>
             {!people.length ? <p className="muted">No other members.</p> : <>
               <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center', margin: '0 0 8px' }}>
-                <span className="muted">Show members:</span>
-                {people.map(m => <label key={m.uid} className="inline" style={{ gap: 4 }}><input type="checkbox" checked={!cols || cols.includes(m.uid)} onChange={e => { const cur = cols ?? people.map(x => x.uid); setCols(e.target.checked ? [...cur, m.uid] : cur.filter(x => x !== m.uid)) }} />{m.name}{hidCount(m.uid) > 0 && <small className="muted"> ({hidCount(m.uid)} hidden)</small>}</label>)}
-                <button className="ghost" onClick={() => setCols(null)}>All</button><button className="ghost" onClick={() => setCols([])}>None</button>
+                <span className="muted">Show members:</span><MemberPicker people={people} value={cols} onChange={setCols} />
               </div>
               {!cp.length ? <p className="muted">Tick a member above to set what is hidden from them.</p> : <div className="scroll"><table><thead><tr><th>Transactions</th>{cp.map(m => <th key={m.uid}>Hide from {m.name}</th>)}</tr></thead>
               <tbody>{keys.map(k => <tr key={k}><td>{nm(k)}</td>{cp.map(m => <td key={m.uid}>

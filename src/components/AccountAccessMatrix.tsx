@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Card } from './ui'
+import MemberPicker from './MemberPicker'
 import { isAdmin, setHideBal, setSharing, useStore } from '../lib/store'
 import { useAuth } from '../lib/auth'
 import type { Access } from '../lib/types'
@@ -21,9 +22,7 @@ export default function AccountAccessMatrix({ ownerUid }: { ownerUid: string }) 
     <Card title="🏦 Who can see these accounts">
       <p className="muted small" style={{ marginTop: 0 }}>Pick a level for each member on each account. Owners and admins always see everything. Hiding specific transactions is on each account's sharing tab.</p>
       <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center', margin: '0 0 8px' }}>
-        <span className="muted">Show members:</span>
-        {people.map(m => <label key={m.uid} className="inline" style={{ gap: 4 }}><input type="checkbox" checked={!cols || cols.includes(m.uid)} onChange={e => { const cur = cols ?? people.map(x => x.uid); setCols(e.target.checked ? [...cur, m.uid] : cur.filter(x => x !== m.uid)) }} />{m.name}</label>)}
-        <button className="ghost" onClick={() => setCols(null)}>All</button><button className="ghost" onClick={() => setCols([])}>None</button>
+        <span className="muted">Show members:</span><MemberPicker people={people} value={cols} onChange={setCols} />
       </div>
       {!cp.length ? <p className="muted">Tick a member above.</p> : <div className="scroll"><table><thead><tr><th>Account</th>{cp.map(m => <th key={m.uid}>{m.name}</th>)}</tr></thead><tbody>
         {accs.map(a => <tr key={a.id}><td><b>{a.name}</b>{a.last4 ? ` ••${a.last4}` : ''}</td>{cp.map(m => <td key={m.uid}>
