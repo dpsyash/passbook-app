@@ -49,6 +49,10 @@ export default function Calendar() {
       key: 't' + t.id, date: t.date, amount: t.amount, to: '/passbook', title: t.note || t.category || t.type, sub: `${acc(t.accountId)} · ${t.type}`, src: { t: 'txn', id: t.id, k: 0 },
       kind: t.direction === 'in' ? 'income' : t.type === 'emi' ? 'emi' : 'spend',
     }))
+    // EMIs and part-payments recorded on the loan side only (back-filled history, or paid outside the app) are transfers, so they are not in the flow list above
+    data.txns.filter(t => t.date >= first && t.date <= last && !t.reversedBy && !t.reversalOf && (t.id.startsWith('emih-') || (t.id.startsWith('emip-') && !t.transferId))).forEach(t => out.push({
+      key: 'l' + t.id, date: t.date, kind: 'emi', amount: t.amount, to: '/accounts/' + t.accountId, title: t.category || 'EMI', sub: `${acc(t.accountId)} · ${t.id.startsWith('emip-') ? 'part-payment' : 'EMI paid'}`, src: { t: 'txn', id: t.id, k: 0 },
+    }))
     data.emis.filter(x => (x.status ?? 'active') === 'active').forEach(x => {
       for (let k = x.paid; k < x.tenure && k < x.paid + 600; k++) {
         const d = k === x.paid ? nextDueOf(x) : dueAt(x, k)
