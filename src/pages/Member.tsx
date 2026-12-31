@@ -18,9 +18,9 @@ import { refresh, remove, setMonitors, upsert, useStore } from '../lib/store'
 import { RELATIONS, Person } from '../lib/types'
 import { balances, inr } from '../lib/utils'
 
-type Tab = 'details' | 'settings' | 'auth' | 'privacy' | 'history' | 'accounts' | 'advanced'
+type Tab = 'details' | 'settings' | 'auth' | 'privacy' | 'history' | 'accounts' | 'income' | 'advanced'
 
-const TAB_META: Record<Tab, [string, string]> = { details: ['👤', 'Details'], settings: ['⚙️', 'Settings'], auth: ['🔐', 'Authentication & access'], privacy: ['🔒', 'Privacy'], history: ['🕘', 'Logins & history'], accounts: ['🏦', 'Accounts'], advanced: ['🧰', 'Advanced options'] }
+const TAB_META: Record<Tab, [string, string]> = { details: ['👤', 'Details'], settings: ['⚙️', 'Settings'], auth: ['🔐', 'Authentication & access'], privacy: ['🔒', 'Privacy'], history: ['🕘', 'Logins & history'], accounts: ['🏦', 'Accounts'], income: ['💼', 'Income & wages'], advanced: ['🧰', 'Advanced options'] }
 
 export default function MemberPage() {
   const { uid = '' } = useParams()
@@ -59,7 +59,7 @@ export default function MemberPage() {
     {msg && <p className="muted">{msg}</p>}
 
     {tab === null ? <div className="set-list">
-      {([['details', '👤', 'Details', 'Name, relation, birthday, phone', true], ['settings', '⚙️', 'Settings', 'Theme, text size, PIN lock', mine], ['auth', '🔐', 'Authentication & access', 'Session, role, permissions', true], ['privacy', '🔒', 'Privacy', 'Who can see and monitor', true], ['history', '🕘', 'Logins & history', 'Sign-ins and updates', true], ['accounts', '🏦', 'Accounts', `${accs.length} account${accs.length === 1 ? '' : 's'} and recent transactions`, true], ['advanced', '🧰', 'Advanced options', 'Move or remove member', admin && !mine]] as [Tab, string, string, string, boolean][])
+      {([['details', '👤', 'Details', 'Name, relation, birthday, phone', true], ['settings', '⚙️', 'Settings', 'Theme, text size, PIN lock', mine], ['auth', '🔐', 'Authentication & access', 'Session, role, permissions', true], ['privacy', '🔒', 'Privacy', 'Who can see and monitor', true], ['history', '🕘', 'Logins & history', 'Sign-ins and updates', true], ['accounts', '🏦', 'Accounts', `${accs.length} account${accs.length === 1 ? '' : 's'} and recent transactions`, true], ['income', '💼', 'Income & wages', 'Payroll, reimbursements, EPF, NPS, ITR', true], ['advanced', '🧰', 'Advanced options', 'Move or remove member', admin && !mine]] as [Tab, string, string, string, boolean][])
         .filter(t => t[4]).map(([k, icon, label, sub]) => <button key={k} className="set-row" onClick={() => setTab(k)}>
           <span className="set-ico">{icon}</span><span className="set-t"><b>{label}</b><small>{sub}</small></span><span className="set-go">›</span></button>)}
       {mine && <button className="set-row out" onClick={() => window.confirm('Log out of this device?') && auth.logout()}><span className="set-ico">🚪</span><span className="set-t"><b>Logout</b><small>Sign out of this device</small></span><span className="set-go">›</span></button>}
@@ -84,8 +84,6 @@ export default function MemberPage() {
     </>}
 
     {tab === 'settings' && <>
-    <PayrollCard uid={m.uid} />
-    <Salary uid={m.uid} />
     <Card title="Display">
       <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <span className="muted">Theme</span><button className="ghost" onClick={toggleTheme}>{theme === 'dark' ? '☀️ Switch to light' : '🌙 Switch to dark'}</button>
@@ -127,6 +125,11 @@ export default function MemberPage() {
       </div>
       {code && <p>Reset code for {m.name}: <b style={{ fontSize: '1.3rem', letterSpacing: '.2rem' }}>{code}</b> <span className="muted">— share privately; they use "Forgot PIN?" on the lock screen.</span></p>}
     </Card>}
+    </>}
+
+    {tab === 'income' && <>
+    <PayrollCard uid={m.uid} />
+    <Salary uid={m.uid} />
     </>}
 
     {tab === 'advanced' && <>
