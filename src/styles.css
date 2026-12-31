@@ -1093,3 +1093,9 @@ td.num, .num { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .statbig.good { color: var(--good); } .statbig.bad { color: var(--bad); }
 .npop dl { display: grid; grid-template-columns: 1fr auto; gap: .5rem 1rem; margin: 0 0 1rem; }
 .npop dt { overflow-wrap: anywhere; } .npop dd { margin: 0; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; }
+.members .who dl > *, .npop dl > * { padding: .4rem .55rem; transition: background-color .15s; }
+.members .who dl, .npop dl { gap: 0 1rem; }
+.members .who dl dt:nth-of-type(even), .members .who dl dt:nth-of-type(even) + dd,
+.npop dl dt:nth-of-type(even), .npop dl dt:nth-of-type(even) + dd { background: color-mix(in srgb, var(--brand) 7%, transparent); }
+.members .who dl dt:hover, .members .who dl dt:hover + dd, .members .who dl dt:has(+ dd:hover), .members .who dl dd:hover,
+.npop dl dt:hover, .npop dl dt:hover + dd, .npop dl dt:has(+ dd:hover), .npop dl dd:hover { background: color-mix(in srgb, var(--brand) 16%, transparent); }

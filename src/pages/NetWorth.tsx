@@ -73,8 +73,19 @@ export default function NetWorth() {
             <b>{r.m.name}</b> {r.m.details?.relation && <span className="chip">{r.m.details.relation}</span>}
             <dl>
               <dt>Cash in accounts</dt><dd>{inr(r.cash)}</dd>
+              <dt>Invested</dt><dd>{inr(r.invested)}</dd>
+              <dt>Investments value</dt><dd>{inr(r.invValue)}</dd>
               <dt><b>Gross assets</b></dt><dd><b>{inr(r.gross)}</b></dd>
+              <dt>Loans / cards</dt><dd>{inr(r.liabilities - r.emiLeft)}</dd>
+              <dt>EMIs remaining (not on a loan account)</dt><dd>{inr(r.emiLeft)}</dd>
+              <dt>EMI due this month</dt><dd className={r.emiPending ? 'bad' : ''}>{inr(r.emiPending)}</dd>
+              <dt>Bills pending this month</dt><dd className={r.billPending ? 'bad' : ''}>{inr(r.billPending)}</dd>
+              <dt>EMI still to pay (info, all months)</dt><dd className="muted">{inr(r.emiCommitted)}</dd>
               <dt><b>Net worth</b></dt><dd className={r.net >= 0 ? 'good' : 'bad'}><b>{inr(r.net)}</b></dd>
+              <dt>Income (all time)</dt><dd>{inr(r.income)}</dd>
+              <dt>Expenses &amp; bills</dt><dd>{inr(r.expenses)}</dd>
+              <dt>EMIs paid</dt><dd>{inr(r.emiPaid)}</dd>
+              <dt>Savings rate</dt><dd>{r.income ? Math.round(((r.income - r.expenses - r.emiPaid) / r.income) * 100) + '%' : '—'}</dd>
             </dl>
             <small className="muted">Tap for full details</small></div></div>))}</div>
         <p className="muted">Gross = account balances + investments + FD/RD. Net = gross − loans/cards − EMIs not tracked on a loan account. An EMI linked to a loan account is counted once, through the account; its remaining instalments are shown separately as information.</p>
