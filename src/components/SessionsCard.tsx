@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Card } from './ui'
-import { fetchSessions, sessionId, terminateSession, Sess } from '../lib/sessions'
+import { renameSession, fetchSessions, sessionId, terminateSession, Sess } from '../lib/sessions'
 import { useAuth } from '../lib/auth'
 
 const icon = (s: Sess) => {
@@ -19,6 +19,9 @@ export function SessionsCard({ uid, name, mine }: { uid: string; name: string; m
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState('')
   const [more, setMore] = useState('')
+  const [editing, setEditing] = useState('')
+  const [draft, setDraft] = useState('')
+  async function save(sid: string) { try { await renameSession(uid, sid, draft); setEditing(''); await load() } catch (e) { setErr((e as Error).message) } }
   const load = useCallback(() => fetchSessions(uid).then(setList).catch(e => setErr((e as Error).message)), [uid])
   useEffect(() => { load(); const t = setInterval(load, 10_000); return () => clearInterval(t) }, [load])
   const me = sessionId()
@@ -44,7 +47,10 @@ export function SessionsCard({ uid, name, mine }: { uid: string; name: string; m
           return <div key={sid} className="sess">
             <div className="sess-i">{icon(s)}</div>
             <div className="sess-b">
-              <b>{s.device}</b>{here && <span className="chip"> this device</span>}{live && <span> 🟢 active now</span>}
+              <b>{s.n ? `#${s.n} ` : ''}{s.name || s.device}</b>{s.name && <span className="muted"> · {s.device}</span>}{here && <span className="chip"> this device</span>}{live && <span> 🟢 active now</span>}
+              {editing === sid
+                ? <div className="row"><input autoFocus maxLength={30} placeholder="e.g. Amma's phone" value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => e.key === 'Enter' && save(sid)} /><button onClick={() => save(sid)}>Save</button><button className="ghost" onClick={() => setEditing('')}>Cancel</button></div>
+                : <button className="ghost" style={{ padding: '.15rem .5rem', fontSize: '.78rem' }} onClick={() => { setEditing(sid); setDraft(s.name ?? '') }}>✎ {s.name ? 'Rename' : 'Name this session'}</button>}
               <div className="muted">Signed in {new Date(s.at).toLocaleString()} · last active {ago(s.last)}</div>
               <div className="muted">{[s.tz, s.lang].filter(Boolean).join(' · ')}</div>
             </div>

@@ -187,7 +187,7 @@ const deviceName = () => {
   const u = navigator.userAgent
   const os = /iPhone|iPad/.test(u) ? 'iOS' : /Android/.test(u) ? 'Android' : /Mac/.test(u) ? 'Mac' : /Windows/.test(u) ? 'Windows' : /Linux/.test(u) ? 'Linux' : 'Device'
   const br = /Edg\//.test(u) ? 'Edge' : /Chrome\//.test(u) ? 'Chrome' : /Firefox\//.test(u) ? 'Firefox' : /Safari\//.test(u) ? 'Safari' : 'Browser'
-  return `${br} on ${os}`
+  return `${br} on ${os}${localStorage.getItem('passbook:sn') ? ` #${localStorage.getItem('passbook:sn')}` : ''}`
 }
 
 /** Append to the audit trail. It is saved with the next Update like any other change. */

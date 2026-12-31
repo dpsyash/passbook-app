@@ -936,3 +936,4 @@ button, .btn { max-width: 100%; }
 .sess-more dd { margin: 0; overflow-wrap: anywhere; }
 .sess-row, .sess-more > dt { display: block; }
 @media (min-width: 700px) { .sess-more { grid-template-columns: 170px 1fr; } .sess-row { display: contents; } }
+.whoami .sn { color: var(--brand2); font-weight: 600; }

@@ -1,7 +1,7 @@
 import { deleteField, doc, getDoc, updateDoc } from 'firebase/firestore/lite'
 import { db } from './firebase'
 
-export interface Sess { at: number; last: number; device: string; tz?: string; lang?: string; info?: Record<string, string> }
+export interface Sess { n?: number; name?: string; at: number; last: number; device: string; tz?: string; lang?: string; info?: Record<string, string> }
 
 /** Everything the browser exposes about this device (no network lookups). */
 export function deviceClass(): 'Mobile' | 'Tablet' | 'Desktop' {
@@ -78,12 +78,13 @@ export async function registerSession(uid: string): Promise<boolean> {
   const snap = await getDoc(doc(db, 'users', uid))
   const old = (snap.data()?.sessions ?? {}) as Record<string, Sess>
   if (localStorage.getItem(MK(uid)) && !old[sid]) { clearSessionMark(uid); return false }
+  const n = old[sid]?.n ?? Math.max(0, ...Object.values(old).map(v => v.n ?? 0)) + 1
   const patch: Record<string, unknown> = {
-    [`sessions.${sid}`]: { at: old[sid]?.at ?? now, last: now, device: deviceLabel(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, lang: navigator.language, info: await deviceInfo() },
+    [`sessions.${sid}`]: { n, ...(old[sid]?.name ? { name: old[sid].name } : {}), at: old[sid]?.at ?? now, last: now, device: deviceLabel(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, lang: navigator.language, info: await deviceInfo() },
   }
   for (const [k, v] of Object.entries(old)) if (k !== sid && now - v.last > STALE) patch[`sessions.${k}`] = deleteField()
   await updateDoc(doc(db, 'users', uid), patch)
-  localStorage.setItem(MK(uid), '1')
+  localStorage.setItem(MK(uid), '1'); localStorage.setItem('passbook:sn', String(n))
   return true
 }
 
@@ -104,3 +105,7 @@ export async function fetchSessions(uid: string): Promise<Record<string, Sess>> 
 
 export const terminateSession = (uid: string, sid: string) =>
   updateDoc(doc(db, 'users', uid), { [`sessions.${sid}`]: deleteField() })
+
+export const sessionNumber = () => localStorage.getItem('passbook:sn') ?? ''
+export const renameSession = (uid: string, sid: string, name: string) =>
+  updateDoc(doc(db, 'users', uid), { [`sessions.${sid}.name`]: name.trim() ? name.trim().slice(0, 30) : deleteField() })

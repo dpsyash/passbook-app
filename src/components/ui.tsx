@@ -1,3 +1,4 @@
+import { sessionNumber } from '../lib/sessions'
 import React, { ReactNode, useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
@@ -159,7 +160,7 @@ export function Layout() {
         <div className="actions">
           <NavLink to={me ? `/family/${me.uid}` : '/family'} className="whoami" title="Signed in as — open my profile">
             <span className="avatar-sm">{(me?.name ?? '?').slice(0, 1).toUpperCase()}</span>
-            <span className="who-t"><b>{me?.name ?? '—'}</b><small>{s.family?.name ?? ''}{me?.role ? ` · ${me.role}` : ''}</small></span>
+            <span className="who-t"><b>{me?.name ?? '—'}{sessionNumber() && <span className="sn"> #{sessionNumber()}</span>}</b><small>{s.family?.name ?? ''}{me?.role ? ` · ${me.role}` : ''}</small></span>
           </NavLink>
           <span className="muted lbl">
             {s.lastSync ? `Synced ${new Date(s.lastSync).toLocaleTimeString()}` : 'Not synced'}
