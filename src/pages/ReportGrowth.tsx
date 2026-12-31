@@ -1,3 +1,5 @@
+import ColumnTable, { Col } from '../components/ColumnTable'
+import { useInvTypes } from '../lib/invTypes'
 import MemberPicker from '../components/MemberPicker'
 import { useFieldCatalog } from '../lib/fieldCatalog'
 import { useMemo, useState } from 'react'
@@ -32,6 +34,7 @@ export default function ReportGrowth() {
   const [dShape, setDShape] = useState('Stacked bars')
   const [dKind, setDKind] = useState('')
   const fieldCat = useFieldCatalog()
+  const invTypes = useInvTypes()
   const [dCols, setDCols] = useState<string[] | null>(['name', 'kind', 'rate', 'maturity', 'amount'])
   const deps = useMemo(() => baseDeps.filter(d => !off.includes(d.id)), [baseDeps, off])
   const depsShown = useMemo(() => deps.filter(d => (!dSel || dSel.includes(d.id)) && (!dKind || d.kind === dKind)), [deps, dSel, dKind])
@@ -117,6 +120,15 @@ export default function ReportGrowth() {
             : shape === 'Area' ? <AreaChart data={byType}><CartesianGrid strokeDasharray="3 3" stroke="var(--line)" /><XAxis dataKey="name" fontSize={11} /><YAxis tickFormatter={sh} fontSize={11} width={40} />{tip}<Legend /><Area dataKey="invested" name="Invested" stroke="#94a3b8" fill="#94a3b855" /><Area dataKey="current" name="Current" stroke="#10b981" fill="#10b98166" /></AreaChart>
             : <BarChart data={byType}><CartesianGrid strokeDasharray="3 3" stroke="var(--line)" /><XAxis dataKey="name" fontSize={11} /><YAxis tickFormatter={sh} fontSize={11} width={40} />{tip}<Legend />
               <Bar dataKey="invested" name="Invested" fill="#94a3b8" stackId={shape === 'Stacked bars' ? 's' : undefined} radius={[5, 5, 0, 0]} /><Bar dataKey="current" name="Current" stackId={shape === 'Stacked bars' ? 's' : undefined} radius={[5, 5, 0, 0]}>{byType.map((r, i) => <Cell key={i} fill={r.gain >= 0 ? '#10b981' : '#ef4444'} />)}</Bar></BarChart>}</ResponsiveContainer></div>
+          <ColumnTable rows={byType} rowKey={r => r.name} defaults={['name', 'invested', 'current', 'gain']} cols={[
+            { id: 'name', label: 'Type', get: r => r.name },
+            { id: 'count', label: 'Holdings', num: true, sum: true, get: r => inv.filter(i => i.instrument === r.name).length },
+            { id: 'invested', label: 'Invested', num: true, money: true, sum: true, get: r => Math.round(r.invested) },
+            { id: 'current', label: 'Current', num: true, money: true, sum: true, get: r => Math.round(r.current) },
+            { id: 'gain', label: 'Gain', num: true, money: true, sum: true, get: r => Math.round(r.gain) },
+            { id: 'pct', label: 'Gain %', num: true, get: r => (r.invested ? ((r.current / r.invested - 1) * 100).toFixed(1) : '0.0') + '%' },
+            { id: 'share', label: 'Share of portfolio', num: true, get: r => (tCur ? Math.round(r.current / tCur * 100) : 0) + '%' },
+          ]} />
         </Card>
         <Card title="Where your money is invested">
           <div className="chart"><ResponsiveContainer width="100%" height={200}><PieChart><Pie data={pie} dataKey="value" nameKey="name" innerRadius={50} outerRadius={85} paddingAngle={2}>{pie.map((_, i) => <Cell key={i} fill={COL[i % COL.length]} />)}</Pie>{tip}</PieChart></ResponsiveContainer></div>
@@ -129,6 +141,19 @@ export default function ReportGrowth() {
           <li key={h.id}><span><b>{h.name}</b><small>{h.instrument} · {h.cagr.toFixed(1)}% a year · held {years(h.date).toFixed(1)}y</small>
             <i className="bar"><u style={{ width: `${Math.min(100, Math.abs(h.pct))}%`, background: h.pct >= 0 ? undefined : '#ef4444' }} /></i></span>
             <em className={h.pct >= 0 ? 'in' : 'out'}>{h.pct >= 0 ? '+' : ''}{h.pct.toFixed(1)}%<small style={{ display: 'block' }}>{inr(Math.round(h.gain))}</small></em></li>))}</ol>
+        <ColumnTable rows={holdings} rowKey={h => h.id} defaults={['name', 'type', 'invested', 'current', 'pct']} title="Holdings table" cols={[
+          { id: 'name', label: 'Holding', get: h => h.name },
+          { id: 'type', label: 'Type', get: h => h.instrument },
+          { id: 'owner', label: 'Owner', get: h => members.find(m => m.uid === h.userId)?.name ?? '—' },
+          { id: 'date', label: 'Since', get: h => h.date },
+          { id: 'held', label: 'Held (yrs)', num: true, get: h => years(h.date).toFixed(1) },
+          { id: 'invested', label: 'Invested', num: true, money: true, sum: true, get: h => Math.round(h.invested) },
+          { id: 'current', label: 'Current', num: true, money: true, sum: true, get: h => Math.round(h.current) },
+          { id: 'gain', label: 'Gain', num: true, money: true, sum: true, get: h => Math.round(h.gain) },
+          { id: 'pct', label: 'Gain %', num: true, get: h => h.pct.toFixed(1) + '%' },
+          { id: 'cagr', label: 'Yearly (CAGR) %', num: true, get: h => h.cagr.toFixed(1) + '%' },
+          ...[...new Set(inv.flatMap(i => Object.entries(i.details ?? {}).filter(([, v]) => v !== '' && v !== undefined).map(([k]) => k)))].map(k => ({ id: 'd:' + k, label: invTypes.types.flatMap(t => t.fields).find(f => f.id === k)?.label ?? k, get: (h: (typeof holdings)[number]) => String(h.details?.[k] ?? '—') })),
+        ] as Col<(typeof holdings)[number]>[]} />
       </Card>}
 
       {!!inv.length && <Card title="🔮 How it could grow">
