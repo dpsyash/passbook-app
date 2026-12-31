@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, Bar, ComposedChart } from 'recharts'
+import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, Bar, ComposedChart, Area, AreaChart, BarChart } from 'recharts'
 import { Card } from '../components/ui'
 import { AssetChips } from '../components/AssetChips'
 import { useStore } from '../lib/store'
@@ -12,9 +12,21 @@ type Pt = Record<string, number | string>
 const mlabel = (m: string) => new Date(m + '-01T00:00:00').toLocaleString('en-IN', { month: 'short', year: '2-digit' })
 const monthsFrom = (from: string, n: number) => Array.from({ length: n }, (_, i) => addMonths(from.slice(0, 7) + '-01', i).slice(0, 7))
 
+const chartEl = (shape: string, rows: Pt[], keys: string[], sel: string[], hi: string | null, tip: JSX.Element) => {
+  const grid = <CartesianGrid strokeDasharray="3 3" stroke="var(--line)" />
+  const xa = <XAxis dataKey="label" fontSize={11} interval="preserveStartEnd" minTickGap={24} />
+  const ya = <YAxis tickFormatter={sh} fontSize={11} width={46} />
+  const act = keys.map((k, i) => ({ k, c: COL[i % COL.length] })).filter(x => sel.includes(x.k))
+  const op = (k: string) => hi && hi !== k ? 0.25 : 1
+  if (shape.includes('bars')) return <BarChart data={rows}>{grid}{xa}{ya}{tip}{act.map(x => <Bar key={x.k} dataKey={x.k} fill={x.c} stackId={shape === 'Stacked bars' ? 's' : undefined} fillOpacity={op(x.k)} animationDuration={600} />)}</BarChart>
+  if (shape.includes('rea')) return <AreaChart data={rows}>{grid}{xa}{ya}{tip}{act.map(x => <Area key={x.k} type="monotone" dataKey={x.k} stroke={x.c} fill={x.c} fillOpacity={hi && hi !== x.k ? 0.08 : 0.3} stackId={shape === 'Stacked area' ? 's' : undefined} strokeWidth={2} animationDuration={600} />)}</AreaChart>
+  return <LineChart data={rows}>{grid}{xa}{ya}{tip}{act.map(x => <Line key={x.k} type={shape === 'Step' ? 'stepAfter' : shape === 'Straight line' ? 'linear' : 'monotone'} dataKey={x.k} stroke={x.c} strokeWidth={hi === x.k ? 4 : 2.5} strokeOpacity={op(x.k)} dot={false} connectNulls={false} animationDuration={600} />)}</LineChart>
+}
+
 function SeriesChart({ rows, keys, on, tip }: { rows: Pt[]; keys: string[]; on?: number; tip: JSX.Element }) {
   const [sel, setSel] = useState<string[]>(() => keys.slice(0, on ?? keys.length))
   const [hi, setHi] = useState<string | null>(null)
+  const [shape, setShape] = useState('Smooth line')
   if (!rows.length) return <p className="muted">Nothing to plot yet.</p>
   const stat = (k: string) => {
     const v = rows.map(r => r[k]).filter((x): x is number => typeof x === 'number')
@@ -23,8 +35,8 @@ function SeriesChart({ rows, keys, on, tip }: { rows: Pt[]; keys: string[]; on?:
   }
   const tog = (k: string) => setSel(s => s.includes(k) ? s.filter(x => x !== k) : [...s, k])
   return (<>
-    <div className="chart"><ResponsiveContainer width="100%" height={340}><LineChart data={rows}><CartesianGrid strokeDasharray="3 3" stroke="var(--line)" /><XAxis dataKey="label" fontSize={11} interval="preserveStartEnd" minTickGap={24} /><YAxis tickFormatter={sh} fontSize={11} width={46} />{tip}
-      {keys.map((k, i) => sel.includes(k) && <Line key={k} type="monotone" dataKey={k} stroke={COL[i % COL.length]} strokeWidth={hi === k ? 4 : 2.5} strokeOpacity={hi && hi !== k ? 0.25 : 1} dot={false} connectNulls={false} animationDuration={600} />)}</LineChart></ResponsiveContainer></div>
+    <div className="row" style={{ justifyContent: 'flex-end' }}><label className="inline">Shape<select value={shape} onChange={e => setShape(e.target.value)}>{['Smooth line', 'Straight line', 'Step', 'Area', 'Stacked area', 'Bars', 'Stacked bars'].map(x => <option key={x}>{x}</option>)}</select></label></div>
+    <div className="chart" key={shape}><ResponsiveContainer width="100%" height={340}>{chartEl(shape, rows, keys, sel, hi, tip)}</ResponsiveContainer></div>
     <div className="row" style={{ margin: '8px 0' }}>
       <button className="ghost" onClick={() => setSel(keys)}>Select all</button>
       <button className="ghost" onClick={() => setSel([])}>Clear</button>
