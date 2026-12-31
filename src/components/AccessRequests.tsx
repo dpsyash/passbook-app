@@ -53,10 +53,11 @@ export function AccessRequests() {
   const raw = getState().data.accounts.filter(a => !a.closedOn && !a.archivedOn)
   const accName = (id: string) => raw.find(a => a.id === id)?.name ?? 'account'
   const reqs = requestsOf(data)
+  useEffect(() => { reqs.filter(r => r.status !== 'approved').forEach(r => localStorage.removeItem('passbook:otp:' + r.id)) })
   const unlocked = grantedIds()
   const visibleIds = new Set(data.accounts.filter(a => !a.balHidden).map(a => a.id))
   const asking = raw.filter(a => a.userId !== uid && !visibleIds.has(a.id) && !unlocked.includes(a.id))
-  const inbox = reqs.filter(r => r.owner === uid && (r.status === 'pending' || r.status === 'approved')).sort((a, b) => b.at - a.at)
+  const inbox = reqs.filter(r => r.owner === uid && (r.status === 'pending' || r.status === 'approved' || (r.status === 'used' && isLive(r, now)))).sort((a, b) => b.at - a.at)
   const mine = reqs.filter(r => r.requester === uid && r.status !== 'denied' && r.status !== 'revoked' && !(r.status === 'used' && !unlocked.includes(r.accountId))).sort((a, b) => b.at - a.at)
   const ready = mine.filter(r => r.status === 'approved' && (r.exp ?? 0) >= now)
   const hist = reqs.filter(r => r.status !== 'pending' && (admin || r.owner === uid || r.requester === uid)).sort((a, b) => b.at - a.at)
@@ -81,11 +82,14 @@ export function AccessRequests() {
         {cur === 'inbox' && (inbox.length === 0 ? <Empty t="No requests for your accounts." /> : inbox.map(r => (
           <Row key={r.id} actions={r.status === 'pending' ? <>
             <button disabled={!optOf(r).bal && !optOf(r).book} onClick={() => approveWith(r)}>Approve</button>
-            <button className="ghost bad" onClick={() => deny(r)}>Deny</button></> : <><button className="ghost" onClick={() => approveWith(r)}>↻ New code</button><button className="ghost bad" onClick={() => revoke(r)}>Cancel</button></>}>
+            <button className="ghost bad" onClick={() => deny(r)}>Deny</button></> : r.status === 'used' ? <button className="ghost bad" onClick={() => { if (confirm('End their access now?')) revoke(r) }}>Revoke</button> : <><button className="ghost" onClick={() => approveWith(r)}>↻ New code</button><button className="ghost bad" onClick={() => revoke(r)}>Cancel</button></>}>
             <b>{name(r.requester)}</b> → {accName(r.accountId)}
             <div className="muted">“{r.reason || 'no reason'}” · {when(r.at)}</div>
             {r.status === 'pending' ? <div style={{ marginTop: '.3rem' }}><span className="muted">Allow:</span><Scope v={optOf(r)} onChange={v => setOpt(x => ({ ...x, [r.id]: v }))} /></div> : <div className="muted">Allows {wantText(r.want, r.mins)} after the code is entered</div>}
-            {r.status === 'approved' && <div>{code(r)
+            <div style={{ fontWeight: 600, margin: '.2rem 0' }}>{r.status === 'pending' ? '⏳ Waiting for your decision'
+              : r.status === 'used' ? <>🔓 Verified · {name(r.requester)} has access, ends in <Countdown exp={r.until} /></>
+              : (r.exp ?? 0) >= now ? <>🔑 Code ready · waiting for {name(r.requester)} to enter it</> : '⌛ Code expired · not used'}</div>
+            {r.status === 'approved' && (r.exp ?? 0) >= now && <div>{code(r)
               ? <>Code <b className="otp-code">{code(r)}</b> <CopyBtn text={code(r)!} /> <span className="muted">· {(r.exp ?? 0) >= now ? <>valid <Countdown exp={r.exp} /> (of {OTP_TTL / 60000} min)</> : 'expired — use ↻ New code'} · press Update, then tell {name(r.requester)}</span></>
               : <span className="muted">Code not on this device — use ↻ New code</span>}</div>}
           </Row>)))}
