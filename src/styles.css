@@ -688,3 +688,6 @@ input[type=checkbox]:disabled { opacity: .45; cursor: not-allowed; }
 .autopay-toggle input:checked + .sw { background: var(--brand); }
 .autopay-toggle input:checked + .sw::after { transform: translateX(.85rem); }
 .autopay-toggle small { display: none; }
+label.autopay-toggle { flex-direction: row; align-items: center; justify-self: start; grid-column: 1 / -1; gap: .6rem; padding: .2rem 0; color: var(--ink); font-size: .9rem; font-weight: 600; }
+.grid-form label.autopay-toggle input { width: 0; max-width: 0; height: 0; padding: 0; border: 0; position: absolute; opacity: 0; }
+.autopay-toggle b { font-weight: 600; }
