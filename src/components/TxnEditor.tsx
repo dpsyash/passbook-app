@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react'
 import { DateInput } from './ui'
 import { useCategories } from '../lib/categories'
-import { editTxn, reverseTxn, useAccess, useStore } from '../lib/store'
+import { useAuth } from '../lib/auth'
+import { canEditEntries, monitorLevel } from '../lib/access'
+import { editTxn, monitorsOf, reverseTxn, useAccess, useStore } from '../lib/store'
 import { Txn, TXN_TYPES } from '../lib/types'
 import { accLabel, inr, nameOf, stamp } from '../lib/utils'
 
 /** Click-to-edit dialog for any transaction. Respects account access, owner/admin rules, and reversals. */
 export default function TxnEditor({ id, onClose }: { id: string; onClose: () => void }) {
+  const { me } = useAuth()
   const { data, members } = useStore()
   const can = useAccess()
   const cats = useCategories()
@@ -23,10 +26,12 @@ export default function TxnEditor({ id, onClose }: { id: string; onClose: () => 
   const acc = data.accounts.find(a => a.id === tx.accountId)
   const sealed = !!tx.reversedBy || !!tx.reversalOf
   const closed = !!acc?.closedOn
-  const writable = can(tx.accountId) === 'edit' && !sealed && !closed
+  const entryEdit = !!acc && can(tx.accountId) === 'edit' && canEditEntries(acc, me?.uid ?? '', me?.role ?? 'member', monitorsOf(data))
+  const writable = entryEdit && !sealed && !closed
   const canReverse = can(tx.accountId) === 'edit' && !sealed && !closed && !tx.tags.includes('adjustment')
   const why = !acc ? '' : sealed ? 'Reversed entries are locked.' : closed ? 'This account is closed.'
-    : can(tx.accountId) !== 'edit' ? 'You have view-only access to this account.' : ''
+ : can(tx.accountId) !== 'edit' ? 'You have view-only access to this account.'
+    : !entryEdit ? 'You can add entries here, but changing them needs “Edit + transactions” access from the account owner.' : ''
   const dirty = (['date', 'amount', 'direction', 'type', 'category', 'note'] as const).some(k => t[k] !== tx[k]) || t.tags.join(',') !== tx.tags.join(',')
   const types = TXN_TYPES.includes(t.type) ? TXN_TYPES : [...TXN_TYPES, t.type]
 

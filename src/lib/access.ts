@@ -28,11 +28,21 @@ export function perm(a: Account, uid: string, role: Member['role'], monitors?: M
   else {
     const explicit = a.shared?.[uid]
     const mon = monitorLevel(monitors, a.userId, uid)
-    if (explicit) p = explicit === 'private' ? 'none' : explicit === 'items' ? 'view' : explicit
+    if (explicit) p = explicit === 'private' ? 'none' : explicit === 'items' ? 'view' : explicit === 'txedit' ? 'edit' : explicit
     else if (mon !== 'none') p = mon
-    else { const level = a.access ?? 'view'; p = level === 'private' ? 'none' : level === 'items' ? 'view' : level }
+    else { const level = a.access ?? 'view'; p = level === 'private' ? 'none' : level === 'items' ? 'view' : level === 'txedit' ? 'edit' : level }
   }
   return role === 'viewer' && p === 'edit' ? 'view' : p
+}
+
+/** May `uid` change or reverse existing entries? Owners, admins, edit-level monitors and people granted "Edit + transactions". */
+export function canEditEntries(a: Account, uid: string, role: Member['role'], monitors?: Monitors): boolean {
+  if (role === 'viewer') return false
+  if (role === 'admin' || a.userId === uid) return true
+  const explicit = a.shared?.[uid]
+  if (explicit) return explicit === 'txedit'
+  if (monitorLevel(monitors, a.userId, uid) === 'edit') return true
+  return a.access === 'txedit'
 }
 
 /** True when `uid` only gets the account's linked items: no balance, no passbook. Owners, admins and monitors are never limited. */

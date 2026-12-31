@@ -40,7 +40,8 @@ export interface Account {
   debitCards?: { id: string; label: string; last4: string; expiry?: string; blocked?: boolean }[]
 }
 /** 'items': the account and what's linked to it (FD / RD, EMI, investments, cards) are visible, but not its balance or passbook. */
-export type Access = 'private' | 'items' | 'view' | 'edit'
+/** 'edit': manage the account and add entries. 'txedit': also change or reverse existing entries. */
+export type Access = 'private' | 'items' | 'view' | 'edit' | 'txedit'
 export interface Txn {
   id: string; accountId: string; userId: string; date: string; amount: number
   direction: 'in' | 'out'; type: TxnType; category: string; note: string; tags: string[]

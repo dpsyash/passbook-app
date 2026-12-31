@@ -4,7 +4,7 @@ import { accLabel } from '../lib/utils'
 import type { Access } from '../lib/types'
 import { useAuth } from '../lib/auth'
 
-const LEVELS: [string, string][] = [['private', '🔒 Hidden'], ['items', '🔗 Linked items only'], ['view', '👁 View'], ['edit', '✏️ Edit']]
+const LEVELS: [string, string][] = [['private', '🔒 Hidden'], ['items', '🔗 Linked items only'], ['view', '👁 View'], ['edit', '✏️ Edit & add entries'], ['txedit', '🧾 Edit + transactions']]
 
 /** One place to decide who in the family can see (or edit) each account — and with it every income, spend, EMI and investment tied to it. */
 export default function Privacy() {

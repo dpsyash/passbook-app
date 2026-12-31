@@ -1,3 +1,4 @@
+import { canEditEntries } from '../lib/access'
 import TxnEditor from '../components/TxnEditor'
 import CardsTab from '../components/CardsTab'
 import { useMemo, useState } from 'react'
@@ -5,7 +6,7 @@ import type React from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { FlowPanel, LoanPanel, LoanOverview } from '../components/AccountInfo'
 import { Card, Stat, DateInput, MonthInput } from '../components/ui'
-import { withRevision, backfillEmi, setHideBal, setHideTx, setSharing, accountFootprint, archiveAccount, eraseAccount, restoreAccount, adjustBalance, newId, postTransfer, remove, editTxn, removeTxn, reverseTxn, upsert, upsertTxn, useAccess, useStore } from '../lib/store'
+import { withRevision, backfillEmi, setHideBal, setHideTx, setSharing, accountFootprint, archiveAccount, eraseAccount, restoreAccount, adjustBalance, monitorsOf, newId, postTransfer, remove, editTxn, removeTxn, reverseTxn, upsert, upsertTxn, useAccess, useStore } from '../lib/store'
 import { useCategories } from '../lib/categories'
 import { amountOn } from '../components/Recurring'
 import { TXN_TYPES } from '../lib/types'
@@ -150,7 +151,7 @@ export default function AccountView() {
           <td>{[t.type, t.category, t.note].filter(Boolean).join(' · ')}{t.reversedBy && <span className="chip">reversed</span>}{t.reversalOf && <span className="chip">reversal</span>}</td>
           <td className={`num ${t.direction === 'in' ? 'good' : 'bad'}`}>{t.direction === 'in' ? '+' : '−'}{inr(t.amount)}</td>
           <td className="num">{a.balHidden ? '🔒' : inr(b)}</td>
-          {full && editable && <td>{!t.reversedBy && !t.reversalOf && <button className="link bad" onClick={() => { const why = prompt('Reason for reversing this entry?'); if (why) reverseTxn(t.id, why) }}>Reverse</button>}{(role === 'admin' || a.userId === uid) && <button className="link" onClick={() => setEt(et?.id === t.id ? null : { ...t })}>Edit</button>}{(role === 'admin' || a.userId === uid) && <button className="link bad" onClick={() => confirm(`Permanently delete this entry (${t.date}, ${inr(t.amount)})?${t.transferId ? ' Its other transfer leg stays.' : ''} This leaves no trace.`) && removeTxn(t.id)}>Delete</button>}</td>}
+          {full && editable && <td>{!t.reversedBy && !t.reversalOf && <button className="link bad" onClick={() => { const why = prompt('Reason for reversing this entry?'); if (why) reverseTxn(t.id, why) }}>Reverse</button>}{canEditEntries(a, uid ?? '', role, monitorsOf(data)) && <button className="link" onClick={() => setEt(et?.id === t.id ? null : { ...t })}>Edit</button>}{(role === 'admin' || a.userId === uid) && <button className="link bad" onClick={() => confirm(`Permanently delete this entry (${t.date}, ${inr(t.amount)})?${t.transferId ? ' Its other transfer leg stays.' : ''} This leaves no trace.`) && removeTxn(t.id)}>Delete</button>}</td>}
         </tr>,
         full && et?.id === t.id && <tr key={t.id + 'e'}><td colSpan={5}><div className="form-grid">
           <label>Date<DateInput  value={et.date} onChange={e => setEt({ ...et, date: e.target.value })} /></label>
@@ -230,7 +231,7 @@ export default function AccountView() {
         const people = members.filter(m => !m.managed && m.uid !== a.userId)
         const hide = a.hideTx ?? {}
         const lv = (u: string): Access => a.shared?.[u] ?? a.access ?? 'view'
-        const L: Record<string, string> = { private: '🔒 Hidden', items: '🔗 Linked items only', view: '👁 View', edit: '✏️ Edit' }
+        const L: Record<string, string> = { private: '🔒 Hidden', items: '🔗 Linked items only', view: '👁 View', edit: '✏️ Edit & add entries', txedit: '🧾 Edit + transactions' }
         const catsHere = [...new Set(data.txns.filter(t => t.accountId === a.id).map(t => t.category).filter(Boolean))].sort()
         const setRule = (key: string, uids: string[]) => { const n = { ...hide }; if (uids.length) n[key] = uids; else delete n[key]; setHideTx(a.id, n) }
         const keys = ['@in', '@out', ...catsHere, ...Object.keys(hide).filter(k => !['@in', '@out', ...catsHere].includes(k))]

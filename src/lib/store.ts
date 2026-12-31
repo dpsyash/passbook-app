@@ -1,7 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react'
 import { collection, deleteDoc, doc, getDoc, getDocs, query, runTransaction, where } from 'firebase/firestore/lite'
 import { db } from './firebase'
-import { itemsOnly, monitorLevel, Monitors, perm, Perm } from './access'
+import { canEditEntries, itemsOnly, monitorLevel, Monitors, perm, Perm } from './access'
 import type { Access, Activity, Account, Bank, Data, Emi, EmiRevision, Family, Investment, Member, Txn } from './types'
 
 import { checkIntegrity } from './integrity'
@@ -84,7 +84,7 @@ function set(p: Partial<State>) {
 
 const useRaw = () => useSyncExternalStore(cb => { subs.add(cb); return () => { subs.delete(cb) } }, () => state)
 
-const monitorsOf = (d: Data) => (d.settings.find(x => x.id === 'family') as { monitors?: Monitors } | undefined)?.monitors
+export const monitorsOf = (d: Data) => (d.settings.find(x => x.id === 'family') as { monitors?: Monitors } | undefined)?.monitors
 /** The used request that unlocked this account for me (for the 🔓 badge and its time). */
 export const unlockOf = (id: string) => grantOf(id)
 const myPerm = (a: Account | undefined): Perm => { if (!a) return 'none'; const p = perm(a, state.uid ?? '', state.role, monitorsOf(state.data)); return p === 'none' && grantedIds().includes(a.id) ? 'view' : p }
@@ -434,7 +434,7 @@ export function editTxn(next: Txn): boolean {
   const old = state.data.txns.find(x => x.id === next.id)
   if (!old) return false
   const a = state.data.accounts.find(x => x.id === old.accountId)
-  if (!a || (!isOwnerOrAdmin(a) && myPerm(a) !== 'edit')) { deny('You need edit access to this account to change entries.'); return false }
+  if (!a || !canEditEntries(a, state.uid ?? '', state.role, monitorsOf(state.data))) { deny('Changing entries needs “Edit + transactions” access to this account.'); return false }
   if (!(next.amount > 0)) { deny('Enter an amount above zero.'); return false }
   const at = new Date().toISOString()
   const log = [...(old.log ?? [])]

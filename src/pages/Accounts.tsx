@@ -436,7 +436,7 @@ export default function Accounts() {
           <h4>Sharing <small><NavLink to="/privacy">manage all accounts in one place →</NavLink></small></h4>
           <label>Everyone else in the family
             <select value={acc.access ?? 'view'} onChange={e => setSharing(acc.id, e.target.value as Access, acc.shared)}>
-              <option value="private">Private (hidden)</option><option value="items">Linked items only</option><option value="view">Read only</option><option value="edit">Can edit</option>
+              <option value="private">Private (hidden)</option><option value="items">Linked items only</option><option value="view">Read only</option><option value="edit">Can edit &amp; add entries</option><option value="txedit">Edit + transactions</option>
             </select>
           </label>
           <div className="scroll"><table>
@@ -448,7 +448,7 @@ export default function Accounts() {
                   if (e.target.value) next[m.uid] = e.target.value as Access; else delete next[m.uid]
                   setSharing(acc.id, acc.access, next)
                 }}>
-                  <option value="">Default</option><option value="private">Private</option><option value="items">Linked items only</option><option value="view">Read only</option><option value="edit">Can edit</option>
+                  <option value="">Default</option><option value="private">Private</option><option value="items">Linked items only</option><option value="view">Read only</option><option value="edit">Can edit &amp; add entries</option><option value="txedit">Edit + transactions</option>
                 </select></td></tr>))}</tbody>
           </table></div>
           {!!acc.history?.length && (<><h4>Handover history</h4>
