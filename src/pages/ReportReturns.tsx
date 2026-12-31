@@ -1,4 +1,5 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
+import { AssetChips } from '../components/AssetChips'
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Card } from '../components/ui'
 import { useStore } from '../lib/store'
@@ -11,9 +12,10 @@ const tip = <Tooltip formatter={(v: number) => `${v.toFixed(2)}%`} contentStyle=
 
 export default function ReportReturns() {
   const { data } = useStore()
+  const [kind, setKind] = useState('')
   const a = useMemo(() => {
-    const inv = data.investments.filter(i => (i.status ?? 'active') === 'active' && i.invested > 0).map(i => ({ name: i.name, kind: i.instrument, rate: (Math.pow(Math.max(0.0001, i.current) / i.invested, 1 / years(i.date)) - 1) * 100, amt: i.current, src: 'Investment' }))
-    const dep = data.deposits.filter(d => (d.status ?? 'active') === 'active').map(d => ({ name: d.name, kind: d.kind, rate: eff(d.rate), amt: d.principal || d.monthly * (d.tenure ?? 0), src: 'Deposit' }))
+    const inv = data.investments.filter(i => (i.status ?? 'active') === 'active' && i.invested > 0 && (!kind || i.instrument === kind)).map(i => ({ name: i.name, kind: i.instrument, rate: (Math.pow(Math.max(0.0001, i.current) / i.invested, 1 / years(i.date)) - 1) * 100, amt: i.current, src: 'Investment' }))
+    const dep = data.deposits.filter(d => (d.status ?? 'active') === 'active' && (!kind || d.kind === kind)).map(d => ({ name: d.name, kind: d.kind, rate: eff(d.rate), amt: d.principal || d.monthly * (d.tenure ?? 0), src: 'Deposit' }))
     const loans = data.emis.filter(e => (e.status ?? 'active') !== 'closed').map(e => {
       const total = e.monthly * e.tenure
       return { name: e.title, rate: e.rate, principal: e.principal, interest: Math.max(0, total - e.principal), total, ratio: e.principal ? (total - e.principal) / e.principal * 100 : 0 }
@@ -26,7 +28,7 @@ export default function ReportReturns() {
     const cash = data.accounts.filter(x => !x.balHidden && (x.type === 'savings' || x.type === 'current')).reduce((s, x) => s + x.opening, 0) + data.txns.filter(t => !t.reversedBy && data.accounts.find(x => x.id === t.accountId && !x.balHidden && (x.type === 'savings' || x.type === 'current'))).reduce((s, t) => s + (t.direction === 'in' ? t.amount : -t.amount), 0)
     const last3 = data.txns.filter(t => t.direction === 'out' && (t.type === 'expense' || t.type === 'bill' || t.type === 'emi') && !t.reversedBy && !t.reversalOf && t.date >= new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10)).reduce((s, t) => s + t.amount, 0) / 3
     return { earn: earn.sort((x, y) => y.rate - x.rate), loans, earnAmt, earnRate, debt, borrowRate, cash, monthlyOut: last3 }
-  }, [data])
+  }, [data, kind])
 
   const real = a.earnRate - INFLATION
   const runway = a.monthlyOut > 0 ? a.cash / a.monthlyOut : 0
@@ -49,6 +51,7 @@ export default function ReportReturns() {
 
   return (
     <>
+      <AssetChips value={kind} onChange={setKind} />
       <div className="kpis">
         <div className="kpi good"><span className="kpi-i">📈</span><span className="kpi-l">Avg earning rate</span><b>{a.earnRate.toFixed(1)}%</b><small>weighted, yearly</small></div>
         <div className={`kpi ${real >= 0 ? 'good' : 'bad'}`}><span className="kpi-i">🛒</span><span className="kpi-l">Real return</span><b>{real.toFixed(1)}%</b><small>after {INFLATION}% inflation</small></div>
