@@ -45,6 +45,7 @@ export default function RecurringPlans({ direction, type, categories, title }: {
   const accounts = data.accounts.filter(a => can(a.id) === 'edit')
   const blank = (): Recurring => ({ id: newId(), userId: me?.uid ?? '', accountId: '', title: '', category: categories[0], direction, type, freq: 'monthly', startDate: today(), active: true, posted: 0, revisions: [{ from: today(), amount: 0 }] })
   const [r, setR] = useState<Recurring>(blank)
+  const [formOpen, setFormOpen] = useState(false)
   const [rev, setRev] = useState<Record<string, { amount: string; from: string; note: string }>>({})
   const list = data.recurring.filter(x => x.direction === direction && x.type === type)
 
@@ -53,7 +54,7 @@ export default function RecurringPlans({ direction, type, categories, title }: {
     if (!r.accountId || !r.title || !(r.revisions[0].amount > 0)) return
     const acc = data.accounts.find(a => a.id === r.accountId)
     upsert('recurring', { ...r, userId: acc?.userId ?? r.userId, revisions: [{ ...r.revisions[0], from: r.startDate }] })
-    setR(blank())
+    setR(blank()); setFormOpen(false)
   }
   function revise(x: Recurring) {
     const v = rev[x.id]
@@ -63,8 +64,8 @@ export default function RecurringPlans({ direction, type, categories, title }: {
   }
 
   return (
-    <Card title={title}>
-      <form className="grid-form" onSubmit={save}>
+    <Card title={title} actions={<button className={formOpen ? 'ghost' : ''} onClick={() => { setR(blank()); setFormOpen(!formOpen) }}>{formOpen ? '✕ Close' : '＋ Add'}</button>}>
+      {formOpen && <form className="grid-form" onSubmit={save}>
         <label>Name<input value={r.title} placeholder="e.g. Salary — Company" onChange={e => setR({ ...r, title: e.target.value })} required /></label>
         <label>Category<select value={r.category} onChange={e => setR({ ...r, category: e.target.value })}>{categories.map(c => <option key={c}>{c}</option>)}</select></label>
         <AccountPicker accounts={accounts.filter(payable)} value={r.accountId} onChange={id => setR({ ...r, accountId: id })} />
@@ -74,7 +75,7 @@ export default function RecurringPlans({ direction, type, categories, title }: {
         {r.freq === 'custom' && <label>Every (days)<input type="number" min="1" value={r.every ?? 30} onChange={e => setR({ ...r, every: Number(e.target.value) })} /></label>}
         <label>End date (optional)<DateInput  value={r.endDate ?? ''} onChange={e => setR({ ...r, endDate: e.target.value || undefined })} /></label>
         <div className="row"><button>Add recurring</button></div>
-      </form>
+      </form>}
       <p className="muted">Posts automatically into the passbook on each date (while the app is open, including missed dates). Changing the amount adds a revision from a date — transactions already posted never change.</p>
       {list.length === 0 ? <p className="muted">No recurring entries yet.</p> : <div className="emis">{list.map(x => {
         const v = rev[x.id] ?? { amount: '', from: today(), note: '' }

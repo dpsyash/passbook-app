@@ -281,6 +281,12 @@ export function DateInput({ value, onChange, min, max, disabled, required, title
   </span>
 }
 
+/** A form that stays tucked away behind an "+ Add" button until needed. */
+export function FormCard({ title, addLabel, open, onAdd, onClose, children }: { title: string; addLabel: string; open: boolean; onAdd: () => void; onClose: () => void; children: React.ReactNode }) {
+  if (!open) return <div className="row" style={{ margin: '.2rem 0 .9rem' }}><button onClick={onAdd}>{addLabel}</button></div>
+  return <Card title={title} actions={<button className="ghost" onClick={onClose}>✕ Close</button>}>{children}</Card>
+}
+
 /** Month + year picker; value is YYYY-MM. */
 export function MonthInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const [y, m] = (value || '').split('-')

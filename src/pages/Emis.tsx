@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { FormEvent, useState } from 'react'
 import AccountPicker, { loansOnly, payable } from '../components/AccountPicker'
-import { Card, DateInput } from '../components/ui'
+import { Card, DateInput, FormCard } from '../components/ui'
 import { useAuth } from '../lib/auth'
 import { newId, postEmi, withRevision, remove, upsert, useStore, isAdmin } from '../lib/store'
 import { Emi } from '../lib/types'
@@ -33,6 +33,7 @@ export default function Emis() {
   const list = data.emis.filter(x => (!who || x.userId === who) && (!show || (show === 'due' ? (x.status ?? 'active') === 'active' && x.paid < x.tenure && daysUntil(nextDueOf(x)) <= 7 : (x.status ?? 'active') === show)))
     .sort((a, b) => nextDueOf(a).localeCompare(nextDueOf(b)))
   const [manual, setManual] = useState(false)
+  const [formOpen, setFormOpen] = useState(false)
   const upd = (patch: Partial<Emi>) => setE(prev => {
     const n = { ...prev, ...patch }
     return manual && !('principal' in patch || 'rate' in patch || 'tenure' in patch) ? n : { ...n, monthly: Math.round(emiFor(n.principal, n.rate, n.tenure)) }
@@ -45,7 +46,7 @@ export default function Emis() {
     const old = data.emis.find(x => x.id === e.id)
     upsert('emis', !old ? (next.loanAccountId ? withRevision(null, next, 'opening', next.startDate) : next)
       : old.monthly !== next.monthly || old.tenure !== next.tenure ? withRevision(old, next, 'review', today(), { note: 'Edited on EMIs tab' }) : next)
-    setE(blank())
+    setE(blank()); setFormOpen(false)
   }
 
   function markPaid(x: Emi) {
@@ -107,13 +108,13 @@ export default function Emis() {
                   <option value="active">Active</option><option value="paused">Paused</option><option value="closed">Closed</option>
                 </select>
                 {(x.loanAccountId || x.accountId) && <Link className="link" to={`/accounts/${x.loanAccountId || x.accountId}${x.loanAccountId ? '?tab=loan' : ''}`}>View details ↗</Link>}
-                <button className="link" onClick={() => { setE(x); window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }) }}>Edit</button>
+                <button className="link" onClick={() => { setE(x); setFormOpen(true) }}>Edit</button>
                 {isAdmin() && <button className="link" onClick={() => window.confirm('Delete?') && remove('emis', x.id)}>Delete</button>}
               </div>
             </div>)
         })}</div>}
       </Card>
-      <Card title={data.emis.some(x => x.id === e.id) ? 'Edit EMI / bill' : 'Add EMI / bill'}>
+      <FormCard open={formOpen} addLabel="＋ Add EMI / bill" onAdd={() => { setE(blank()); setFormOpen(true) }} onClose={() => { setE(blank()); setFormOpen(false) }} title={data.emis.some(x => x.id === e.id) ? 'Edit EMI / bill' : 'Add EMI / bill'}>
         <form className="grid-form" onSubmit={save}>
           <label>Title<input value={e.title} onChange={ev => setE({ ...e, title: ev.target.value })} required placeholder="Home loan, Electricity…" /></label>
           <label>Person
@@ -135,7 +136,7 @@ export default function Emis() {
           <label>Paid so far<input type="number" min="0" value={e.paid} onChange={ev => setE({ ...e, paid: Number(ev.target.value) })} /></label>
           <div className="row"><button>Save</button></div>
         </form>
-      </Card>
+      </FormCard>
     </>
   )
 }

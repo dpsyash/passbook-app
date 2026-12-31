@@ -3,7 +3,7 @@ import { FormEvent, useState } from 'react'
 import { useFieldCatalog } from '../lib/fieldCatalog'
 import ExtraFields from '../components/ExtraFields'
 import AccountPicker, { payable } from '../components/AccountPicker'
-import { Card, DateInput } from '../components/ui'
+import { Card, DateInput, FormCard } from '../components/ui'
 import { useAuth } from '../lib/auth'
 import { newId, remove, upsert, upsertTxn, useStore, isAdmin } from '../lib/store'
 import { deriveValues, useInvTypes } from '../lib/invTypes'
@@ -15,6 +15,7 @@ export default function Investments() {
   const { me } = useAuth()
   const blank = (): Investment => ({ id: newId(), userId: me?.uid ?? '', name: '', instrument: 'Mutual fund', invested: 0, current: 0, date: today() })
   const [i, setI] = useState<Investment>(blank())
+  const [formOpen, setFormOpen] = useState(false)
   const [status, setStatus] = useState('active')
   const [kind, setKind] = useState('')
   const inv = useInvTypes()
@@ -61,7 +62,7 @@ export default function Investments() {
     const isNew = !data.investments.some(x => x.id === i.id)
     upsert('investments', i)
     if (isNew && i.accountId && i.invested > 0) log(i, 'out', i.invested, 'bought')
-    setI(blank())
+    setI(blank()); setFormOpen(false)
   }
 
   return (
@@ -82,7 +83,7 @@ export default function Investments() {
               <td className={`num ${current >= invested ? 'good' : 'bad'}`}>{inr(current - invested)}</td></tr>))}</tbody>
         </table></div>
       </Card>
-      <Card title={data.investments.some(x => x.id === i.id) ? 'Edit investment' : 'Add investment'}>
+      <FormCard open={formOpen} addLabel="＋ Add investment" onAdd={() => { setI(blank()); setFormOpen(true) }} onClose={() => { setI(blank()); setFormOpen(false) }} title={data.investments.some(x => x.id === i.id) ? 'Edit investment' : 'Add investment'}>
         <form className="grid-form" onSubmit={save}>
           <label>Name<input value={i.name} onChange={e => setI({ ...i, name: e.target.value })} required placeholder="Nifty 50 index fund" /></label>
           <ExtraFields value={i.extras} onChange={x => setI({ ...i, extras: x })} />
@@ -112,7 +113,7 @@ export default function Investments() {
           <label>Note<input value={i.note ?? ''} onChange={e => setI({ ...i, note: e.target.value })} /></label>
           <div className="row"><button>Save</button></div>
         </form>
-      </Card>
+      </FormCard>
       <Card title="All investments" actions={<div className="row">
         <select value={status} onChange={e => setStatus(e.target.value)}><option value="">All status</option><option value="active">Active</option><option value="closed">Closed</option></select>
         <select value={kind} onChange={e => setKind(e.target.value)}><option value="">All kinds</option>{KINDS.map(k => <option key={k}>{k}</option>)}</select></div>}>
@@ -122,7 +123,7 @@ export default function Investments() {
             <tr key={x.id}><td>{x.name}{x.extras && Object.values(x.extras).some(Boolean) && <div className="muted">{Object.entries(x.extras).filter(([, val]) => val).map(([k, val]) => `${cat.get(k)?.label ?? k}: ${val}`).join(' · ')}</div>}{summary(x) && <div className="muted">{summary(x)}</div>}</td><td>{x.instrument}</td><td>{nameOf.user(members, x.userId)}</td><td>{x.date}</td><td>{x.status ?? 'active'}{x.closedAmount ? ` (${inr(x.closedAmount)})` : ''}</td>
               <td className="num">{inr(x.invested)}</td><td className="num">{inr(x.current)}</td>
               <td className="row">{x.accountId && <Link className="link" to={`/accounts/${x.accountId}`}>View details ↗</Link>}{(x.status ?? 'active') === 'active' ? <button className="link" onClick={() => closeIt(x)}>Close / sell</button> : <button className="link" onClick={() => upsert('investments', { ...x, status: 'active', closedDate: '', closedAmount: 0 })}>Reopen</button>}
-                <button className="link" onClick={() => { setI(x); window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }) }}>Edit</button>
+                <button className="link" onClick={() => { setI(x); setFormOpen(true) }}>Edit</button>
                 {isAdmin() && <button className="link" onClick={() => window.confirm('Delete?') && remove('investments', x.id)}>Delete</button>}</td></tr>))}</tbody>
         </table></div>
       </Card>
