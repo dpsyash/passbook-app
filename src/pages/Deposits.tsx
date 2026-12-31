@@ -91,6 +91,8 @@ export default function Deposits() {
   const set = (patch: Partial<Deposit>) => setD(calc({ ...d, ...patch }))
   const monthsLeft = monthsDiff(today(), d.maturityDate)
   const editing = data.deposits.some(x => x.id === d.id)
+  const [showForm, setShowForm] = useState(false)
+  const openForm = () => { setShowForm(true); setTimeout(() => document.getElementById('dep-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50) }
   const isRD = d.kind === 'RD'
   const auto = d.kind === 'FD' || d.kind === 'RD'
   const [manual, setManual] = useState(false)
@@ -125,7 +127,7 @@ export default function Deposits() {
       const fd = dep.fdAccountId ? data.accounts.find(z => z.id === dep.fdAccountId) : undefined
       if (fd) upsert('accounts', { ...fd, name: dep.name, rate: dep.rate })
       upsert('deposits', dep)
-      setD(blank()); setManual(false)
+      setD(blank()); setManual(false); setShowForm(false)
       return
     }
     // every deposit is its own account, linked to the savings account it is funded from
@@ -140,7 +142,7 @@ export default function Deposits() {
     upsert('accounts', fd)
     upsert('deposits', { ...dep, bankId, accountId: sv.id, fdAccountId: fdId })
     if (opening > 0) postTransfer(sv.id, fdId, opening, dep.startDate, `${dep.kind} opened: ${dep.name}`)
-    setD(blank()); setManual(false)
+    setD(blank()); setManual(false); setShowForm(false)
   }
 
   return (
@@ -151,7 +153,7 @@ export default function Deposits() {
         <Stat label="Maturity value" value={inr(maturity)} tone="good" />
         <Stat label="Interest expected" value={inr(maturity - total)} tone="good" />
       </div>
-      <div className="row" style={{ marginBottom: 8 }}><button className={tracker ? '' : 'ghost'} onClick={() => setTracker(!tracker)}>📈 Returns tracker</button></div>
+      <div className="row" style={{ marginBottom: 8, gap: '.5rem' }}><button onClick={openForm}>＋ Add deposit</button><button className={tracker ? '' : 'ghost'} onClick={() => setTracker(!tracker)}>📈 Returns tracker</button></div>
       {tracker && <DepositTracker list={list} />}
       <Card title="FD / RD / bonds / policies / schemes" actions={
         <div className="row">
@@ -169,19 +171,21 @@ export default function Deposits() {
                 <td className={days <= 30 ? 'bad' : ''}>{days < 0 ? 'matured' : days}</td><td className="num">{inr(x.maturityAmount)}</td>
                 <td className="row">
                   {(x.fdAccountId || x.accountId) && <Link className="link" to={`/accounts/${x.fdAccountId || x.accountId}`}>View details ↗</Link>}
-                  {(x.status ?? 'active') === 'active' ? <>
+                  {(x.status ?? 'active') === 'active' && <>
                     {(() => { const n = (x.payouts ?? []).filter(p => !p.paid).sort((a, b) => a.date.localeCompare(b.date))[0]; return n ? <button className="link" onClick={() => receivePayout(x, n)}>Receive payout</button> : null })()}
                     {x.kind === 'Policy' && x.premium && x.accountId && <button className="link" onClick={() => payPremium(x)}>Pay premium</button>}
-                    {x.kind === 'RD' && x.accountId && <button className="link" onClick={() => payInstalment(x)}>Pay instalment</button>}
-                    <button className="link" onClick={() => closeIt(x, 'matured')}>Mark matured</button>
-                    <button className="link" onClick={() => closeIt(x, 'closed')}>Close early</button></>
-                    : <button className="link" onClick={() => upsert('deposits', { ...x, status: 'active', closedDate: '', closedAmount: 0 })}>Reopen</button>}
-                  <button className="link" onClick={() => { setD(x); window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }) }}>Edit</button>
-                  {isAdmin() && <button className="link" onClick={() => window.confirm('Delete?') && remove('deposits', x.id)}>Delete</button>}</td></tr>)
+                    {x.kind === 'RD' && x.accountId && <button className="link" onClick={() => payInstalment(x)}>Pay instalment</button>}</>}
+                  <button className="link" onClick={() => { setD(x); openForm() }}>Edit</button>
+                  <details className="more"><summary>⋯</summary><div className="more-menu">
+                    {(x.status ?? 'active') === 'active' ? <>
+                      <button className="link" onClick={() => closeIt(x, 'matured')}>Mark matured</button>
+                      <button className="link" onClick={() => closeIt(x, 'closed')}>Close early</button></>
+                      : <button className="link" onClick={() => upsert('deposits', { ...x, status: 'active', closedDate: '', closedAmount: 0 })}>Reopen</button>}
+                    {isAdmin() && <button className="link bad" onClick={() => window.confirm('Delete?') && remove('deposits', x.id)}>Delete</button>}</div></details></td></tr>)
           })}</tbody>
         </table></div>
       </Card>
-      <Card title={editing ? `Edit ${d.kind}` : 'Add deposit'} actions={editing ? <button className="ghost" onClick={() => setD(blank())}>Cancel</button> : undefined}>
+      {(showForm || editing) ? <div id="dep-form"><Card title={editing ? `Edit ${d.kind}` : 'Add deposit'} actions={<button className="ghost" onClick={() => { setD(blank()); setManual(false); setShowForm(false) }}>{editing ? 'Cancel' : 'Close'}</button>}>
         <div className="tabs">
           {KINDS.map(k => <button key={k} type="button" className={d.kind === k ? 'on' : 'ghost'} onClick={() => pickKind(k)}>{k}</button>)}
         </div>
@@ -245,7 +249,7 @@ export default function Deposits() {
           </details>
           <div className="row"><button>{editing ? 'Save changes' : `Add ${d.kind}`}</button></div>
         </form>
-      </Card>
+      </Card></div> : <p className="muted" style={{ textAlign: 'center' }}>Need to add one? <button className="link" onClick={openForm}>＋ Add FD / RD / bond / policy</button></p>}
     </>
   )
 }

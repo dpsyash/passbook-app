@@ -617,3 +617,11 @@ a.side-foot:hover { background: var(--hover); }
 .ty-chip.ty-investment { background: #8b5cf622; color: #6d28d9 }
 .owner-chip { background: #8b5cf622; color: #6d28d9 }
 .chip.unlock { background: #16a34a22; color: #15803d; font-weight: 600 }
+
+/* Row action overflow menu */
+details.more { display: inline-block }
+details.more > summary { list-style: none; cursor: pointer; padding: 0 .5rem; border-radius: 6px; user-select: none }
+details.more > summary::-webkit-details-marker { display: none }
+details.more > summary:hover { background: var(--surface2) }
+details.more[open] .more-menu { display: flex; flex-wrap: wrap; gap: .2rem .6rem; padding: .3rem 0 }
+details.more .more-menu button { text-align: left; padding: .35rem .5rem }
