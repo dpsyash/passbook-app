@@ -897,3 +897,8 @@ body { transition: background-color .25s var(--ease), color .25s var(--ease); }
 .set-go { color: var(--muted); font-size: 1.6rem; line-height: 1; }
 .set-row.out b { color: #ef4444; }
 .set-back { font-size: 1rem; margin: .8rem 0 .4rem; padding: .4rem 0; }
+
+.set-head { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: .7rem; margin: .8rem 0; padding: .55rem .6rem; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(10px); }
+.set-head b { font-size: 1.05rem; }
+.set-head .set-ico { width: 34px; height: 34px; font-size: 1.1rem; }
+.set-backbtn { width: 44px; height: 44px; padding: 0; border-radius: 50%; font-size: 1.3rem; background: var(--surface2); color: var(--ink); border: 1px solid var(--line); box-shadow: none; display: grid; place-items: center; }

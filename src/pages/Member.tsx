@@ -17,6 +17,8 @@ import { balances, inr } from '../lib/utils'
 
 type Tab = 'details' | 'settings' | 'auth' | 'privacy' | 'history' | 'accounts' | 'advanced'
 
+const TAB_META: Record<Tab, [string, string]> = { details: ['👤', 'Details'], settings: ['⚙️', 'Settings'], auth: ['🔐', 'Authentication & access'], privacy: ['🔒', 'Privacy'], history: ['🕘', 'Logins & history'], accounts: ['🏦', 'Accounts'], advanced: ['🧰', 'Advanced options'] }
+
 export default function MemberPage() {
   const { uid = '' } = useParams()
   const nav = useNavigate()
@@ -58,7 +60,10 @@ export default function MemberPage() {
         .filter(t => t[4]).map(([k, icon, label, sub]) => <button key={k} className="set-row" onClick={() => setTab(k)}>
           <span className="set-ico">{icon}</span><span className="set-t"><b>{label}</b><small>{sub}</small></span><span className="set-go">›</span></button>)}
       {mine && <button className="set-row out" onClick={() => window.confirm('Log out of this device?') && auth.logout()}><span className="set-ico">🚪</span><span className="set-t"><b>Logout</b><small>Sign out of this device</small></span><span className="set-go">›</span></button>}
-    </div> : <button className="link set-back" onClick={() => setTab(null)}>‹ Profile settings</button>}
+    </div> : <div className="set-head">
+      <button className="set-backbtn" aria-label="Back to profile settings" onClick={() => setTab(null)}>←</button>
+      <span className="set-ico">{TAB_META[tab][0]}</span><b>{TAB_META[tab][1]}</b>
+    </div>}
 
     {tab === 'details' && <>
     <Card title="Details">
