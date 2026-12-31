@@ -37,12 +37,12 @@ export default function Privacy() {
       </Card>
 
       <Card title="Defaults">
-        <div className="grid-form">
+        <div className="pdef">
           <label>New accounts are visible to others as
             <select value={fam.defaultAccess ?? 'view'} onChange={e => saveFam({ defaultAccess: e.target.value })}>{LEVELS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
           </label>
         </div>
-        <div className="row">
+        <div className="pdef-b">
           <button className="ghost" onClick={() => window.confirm('Hide ALL your accounts from everyone (except admins)?') && setAll(null, 'private')}>🔒 Hide all from everyone</button>
           <button className="ghost" onClick={() => window.confirm('Make ALL your accounts read-only for everyone?') && setAll(null, 'view')}>👁 Everyone can view all</button>
         </div>
