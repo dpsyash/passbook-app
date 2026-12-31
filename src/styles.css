@@ -914,3 +914,11 @@ button, .btn { max-width: 100%; }
   .card input[style*="width"] { width: 100% !important; }
   .card .row, .card .actions { flex-wrap: wrap; }
 }
+
+.dact { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid #dc2626; border-radius: 14px; padding: 1rem 1.1rem; display: grid; gap: .6rem; }
+.dact-t { font-weight: 700; }
+.dact-d { margin: 0; font-size: .9rem; }
+.dact-form { display: grid; gap: .6rem; }
+.dact-form input { width: 100% !important; }
+.dact-form .btns { display: flex; gap: .5rem; flex-wrap: wrap; }
+.dact > button { justify-self: start; }

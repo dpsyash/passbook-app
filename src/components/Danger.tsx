@@ -22,15 +22,16 @@ export function DangerAction({ label, desc, word = 'CONFIRM', onConfirm, prompt,
   const [agree, setAgree] = useState('')
   const close = () => { setOpen(false); setTxt(''); setExtra(''); setAgree('') }
   return (
-    <div style={{ borderTop: '1px solid var(--border, #ddd)', paddingTop: '.75rem' }}>
-      {desc && <p className="muted" style={{ marginTop: 0 }}>{desc}</p>}
+    <div className="dact">
+      <div className="dact-t">{label}</div>
+      {desc && <p className="muted dact-d">{desc}</p>}
       {!open ? <button className="ghost bad" onClick={() => setOpen(true)}>{label}…</button> : (
-        <div className="row">
+        <div className="dact-form">
           {prompt && <input placeholder={prompt} value={extra} onChange={e => setExtra(e.target.value)} />}
-          {strict && <input placeholder='1. Type "I AGREE"' value={agree} onChange={e => setAgree(e.target.value)} style={{ width: 200 }} />}
-          <input placeholder={`${strict ? '2. ' : ''}Type "${word}" to confirm`} value={txt} onChange={e => setTxt(e.target.value)} style={{ width: 200 }} disabled={strict && agree !== 'I AGREE'} />
-          <button className="ghost bad" disabled={txt !== word || (!!strict && agree !== 'I AGREE') || (!!prompt && !extra.trim())} onClick={() => { onConfirm(extra.trim()); close() }}>{label}</button>
-          <button className="ghost" onClick={close}>Cancel</button>
+          {strict && <input placeholder='1. Type "I AGREE"' value={agree} onChange={e => setAgree(e.target.value)} />}
+          <input placeholder={`${strict ? '2. ' : ''}Type "${word}" to confirm`} value={txt} onChange={e => setTxt(e.target.value)} disabled={strict && agree !== 'I AGREE'} />
+          <div className="btns"><button className="ghost bad" disabled={txt !== word || (!!strict && agree !== 'I AGREE') || (!!prompt && !extra.trim())} onClick={() => { onConfirm(extra.trim()); close() }}>{label}</button>
+          <button className="ghost" onClick={close}>Cancel</button></div>
         </div>)}
     </div>
   )
