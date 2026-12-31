@@ -50,6 +50,7 @@ const empty = (): State => ({
   uid: null, role: 'member', familyKey: null, family: null, data: emptyData(), members: [], rev: {}, dirty: {}, base: emptyData(), incoming: null, conflicts: [], lastSync: null, busy: false, error: '', showArchived: false,
 })
 
+import { sessionGrants } from './grants'
 let state: State = empty()
 const subs = new Set<() => void>()
 
@@ -65,7 +66,7 @@ function set(p: Partial<State>) {
 const useRaw = () => useSyncExternalStore(cb => { subs.add(cb); return () => { subs.delete(cb) } }, () => state)
 
 const monitorsOf = (d: Data) => (d.settings.find(x => x.id === 'family') as { monitors?: Monitors } | undefined)?.monitors
-const myPerm = (a: Account | undefined): Perm => (a ? perm(a, state.uid ?? '', state.role, monitorsOf(state.data)) : 'none')
+const myPerm = (a: Account | undefined): Perm => { if (!a) return 'none'; const p = perm(a, state.uid ?? '', state.role, monitorsOf(state.data)); return p === 'none' && sessionGrants().includes(a.id) ? 'view' : p }
 
 /** State as seen by the signed-in user: accounts they can't view (and their transactions) are hidden. */
 export function useStore(): State {
@@ -74,7 +75,7 @@ export function useStore(): State {
     const mons = monitorsOf(s.data)
     const monitoring = (owner: string) => monitorLevel(mons, owner, s.uid ?? '') !== 'none'
     const hidden = new Set(s.showArchived ? [] : s.data.accounts.filter(a => a.archivedOn).map(a => a.id))
-    const visible = new Set(s.data.accounts.filter(a => !hidden.has(a.id) && perm(a, s.uid ?? '', s.role, mons) !== 'none').map(a => a.id))
+    const visible = new Set(s.data.accounts.filter(a => !hidden.has(a.id) && (perm(a, s.uid ?? '', s.role, mons) !== 'none' || sessionGrants().includes(a.id))).map(a => a.id))
     const admin = s.role === 'admin'
     const accById = new Map(s.data.accounts.map(a => [a.id, a]))
     const shareMap = (s.data.settings.find(x => x.id === 'family') as { itemShare?: Record<string, string[]> } | undefined)?.itemShare ?? {}

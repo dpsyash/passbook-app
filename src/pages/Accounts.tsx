@@ -7,6 +7,7 @@ import Worth from '../components/Worth'
 import { useAuth } from '../lib/auth'
 import { checkIntegrity } from '../lib/integrity'
 import { setShowArchived, adjustBalance, backfillEmi, withRevision, handover, newId, repairData, remove, setSharing, upsert, upsertTxn, useAccess, useStore, isAdmin } from '../lib/store'
+import { ShareCode } from '../components/ShareCode'
 import { Access, Account, ACCOUNT_TYPES, Emi } from '../lib/types'
 import { accLabel, addMonths, balances, byTxnDate, emiFor, monthsToClear, monthInterest, nextDueOf, monthsDiff, inr, nameOf, today } from '../lib/utils'
 
@@ -151,6 +152,7 @@ export default function Accounts() {
       </div>
       <label className="row" style={{ marginLeft: 'auto', whiteSpace: 'nowrap', fontSize: 13 }}><input type="checkbox" checked={showArchived} onChange={e => setShowArchived(e.target.checked)} style={{ width: 'auto' }} /> Show archived (deleted) accounts</label>
       </div>
+      <ShareCode />
       {tab === 'worth' && <Worth />}
       {health.issues.length > 0 && (
         <Card title="Data check" actions={health.issues.some(i => i.level === 'fix') ? <button onClick={repairData}>Fix automatically</button> : undefined}>

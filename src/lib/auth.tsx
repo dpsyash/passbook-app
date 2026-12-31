@@ -27,6 +27,7 @@ interface Ctx {
   deleteFamily: () => Promise<void>
   logout: () => Promise<void>
 }
+import { clearGrants } from './grants'
 const C = createContext<Ctx>(null as unknown as Ctx)
 export const useAuth = () => useContext(C)
 
@@ -143,7 +144,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await loadProfile(user)
   }
 
-  const logout = async () => { await signOut(auth) }
+  const logout = async () => { clearGrants(); await signOut(auth) }
 
   return (
     <C.Provider value={{ user, me, loading, profileError, claim, login, signup, switchFamily, moveMember, renameFamily, deleteFamily, logout }}>
