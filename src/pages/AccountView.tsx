@@ -171,7 +171,7 @@ export default function AccountView() {
         <div className="row between">
           <button className="link" onClick={() => (window.history.state?.idx > 0 ? nav(-1) : nav('/accounts'))}>← Accounts</button>
           {(() => {
-            const main = linked.map(i => data.accounts.find(z => z.id === i)).find(z => z && z.id !== a.id && (z.type === 'savings' || z.type === 'current') && a.type !== z.type)
+            const main = data.accounts.find(z => z.id !== a.id && ((a.linked ?? []).includes(z.id) || z.linked?.includes(a.id)) && (z.type === 'savings' || z.type === 'current') && a.type !== z.type)
             const txt = `${nameOf.bank(data.banks, a.bankId)} · ${nameOf.user(members, a.userId)}`
             return main ? <button className="chip link hero-main" title={`Open linked account: ${main.name}`} onClick={() => nav('/accounts/' + main.id)}>🔗 {txt} ›</button> : <span className="muted">{txt}</span>
           })()}
