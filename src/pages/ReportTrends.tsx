@@ -12,7 +12,7 @@ type Pt = Record<string, number | string>
 const mlabel = (m: string) => new Date(m + '-01T00:00:00').toLocaleString('en-IN', { month: 'short', year: '2-digit' })
 const monthsFrom = (from: string, n: number) => Array.from({ length: n }, (_, i) => addMonths(from.slice(0, 7) + '-01', i).slice(0, 7))
 
-export default function ReportTrends() {
+export default function ReportTrends({ from, to }: { from?: string; to?: string }) {
   const { data } = useStore()
   const [mode, setMode] = useState<(typeof MODES)[number]>(MODES[0])
   const [span, setSpan] = useState(12)
@@ -20,7 +20,8 @@ export default function ReportTrends() {
   const now = today().slice(0, 7)
 
   const accounts = useMemo(() => {
-    const ms = monthsFrom(addMonths(now + '-01', -(span - 1)), span)
+    const n = from && to ? Math.min(60, Math.max(1, (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7)) + 1)) : span
+    const ms = monthsFrom(from && to ? from : addMonths(now + '-01', -(span - 1)), n)
     const accs = data.accounts.filter(a => !a.balHidden && !a.archivedOn && a.type !== 'loan')
     const rows: Pt[] = ms.map(m => ({ label: mlabel(m) }))
     const final = new Map<string, number>()
@@ -34,7 +35,7 @@ export default function ReportTrends() {
     })
     const keep = [...final].sort((a, b) => b[1] - a[1]).slice(0, 8).map(x => x[0])
     return { rows, keys: keep }
-  }, [data.accounts, data.txns, span, now])
+  }, [data.accounts, data.txns, span, now, from, to])
 
   const fds = useMemo(() => {
     const deps = data.deposits.filter(d => (d.status ?? 'active') === 'active' && (!kind.length || kind.includes(d.kind)))
@@ -105,7 +106,7 @@ export default function ReportTrends() {
     <Card title="Trends" actions={
       <div className="row">
         <label className="inline">View<select value={mode} onChange={e => setMode(e.target.value as typeof mode)}>{MODES.map(m => <option key={m}>{m}</option>)}</select></label>
-        {mode === MODES[0] && <label className="inline">Months<select value={span} onChange={e => setSpan(+e.target.value)}>{[6, 12, 24, 36].map(n => <option key={n} value={n}>{n}</option>)}</select></label>}
+        {mode === MODES[0] && !from && <label className="inline">Months<select value={span} onChange={e => setSpan(+e.target.value)}>{[6, 12, 24, 36].map(n => <option key={n} value={n}>{n}</option>)}</select></label>}
       </div>}>
       {(mode === MODES[1] || mode === MODES[2]) && <AssetChips only="deposit" value={kind} onChange={setKind} />}
       <div key={mode + kind} className="rfade">

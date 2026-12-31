@@ -3,6 +3,7 @@ import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Leg
 import { Card } from '../components/ui'
 import { useStore } from '../lib/store'
 import { CAPS, cappedDeductions, estimateTax, fyLabel, fyOf, healthScore, insights, money, periods, summarize, taxReport } from '../lib/analytics'
+import { DateInput } from '../components/ui'
 import { downloadCsv, inr, today } from '../lib/utils'
 
 const Growth = lazy(() => import('./ReportGrowth'))
@@ -214,7 +215,10 @@ export default function Reports() {
   const [who, setWho] = useState('')
   const [pid, setPid] = useState('fy' + fyOf(today()))
   const ps = useMemo(() => periods(data.txns, today()), [data.txns])
-  const per = ps.find(p => p.id === pid) ?? ps[0]
+  const [cf, setCf] = useState(`${today().slice(0, 4)}-01-01`)
+  const [ct, setCt] = useState(today())
+  const custom = pid === 'custom'
+  const per = custom ? { id: 'custom', label: 'Custom', from: cf, to: ct, prev: undefined } : ps.find(p => p.id === pid) ?? ps[0]
   const fy = pid.startsWith('fy') ? Number(pid.slice(2)) : fyOf(today())
   const taxFys = ps.filter(p => p.id.startsWith('fy'))
   return (
@@ -223,7 +227,8 @@ export default function Reports() {
         <h2>Reports</h2>
         <div className="rsel">
           <label>Person<select value={who} onChange={e => setWho(e.target.value)}><option value="">Everyone</option>{members.map(m => <option key={m.uid} value={m.uid}>{m.name}{m.uid === uid ? ' (me)' : ''}</option>)}</select></label>
-          <label>Period<select value={pid} onChange={e => setPid(e.target.value)}>{(tab === TABS[2] ? taxFys : ps).map(p => <option key={p.id} value={p.id}>{p.label}</option>)}</select></label>
+          <label>Period<select value={pid} onChange={e => setPid(e.target.value)}>{(tab === TABS[2] ? taxFys : ps).map(p => <option key={p.id} value={p.id}>{p.label}</option>)}{tab !== TABS[2] && <option value="custom">📆 Custom range…</option>}</select></label>
+          {custom && tab !== TABS[2] && <><label>From<DateInput value={cf} onChange={e => setCf(e.target.value)} /></label><label>To<DateInput value={ct} onChange={e => setCt(e.target.value)} /></label></>}
         </div>
       </div>
       <div className="tabs">{TABS.map(t => <button key={t} className={tab === t ? 'on' : ''} onClick={() => { setTab(t); if (t === TABS[2] && !pid.startsWith('fy')) setPid('fy' + fyOf(today())) }}>{t}</button>)}</div>
@@ -232,7 +237,7 @@ export default function Reports() {
         {tab === TABS[1] && <People from={per.from} to={per.to} />}
         {tab === TABS[2] && <Tax uid={who} fy={fy} />}
         {tab === TABS[3] && <Suspense fallback={null}><Growth /></Suspense>}
-        {tab === TABS[4] && <Suspense fallback={null}><Trends /></Suspense>}
+        {tab === TABS[4] && <Suspense fallback={null}><Trends from={custom ? cf : undefined} to={custom ? ct : undefined} /></Suspense>}
         {tab === TABS[5] && <Suspense fallback={null}><Returns /></Suspense>}
         {tab === TABS[6] && <Suspense fallback={null}><Explorer /></Suspense>}
       </div>
