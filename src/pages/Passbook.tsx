@@ -22,7 +22,9 @@ export default function Passbook() {
       view === 'user' ? nameOf.user(members, k) : view === 'bank' ? nameOf.bank(data.banks, k)
         : view === 'account' ? (accById.get(k) ? accLabel(accById.get(k)!, data.banks) : '—') : 'Everything'
     const m = new Map<string, { id: string; label: string; ids: string[]; balance: number }>()
+    const used = new Set(data.txns.map(t => t.accountId))
     data.accounts.forEach(a => {
+      if (!used.has(a.id)) return
       const k = key(a)
       const g = m.get(k) ?? { id: k, label: label(k), ids: [], balance: 0 }
       g.ids.push(a.id); g.balance += bal.get(a.id) ?? 0

@@ -202,6 +202,9 @@ export function Stat({ label, value, tone, onClick, active }: { label: string; v
 
 export function FilterBar({ f, set }: { f: Filters; set: (f: Filters) => void }) {
   const { data, members } = useStore()
+  const [more, setMore] = useState(false)
+  const extra = (['from', 'to', 'userId', 'bankId', 'accountId', 'type', 'category', 'direction', 'min', 'max'] as (keyof Filters)[]).filter(k => f[k]).length
+  const used = new Set(data.txns.map(t => t.accountId))
   const cats = [...new Set(data.txns.map(t => t.category).filter(Boolean))].sort()
   const up = (k: keyof Filters) => (e: { target: { value: string } }) => set({ ...f, [k]: e.target.value })
   const sel = (k: keyof Filters, label: string, opts: [string, string][]) => (
@@ -231,17 +234,20 @@ export function FilterBar({ f, set }: { f: Filters; set: (f: Filters) => void })
           <option value="month">This month</option><option value="last">Last month</option><option value="year">This calendar year</option><option value="fy">This financial year</option><option value="all">All time</option>
         </select>
       </label>
+      <label>Search<input value={f.text} onChange={up('text')} placeholder="note, tag…" /></label>
+      <button type="button" className="ghost" onClick={() => setMore(!more)}>⚙ {more ? 'Fewer' : 'More'} filters{extra ? ` (${extra})` : ''}</button>
+      {more && <>
       <label>From<DateInput value={f.from} onChange={up('from')} /></label>
       <label>To<DateInput value={f.to} onChange={up('to')} /></label>
       {sel('userId', 'Person', members.map(m => [m.uid, m.name]))}
       {sel('bankId', 'Bank', data.banks.map(b => [b.id, b.name]))}
-      {sel('accountId', 'Account', data.accounts.map(a => [a.id, accLabel(a, data.banks)]))}
+      {sel('accountId', 'Account', data.accounts.filter(a => used.has(a.id)).map(a => [a.id, accLabel(a, data.banks)]))}
       {sel('type', 'Type', [...TXN_TYPES, 'adjustment' as const].map(t => [t, t]))}
       {sel('category', 'Category', cats.map(c => [c, c]))}
       {sel('direction', 'Flow', [['in', 'Incoming'], ['out', 'Outgoing']])}
       <label>Min ₹<input type="number" value={f.min} onChange={up('min')} /></label>
       <label>Max ₹<input type="number" value={f.max} onChange={up('max')} /></label>
-      <label>Search<input value={f.text} onChange={up('text')} placeholder="note, tag…" /></label>
+      </>}
       <button className="ghost" onClick={() => set(noFilters)}>Clear</button>
     </div>
   )
