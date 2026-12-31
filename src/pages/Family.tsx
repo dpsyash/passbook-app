@@ -113,9 +113,6 @@ export default function Family() {
         <div className="grid-form">
           <CopyField label="Invite link (they still need the admin signup password)" value={invite} />
         </div>
-        <div className="row" style={{ marginTop: '.75rem' }}>
-          <button className="ghost" onClick={() => { navigator.clipboard?.writeText(invite); setMsg('Invite link copied') }}>Copy invite link</button>
-        </div>
         <div className="row" style={{ marginTop: '1rem' }}>
           <button onClick={() => setEdit({ id: newId(), name: '' })}>＋ Add member without login</button>
         </div>

@@ -571,7 +571,6 @@ tr.clickable.sel td { background: #eef2ff; }
 .member .who { min-width: 0; flex: 1; }
 .keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; }
 .klabel { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; }
-.keys code { background: #f1f5f9; padding: .3rem .5rem; border-radius: 8px; font-size: .9rem; }
 .members { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
 .member { padding: 1.2rem; gap: 1.1rem; }
 .avatar { width: 64px; height: 64px; font-size: 1.3rem; }
@@ -583,3 +582,9 @@ tr.clickable.sel td { background: #eef2ff; }
 .mstats .link { color: var(--brand); font-weight: 500; }
 .card .row > button, .card .actions button { min-height: 38px; }
 button.bad, button.ghost.bad { border-color: var(--bad); color: var(--bad); background: #fff1f2; }
+.cf { min-width: 0; }
+.cf-box { display: flex; align-items: center; gap: .5rem; border: 1px solid var(--line); border-radius: 10px; padding: .25rem .25rem .25rem .75rem; background: transparent; margin-top: .25rem; }
+.cf-val { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, Menlo, monospace; font-size: .9rem; color: inherit; }
+.cf-btn { padding: .35rem .75rem; font-size: .82rem; white-space: nowrap; background: transparent; color: var(--brand); border: 1px solid var(--line); box-shadow: none; }
+[data-theme='dark'] .cf-btn { color: #a5b4fc; }
+.keys { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }

@@ -36,11 +36,11 @@ export function DangerAction({ label, desc, word = 'CONFIRM', onConfirm, prompt 
 export function CopyField({ label, value }: { label: string; value: string }) {
   const [done, setDone] = useState(false)
   return (
-    <div>
+    <div className="cf">
       <div className="muted klabel">{label}</div>
-      <div className="row" style={{ alignItems: 'center', gap: '.5rem', flexWrap: 'nowrap' }}>
-        <code style={{ wordBreak: 'break-all' }}>{value || '—'}</code>
-        <button type="button" className="ghost" title="Copy" aria-label={`Copy ${label}`} onClick={() => { navigator.clipboard?.writeText(value); setDone(true); setTimeout(() => setDone(false), 1200) }}>{done ? '✓' : '📋'}</button>
+      <div className="cf-box">
+        <span className="cf-val" title={value}>{value || '—'}</span>
+        <button type="button" className="cf-btn" title="Copy" aria-label={`Copy ${label}`} onClick={() => { navigator.clipboard?.writeText(value); setDone(true); setTimeout(() => setDone(false), 1200) }}>{done ? '✓ Copied' : '⧉ Copy'}</button>
       </div>
     </div>
   )
