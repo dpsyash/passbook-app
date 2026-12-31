@@ -4,10 +4,28 @@ import { db } from './firebase'
 export interface Sess { at: number; last: number; device: string; tz?: string; lang?: string; info?: Record<string, string> }
 
 /** Everything the browser exposes about this device (no network lookups). */
-export function deviceInfo(): Record<string, string> {
+export function deviceClass(): 'Mobile' | 'Tablet' | 'Desktop' {
+  const short = Math.min(screen.width, screen.height); const touch = navigator.maxTouchPoints > 0
+  const ua = navigator.userAgent
+  if (/iPad|Tablet/.test(ua) || (/Macintosh/.test(ua) && touch)) return 'Tablet'
+  if (/Android/.test(ua) && !/Mobile/.test(ua)) return 'Tablet'
+  if (/iPhone|Mobile|Android/.test(ua) || (touch && short < 600)) return 'Mobile'
+  return 'Desktop'
+}
+
+async function permissions(): Promise<Record<string, string>> {
+  const out: Record<string, string> = {}
+  for (const name of ['geolocation', 'notifications', 'camera', 'microphone', 'clipboard-read', 'persistent-storage']) {
+    try { out[`Permission: ${name}`] = (await navigator.permissions.query({ name: name as PermissionName })).state } catch { /* unsupported */ }
+  }
+  return out
+}
+
+export async function deviceInfo(): Promise<Record<string, string>> {
   const n = navigator as Navigator & { deviceMemory?: number; connection?: { effectiveType?: string; downlink?: number; saveData?: boolean }; userAgentData?: { platform?: string; mobile?: boolean } }
   const i: Record<string, string | undefined> = {
     'Browser agent': n.userAgent,
+    'Device type': `${deviceClass()} (${innerWidth < 600 ? 'phone-width' : innerWidth < 900 ? 'tablet-width' : 'desktop-width'} window)`,
     Platform: n.userAgentData?.platform || n.platform,
     'Mobile device': n.userAgentData?.mobile === undefined ? undefined : n.userAgentData.mobile ? 'yes' : 'no',
     Screen: `${screen.width}×${screen.height} @${window.devicePixelRatio}x`,
@@ -24,6 +42,12 @@ export function deviceInfo(): Record<string, string> {
     'Cookies enabled': n.cookieEnabled ? 'yes' : 'no',
     'Opened from': location.origin + location.pathname,
     Referrer: document.referrer || undefined,
+    Online: n.onLine ? 'yes' : 'no',
+    'Pointer': matchMedia('(pointer: coarse)').matches ? 'touch (coarse)' : 'mouse / trackpad (fine)',
+    Hover: matchMedia('(hover: hover)').matches ? 'yes' : 'no',
+    'Reduced motion': matchMedia('(prefers-reduced-motion: reduce)').matches ? 'yes' : 'no',
+    'Local storage': (() => { try { return localStorage.length + ' keys' } catch { return 'blocked' } })(),
+    ...(await permissions()),
   }
   return Object.fromEntries(Object.entries(i).filter((e): e is [string, string] => !!e[1]))
 }
@@ -36,10 +60,11 @@ export const sessionId = () => {
 }
 
 export const deviceLabel = () => {
+  const cls = deviceClass()
   const u = navigator.userAgent
   const os = /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' : /Mac/.test(u) ? 'Mac' : /Windows/.test(u) ? 'Windows' : /Linux/.test(u) ? 'Linux' : 'Device'
   const br = /Edg\//.test(u) ? 'Edge' : /CriOS|Chrome\//.test(u) ? 'Chrome' : /Firefox\//.test(u) ? 'Firefox' : /Safari\//.test(u) ? 'Safari' : 'Browser'
-  return `${br} on ${os}`
+  return `${br} on ${os} · ${cls}`
 }
 
 const STALE = 30 * 24 * 3600_000
@@ -54,7 +79,7 @@ export async function registerSession(uid: string): Promise<boolean> {
   const old = (snap.data()?.sessions ?? {}) as Record<string, Sess>
   if (localStorage.getItem(MK(uid)) && !old[sid]) { clearSessionMark(uid); return false }
   const patch: Record<string, unknown> = {
-    [`sessions.${sid}`]: { at: old[sid]?.at ?? now, last: now, device: deviceLabel(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, lang: navigator.language, info: deviceInfo() },
+    [`sessions.${sid}`]: { at: old[sid]?.at ?? now, last: now, device: deviceLabel(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, lang: navigator.language, info: await deviceInfo() },
   }
   for (const [k, v] of Object.entries(old)) if (k !== sid && now - v.last > STALE) patch[`sessions.${k}`] = deleteField()
   await updateDoc(doc(db, 'users', uid), patch)

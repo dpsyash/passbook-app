@@ -35,7 +35,7 @@ export function SessionsCard({ uid, name, mine }: { uid: string; name: string; m
         {rows.map(([sid, s]) => {
           const here = mine && sid === me; const live = Date.now() - s.last < 2 * 60_000
           return <div key={sid} className="sess">
-            <div className="sess-i">{/iPhone|Android|iPad/.test(s.device) ? '📱' : '💻'}</div>
+            <div className="sess-i">{/Mobile/.test(s.device) ? '📱' : /Tablet/.test(s.device) ? '📟' : '💻'}</div>
             <div className="sess-b">
               <b>{s.device}</b>{here && <span className="chip"> this device</span>}{live && <span> 🟢 active now</span>}
               <div className="muted">Signed in {new Date(s.at).toLocaleString()} · last active {ago(s.last)}</div>
