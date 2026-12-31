@@ -658,3 +658,5 @@ details.more .more-menu button { text-align: left; padding: .35rem .5rem }
 .cc-use{font-size:.78rem}.cc-bar{height:6px;background:rgba(255,255,255,.3);border-radius:4px;overflow:hidden;margin:.2rem 0}.cc-bar i{display:block;height:100%;background:#fff}
 .cc-st{position:absolute;top:.6rem;right:.6rem}
 .cc-act{display:flex;gap:.8rem;margin-top:auto;font-size:.8rem}
+.ccard details.more{position:relative}.ccard details.more>summary{cursor:pointer;opacity:.9}
+.ccard details.more[open]>:not(summary){background:rgba(0,0,0,.35);border-radius:6px;padding:.2rem .5rem;margin:.2rem .3rem 0 0;display:inline-block}

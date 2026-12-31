@@ -102,11 +102,11 @@ export default function CardsTab({ bankId = '', accountId = '' }: { bankId?: str
             {(r.closed || r.blocked) && <span className="chip bad cc-st">{r.closed ? 'closed' : 'blocked'}</span>}
             <div className="cc-act" onClick={e => e.stopPropagation()}>
               <Link className="link" to={`/accounts/${r.acc.id}${r.kind === 'Debit' ? '?tab=cards' : ''}`}>Details ↗</Link>
-              {can(r.acc.id) === 'edit' && (r.kind === 'Debit' ? <>
+              {accountId && can(r.acc.id) === 'edit' && <details className="more"><summary>⋯ Manage</summary>{can(r.acc.id) === 'edit' && (r.kind === 'Debit' ? <>
                 <button className="link" onClick={() => patchDebit(r, c => ({ ...c, blocked: !c.blocked }))}>{r.blocked ? 'Unblock' : 'Block'}</button>
                 <button className="link" onClick={() => confirm('Remove this card?') && patchDebit(r, () => null)}>Remove</button></>
                 : r.closed ? <button className="link" onClick={() => upsert('accounts', { ...r.acc, closedOn: undefined })}>Reopen</button>
-                  : <button className="link" onClick={() => r.owed > 0 ? alert('Clear the outstanding amount before closing.') : confirm(`Close ${r.label}?`) && upsert('accounts', { ...r.acc, closedOn: today() })}>Close</button>)}
+                  : <button className="link" onClick={() => r.owed > 0 ? alert('Clear the outstanding amount before closing.') : confirm(`Close ${r.label}?`) && upsert('accounts', { ...r.acc, closedOn: today() })}>Close</button>)}</details>}
             </div>
           </div>
         })}</div>
