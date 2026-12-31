@@ -72,6 +72,8 @@ export interface Investment {
   id: string; userId: string; name: string; instrument: string
   invested: number; current: number; date: string; accountId?: string
   status?: Status; closedDate?: string; closedAmount?: number; note?: string
+  /** Dated balance snapshots (lump sums from a passbook); the latest equals current. */
+  marks?: { date: string; amount: number }[]
   /** Values of the fields defined by this instrument type (see lib/invTypes). */
   details?: Record<string, string | number | boolean>
   /** Whom it is for / held in the name of, nominee and the event or goal it relates to. */

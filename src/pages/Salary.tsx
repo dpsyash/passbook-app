@@ -1,5 +1,5 @@
 import { FormEvent, useMemo, useState } from 'react'
-import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Card, FormCard } from '../components/ui'
 import AccountPicker from '../components/AccountPicker'
 import { useAuth } from '../lib/auth'
@@ -25,6 +25,7 @@ export default function Salary({ uid }: { uid?: string } = {}) {
   const [who, setWho] = useState(uid ?? me?.uid ?? '')
   const [fy, setFy] = useState(fyOf(today()))
   const [open, setOpen] = useState(false)
+  const [rates, setRates] = useState({ EPF: 8.25, NPS: 10 })
   const blank = (): SalarySlip => ({ id: newId(), userId: who || me?.uid || '', month: today().slice(0, 7), employer: '', basic: 0, hra: 0, allowances: 0, bonus: 0, epfEmp: 0, epfEr: 0, npsEmp: 0, npsEr: 0, pt: 0, tds: 0, otherDed: 0, gross: 0, net: 0 })
   const [f, setF] = useState<SalarySlip>(blank())
 
@@ -147,38 +148,85 @@ export default function Salary({ uid }: { uid?: string } = {}) {
 
   function Retire() {
     const users = who ? [who] : [...new Set(mine.map(x => x.userId))]
-    if (!users.length) return <p className="muted">Add salary slips with EPF / NPS amounts and they are totalled here.</p>
-    return <>{users.map(uid => {
+    const heldBy = data.investments.filter(i => (i.instrument === 'EPF' || i.instrument === 'NPS') && (!who || i.userId === who)).map(i => i.userId)
+    const all = [...new Set([...users, ...heldBy])]
+    if (!all.length) return <p className="muted">Add a salary slip, or set an EPF / NPS balance from your passbook, to start tracking.</p>
+    const cur = today().slice(0, 7)
+    const endM = `${fyOf(today()) + 1}-03`
+    const nextM = (m: string) => { const [y, mo] = m.split('-').map(Number); return mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, '0')}` }
+    return <>{all.map(uid => {
       const sl = mine.filter(x => x.userId === uid)
-      const rows = (['EPF', 'NPS'] as const).map(kind => {
-        const emp = kind === 'EPF' ? 'epfEmp' : 'npsEmp', er = kind === 'EPF' ? 'epfEr' : 'npsEr'
-        const bal = data.investments.filter(i => i.userId === uid && i.instrument === kind).sort((a, b) => b.date.localeCompare(a.date))[0]
-        const since = bal ? sl.filter(x => x.month > bal.date.slice(0, 7)) : sl
-        const put = sum(since, emp) + sum(since, er)
-        const all = sum(sl, emp) + sum(sl, er)
-        return { kind, bal, put, all, emp: sum(sl, emp), er: sum(sl, er), est: (bal?.current ?? 0) + put }
-      })
-      const byFy = [...new Set(sl.map(x => fyOfMonth(x.month)))].sort().map(y => { const l = sl.filter(x => fyOfMonth(x.month) === y); return { fy: fyLabel(y), EPF: sum(l, 'epfEmp') + sum(l, 'epfEr'), NPS: sum(l, 'npsEmp') + sum(l, 'npsEr') } })
-      const setBal = (kind: 'EPF' | 'NPS', cur?: { id: string; current: number } & Record<string, unknown>) => {
-        const v = window.prompt(`${kind} balance as per your latest passbook / statement (₹)`, String(cur?.current ?? ''))
-        if (v === null || !(Number(v) >= 0)) return
-        const old = data.investments.find(i => i.id === cur?.id)
-        upsert('investments', old ? { ...old, current: Number(v), date: today() } : { id: newId(), userId: uid, name: `${kind} – ${who2(uid)}`, instrument: kind, invested: Number(v), current: Number(v), date: today() })
-      }
       return (
         <div key={uid} style={{ marginTop: 12 }}>
           {!who && <h4 style={{ margin: '4px 0' }}>{who2(uid)}</h4>}
-          <div className="rgrid">{rows.map((r, i) => (
-            <div key={r.kind} className="kpi" style={{ textAlign: 'left' }}>
-              <span className="kpi-l">{i ? '🏛️' : '🏦'} {r.kind} {r.bal ? '· estimated balance' : '· contributed via slips'}</span>
-              <b>{inr(Math.round(r.bal ? r.est : r.all))}</b>
-              <small>You {inr(r.emp)} + employer {inr(r.er)} = {inr(r.all)} in all slips{r.bal ? ` · passbook ${inr(r.bal.current)} on ${r.bal.date} + ${inr(r.put)} since` : ''}</small>
-              <div className="row" style={{ marginTop: 8 }}><button className="ghost" onClick={() => setBal(r.kind, r.bal as never)}>{r.bal ? 'Update balance' : `＋ Set ${r.kind} balance`}</button></div>
-            </div>))}</div>
-          {byFy.length > 0 && <div className="chart"><ResponsiveContainer width="100%" height={220}><BarChart data={byFy}><CartesianGrid strokeDasharray="3 3" stroke="var(--line)" /><XAxis dataKey="fy" fontSize={11} /><YAxis tickFormatter={sh} fontSize={11} width={42} />{tip}<Legend /><Bar dataKey="EPF" fill="#4f46e5" radius={[5, 5, 0, 0]} /><Bar dataKey="NPS" fill="#10b981" radius={[5, 5, 0, 0]} /></BarChart></ResponsiveContainer></div>}
+          {(['EPF', 'NPS'] as const).map(kind => {
+            const emp = kind === 'EPF' ? 'epfEmp' : 'npsEmp', er = kind === 'EPF' ? 'epfEr' : 'npsEr'
+            const inv = data.investments.filter(i => i.userId === uid && i.instrument === kind).sort((a, b) => b.date.localeCompare(a.date))[0]
+            const marks = [...(inv?.marks ?? (inv ? [{ date: inv.date, amount: inv.current }] : []))].sort((a, b) => a.date.localeCompare(b.date))
+            const last = marks[marks.length - 1]
+            if (!last && !sl.some(x => x[emp] + x[er] > 0)) return null
+            const rate = rates[kind]
+            const recent = [...sl].sort((a, b) => b.month.localeCompare(a.month)).slice(0, 3)
+            const avgE = recent.length ? recent.reduce((a, x) => a + x[emp], 0) / recent.length : 0
+            const avgR = recent.length ? recent.reduce((a, x) => a + x[er], 0) / recent.length : 0
+            let m = last ? last.date.slice(0, 7) : [...sl].sort((a, b) => a.month.localeCompare(b.month))[0].month
+            let bal = last?.amount ?? 0
+            if (!last) m = (() => { const [y, mo] = m.split('-').map(Number); return mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, '0')}` })()
+            const rowsP: { month: string; e: number; r: number; int: number; bal: number; proj: boolean; real: boolean }[] = []
+            const start = bal
+            while (m < endM) {
+              m = nextM(m)
+              const s = sl.find(x => x.month === m)
+              const e = s ? s[emp] : avgE, r = s ? s[er] : avgR
+              const int = bal * rate / 1200
+              bal += int + e + r
+              rowsP.push({ month: m, e, r, int, bal, proj: m > cur, real: !!s })
+            }
+            const now = [...rowsP].reverse().find(x => !x.proj)?.bal ?? start
+            const interest = rowsP.filter(x => !x.proj).reduce((a, x) => a + x.int, 0)
+            const put = rowsP.filter(x => !x.proj).reduce((a, x) => a + x.e + x.r, 0)
+            const fin = rowsP[rowsP.length - 1]?.bal ?? start
+            const chart = [...(last ? [{ month: last.date.slice(0, 7), Estimated: last.amount, Projected: null as number | null }] : []), ...rowsP.map(x => ({ month: x.month, Estimated: x.proj ? null : Math.round(x.bal), Projected: x.proj ? Math.round(x.bal) : null }))]
+            const bridge = chart.findIndex(x => x.Projected != null)
+            if (bridge > 0) chart[bridge - 1] = { ...chart[bridge - 1], Projected: chart[bridge - 1].Estimated }
+            const addMark = (kindLabel: string) => {
+              const v = window.prompt(`${kindLabel} balance (₹) — from your passbook / statement, or a lump sum you know`, String(Math.round(now) || ''))
+              if (v === null || !(Number(v) >= 0)) return
+              const d = window.prompt('As of date (YYYY-MM-DD)', today())
+              if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return
+              const nm = [...marks.filter(x => x.date !== d), { date: d, amount: Number(v) }].sort((a, b) => a.date.localeCompare(b.date))
+              const top = nm[nm.length - 1]
+              upsert('investments', inv ? { ...inv, marks: nm, current: top.amount, date: top.date } : { id: newId(), userId: uid, name: `${kind} – ${who2(uid)}`, instrument: kind, invested: Number(v), current: top.amount, date: top.date, marks: nm })
+            }
+            const delMark = (d: string) => { if (inv && isAdmin() || inv?.userId === me?.uid) { const nm = marks.filter(x => x.date !== d); if (inv && nm.length) upsert('investments', { ...inv, marks: nm, current: nm[nm.length - 1].amount, date: nm[nm.length - 1].date }) } }
+            const col = kind === 'EPF' ? '#4f46e5' : '#10b981'
+            const canEdit = isAdmin() || uid === me?.uid
+            return (
+              <div key={kind} className="kpi" style={{ textAlign: 'left', marginBottom: 12 }}>
+                <b>{kind === 'EPF' ? '🏦 EPF' : '🏛️ NPS'}</b>
+                <div className="rgrid" style={{ marginTop: 8 }}>
+                  <div><span className="kpi-l">Balance now (est.)</span><b>{inr(Math.round(now))}</b></div>
+                  <div><span className="kpi-l">Interest / returns earned</span><b style={{ color: 'var(--good)' }}>{inr(Math.round(interest))}</b></div>
+                  <div><span className="kpi-l">Contributed since</span><b>{inr(Math.round(put))}</b></div>
+                  <div><span className="kpi-l">Projected at 31 Mar {endM.slice(0, 4)}</span><b>{inr(Math.round(fin))}</b></div>
+                </div>
+                <div className="row" style={{ marginTop: 8, gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <button className="ghost" disabled={!canEdit} onClick={() => addMark(kind)}>＋ Update balance / lump sum</button>
+                  <label className="inline">Assumed rate % / yr<input type="number" step="0.05" min="0" max="30" style={{ width: 80 }} value={rate} onChange={e => setRates({ ...rates, [kind]: Number(e.target.value) })} /></label>
+                </div>
+                <small className="muted">{last ? `Starts from your ${last.date} balance` : 'No balance entered, built from slips only'} · future months assume your last 3 slips continue{marks.length > 1 ? ` · ${marks.length} balance points saved` : ''}</small>
+                <div className="chart"><ResponsiveContainer width="100%" height={220}><AreaChart data={chart}><CartesianGrid strokeDasharray="3 3" stroke="var(--line)" /><XAxis dataKey="month" fontSize={11} tickFormatter={mlabel} /><YAxis tickFormatter={sh} fontSize={11} width={46} />{tip}<Legend /><Area type="monotone" dataKey="Estimated" stroke={col} fill={col} fillOpacity={0.25} connectNulls={false} /><Area type="monotone" dataKey="Projected" stroke={col} strokeDasharray="5 4" fill={col} fillOpacity={0.08} connectNulls={false} /></AreaChart></ResponsiveContainer></div>
+                <details open><summary><b>📒 {kind} passbook</b></summary>
+                  <div className="tablewrap" style={{ maxHeight: 320, overflow: 'auto' }}><table className="stbl"><thead><tr><th>Month</th><th className="num">You</th><th className="num">Employer</th><th className="num">Interest</th><th className="num">Balance</th></tr></thead><tbody>
+                    {marks.map(x => <tr key={x.date}><td>{x.date}<div className="muted small">📌 balance entered</div></td><td /><td /><td /><td className="num"><b>{inr(x.amount)}</b> {canEdit && marks.length > 1 && <button className="ghost" title="Remove this balance point" onClick={() => delMark(x.date)}>✕</button>}</td></tr>)}
+                    {[...rowsP].reverse().map(x => <tr key={x.month} style={x.proj ? { opacity: .6 } : undefined}><td>{mlabel(x.month)}<div className="muted small">{x.proj ? '🔮 projected' : x.real ? 'from slip' : 'assumed'}</div></td><td className="num">{inr(Math.round(x.e))}</td><td className="num">{inr(Math.round(x.r))}</td><td className="num">{inr(Math.round(x.int))}</td><td className="num"><b>{inr(Math.round(x.bal))}</b></td></tr>)}
+                  </tbody></table></div>
+                </details>
+              </div>)
+          })}
         </div>)
     })}
-      <p className="muted small">Balance = your last entered passbook balance + contributions from slips after that month. Interest credited by EPFO / the NPS fund is not estimated — update the balance now and then. It also appears under Investments (EPF, NPS).</p></>
+      <p className="muted small">Interest is estimated monthly on the running balance at the assumed rate (EPF is declared yearly by EPFO, NPS returns vary), so treat it as a guide. Update the balance whenever you see your passbook.</p></>
   }
 
   function Ctc() {
