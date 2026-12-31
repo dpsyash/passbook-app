@@ -14,8 +14,8 @@ import type { FamilyChoice } from '../lib/auth'
 import { db } from '../lib/firebase'
 import { deleteDoc, doc, updateDoc } from 'firebase/firestore/lite'
 
-type FTab = 'family' | 'add' | 'storage' | 'advanced'
-const META: Record<FTab, [string, string]> = { family: ['🏠', 'Family details'], add: ['➕', 'Add members'], storage: ['💾', 'Storage & settings'], advanced: ['🧰', 'Advanced options'] }
+type FTab = 'family' | 'add' | 'history' | 'storage' | 'advanced'
+const META: Record<FTab, [string, string]> = { family: ['🏠', 'Family details'], history: ['🕘', 'Logins & history'], add: ['➕', 'Add members'], storage: ['💾', 'Storage & settings'], advanced: ['🧰', 'Advanced options'] }
 
 export default function Family() {
   const nav = useNavigate()
@@ -124,8 +124,8 @@ export default function Family() {
       {tab === null && <>
         {membersCard}
         <div className="set-list">
-          {([['family', '🏠', 'Family details', 'Name, family key, your user key', true], ['add', '➕', 'Add members', 'Invite link, members without a login', true], ['storage', '💾', 'Storage & settings', 'Backup, restore, sync info', admin], ['advanced', '🧰', 'Advanced options', 'Erase data, switch or delete family', admin]] as [FTab, string, string, string, boolean][])
-            .filter(r => r[4]).map(([k, icon, label, sub]) => <button key={k} className="set-row" onClick={() => setTab(k)}><span className="set-ico">{icon}</span><span className="set-t"><b>{label}</b><small>{sub}</small></span><span className="set-go">›</span></button>)}
+          {([['family', '🏠', 'Family details', 'Name, family key, your user key', true], ['add', '➕', 'Add members', 'Invite link, members without a login', true], ['history', '🕘', 'Logins & history', 'Who signed in, what was updated', true], ['storage', '💾', 'Storage & settings', 'Backup, restore, sync info', admin], ['advanced', '🧰', 'Advanced options', 'Erase data, switch or delete family', admin]] as [FTab, string, string, string, boolean][])
+            .filter(r => r[4]).map(([k, icon, label, sub]) => <button key={k} className="set-row" onClick={() => (k === 'history' ? nav('/history') : setTab(k))}><span className="set-ico">{icon}</span><span className="set-t"><b>{label}</b><small>{sub}</small></span><span className="set-go">›</span></button>)}
         </div>
       </>}
       {tab === 'family' && <>
