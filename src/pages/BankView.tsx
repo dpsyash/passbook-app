@@ -73,7 +73,7 @@ export default function BankView() {
           <button className="ghost" onClick={() => nav('/accounts?newbank=' + b.id)}>＋ Account</button>
           <button className="ghost" onClick={() => setName(b.name)}>Rename</button>
           {b.closed ? <button className="ghost" onClick={() => upsert('banks', { ...b, closed: false })}>Reopen</button>
-            : !activeAny && <button className="ghost" onClick={() => confirm(`Close ${b.name}?`) && upsert('banks', { ...b, closed: true })}>Close bank</button>}
+            : <button className="ghost" disabled={activeAny} title={activeAny ? 'Close its active accounts, deposits and investments first' : ''} onClick={() => confirm(`Close ${b.name}?`) && upsert('banks', { ...b, closed: true })}>Close bank</button>}
           {!all.length && !deps.length && isAdmin() && <button className="ghost" onClick={() => confirm(`Delete ${b.name}?`) && (remove('banks', b.id), nav('/accounts'))}>Delete</button>}
         </div>}
       </div>

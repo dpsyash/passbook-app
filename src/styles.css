@@ -771,3 +771,5 @@ td > input[type=checkbox] { display: inline-grid; }
 .bc-actions { gap: .6rem; flex-wrap: wrap; padding-top: .5rem; border-top: 1px solid #ffffff1a; }
 .bank-card .link { color: #fff; opacity: .85; } .bank-card .link:hover { opacity: 1; } .bank-card .link.bad { color: #ff9b9b; }
 @media (prefers-reduced-motion: reduce) { .bank-card { animation: none; } }
+
+.bank-card .link:disabled { opacity: .35; cursor: not-allowed; }
