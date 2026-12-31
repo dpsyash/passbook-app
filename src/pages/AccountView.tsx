@@ -1,14 +1,15 @@
 import CardsTab from '../components/CardsTab'
 import { useMemo, useState } from 'react'
+import type React from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { FlowPanel, LoanPanel } from '../components/AccountInfo'
 import { Card, Stat } from '../components/ui'
-import { setHideBal, setHideTx, setSharing, accountFootprint, archiveAccount, eraseAccount, restoreAccount, adjustBalance, newId, postTransfer, remove, editTxn, removeTxn, reverseTxn, upsert, upsertTxn, useAccess, useStore } from '../lib/store'
+import { withRevision, backfillEmi, setHideBal, setHideTx, setSharing, accountFootprint, archiveAccount, eraseAccount, restoreAccount, adjustBalance, newId, postTransfer, remove, editTxn, removeTxn, reverseTxn, upsert, upsertTxn, useAccess, useStore } from '../lib/store'
 import { useCategories } from '../lib/categories'
 import { amountOn } from '../components/Recurring'
 import { TXN_TYPES } from '../lib/types'
-import { Access, Account, Txn } from '../lib/types'
-import { balances, loansPaidFrom, loansUnder, byTxnDateAsc, downloadCsv, inr, nameOf, nextDueOf, signed, today } from '../lib/utils'
+import { Access, Account, Emi, Txn } from '../lib/types'
+import { addMonths, emiFor, monthsToClear, balances, loansPaidFrom, loansUnder, byTxnDateAsc, downloadCsv, inr, nameOf, nextDueOf, signed, today } from '../lib/utils'
 
 const TABS = [['over', '🏠 Overview'], ['pass', '📒 Passbook'], ['loan', '🏦 Loans & EMIs'], ['cards', '💳 Cards'], ['deps', '🏦 Deposits'], ['lns', '🏛 Loans'], ['links', '🔗 Linked'], ['share', '🔐 Sharing'], ['info', '⚙ Details']] as const
 type Tab = (typeof TABS)[number][0]
@@ -52,6 +53,25 @@ export default function AccountView() {
   const changePayer = (l: Account, to: string) => {
     data.emis.filter(e => e.loanAccountId === l.id && (e.status ?? 'active') === 'active').forEach(e => upsert('emis', { ...e, accountId: to }))
     upsert('accounts', { ...l, linked: Array.from(new Set([...(l.linked ?? []).filter(x => !data.accounts.some(z => z.id === x && (z.type === 'savings' || z.type === 'current'))), ...(to ? [to] : [])])) })
+  }
+  const [lf, setLf] = useState<null | { name: string; bankId: string; principal: string; rate: string; tenure: string; first: string; emi: string }>(null)
+  const openLoanForm = () => setLf({ name: '', bankId: a.bankId, principal: '', rate: '', tenure: '60', first: '', emi: '' })
+  const saveLoan = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!lf) return
+    const P = Number(lf.principal), rate = Number(lf.rate) || 0
+    if (!(P > 0) || !lf.name.trim()) return
+    const open = today(), first = lf.first || addMonths(open, 1)
+    const monthly = Number(lf.emi) > 0 ? Number(lf.emi) : Math.round(emiFor(P, rate, Math.max(1, Number(lf.tenure) || 1)))
+    const n = Math.max(1, Math.ceil(monthsToClear(P, rate, monthly)) || 1)
+    let past = 0
+    while (past < n && addMonths(first, past) <= today()) past++
+    const loan: Account = { id: newId(), userId: a.userId, bankId: lf.bankId, name: lf.name.trim(), type: 'loan', last4: '', opening: -P, openedOn: open, rate, linked: [a.id] }
+    const emi: Emi = { id: newId(), userId: a.userId, accountId: a.id, loanAccountId: loan.id, title: loan.name, principal: P, rate, tenure: n, monthly, dueDay: Number(first.slice(8, 10)) || 5, billDate: first, freq: 'monthly', startDate: first, paid: past, auto: true }
+    upsert('emis', withRevision(null, emi, 'opening', open))
+    upsert('accounts', loan)
+    if (past) backfillEmi(emi, loan, P, past)
+    setLf(null)
   }
   const myLoans = loansUnder(data, a.id)
   const paying = loansPaidFrom(data, a.id).filter(l => !myLoans.some(x => x.id === l.id))
@@ -244,7 +264,18 @@ export default function AccountView() {
       </>}
 
       {tab === 'lns' && <>
-        <div className="row" style={{ margin: '.3rem 0 .6rem' }}><button onClick={() => nav('/accounts?newloan=' + a.id)}>＋ Add loan paid from this account</button></div>
+        <div className="row" style={{ margin: '.3rem 0 .6rem' }}><button onClick={() => lf ? setLf(null) : openLoanForm()}>{lf ? 'Cancel' : '＋ Add loan paid from this account'}</button></div>
+        {lf && <Card title="New loan"><form onSubmit={saveLoan} className="grid">
+          <label>Loan name<input required autoFocus placeholder="e.g. Car loan" value={lf.name} onChange={e => setLf({ ...lf, name: e.target.value })} /></label>
+          <label>Loan bank<select value={lf.bankId} onChange={e => setLf({ ...lf, bankId: e.target.value })}>{data.banks.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+          <label>Loan amount ₹<input required type="number" min="1" value={lf.principal} onChange={e => setLf({ ...lf, principal: e.target.value })} /></label>
+          <label>Interest % p.a.<input type="number" step="0.01" value={lf.rate} onChange={e => setLf({ ...lf, rate: e.target.value })} /></label>
+          <label>Tenure (months)<input type="number" min="1" value={lf.tenure} onChange={e => setLf({ ...lf, tenure: e.target.value })} /></label>
+          <label>First EMI date<input type="date" value={lf.first} onChange={e => setLf({ ...lf, first: e.target.value })} /></label>
+          <label>EMI ₹ (blank = calculate)<input type="number" min="0" value={lf.emi} onChange={e => setLf({ ...lf, emi: e.target.value })} /></label>
+          <p className="muted" style={{ gridColumn: '1/-1', margin: 0 }}>Owner: {nameOf.user(members, a.userId)} · EMI paid from: {a.name} ({nameOf.bank(data.banks, a.bankId)})</p>
+          <div className="row"><button>Create loan</button></div>
+        </form></Card>}
         {!myLoans.length && <p className="muted">No loans under this account yet.</p>}
         <div className="pb-grid">{myLoans.map(l => {
           const em = data.emis.find(e => e.loanAccountId === l.id && (e.status ?? 'active') === 'active')
