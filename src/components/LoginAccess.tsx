@@ -6,6 +6,9 @@ import { CopyField } from './Danger'
 import { db } from '../lib/firebase'
 import { clearResetRequest, createMemberLogin, encodeInvite, fromB64, FIRST_TTL, getResetRequest, isCodeLogin, RESET_TTL, syncDirectory } from '../lib/memberLogin'
 import { getState, push, refresh, rekeyPerson } from '../lib/store'
+import { EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth'
+import { useAuth } from '../lib/auth'
+import { hasVault, openVault, saveVault } from '../lib/signupVault'
 import type { Member } from '../lib/types'
 
 const mmss = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`
@@ -16,7 +19,10 @@ const TTLS: [number, string][] = [[15 * 60_000, '15 minutes'], [3600_000, '1 hou
 
 export function LoginAccess({ m, familyKey, familyName, initialCode: fresh, readOnly }: { m: Member; familyKey: string; familyName: string; initialCode?: string; readOnly?: boolean }) {
   const nav = useNavigate()
+  const { user } = useAuth()
   const [pw, setPw] = useState('')
+  const [mine, setMine] = useState('')
+  const [vault, setVault] = useState(() => hasVault(user?.uid ?? ''))
   const [sel, setSel] = useState(has0(m) ? RESET_TTL : FIRST_TTL)
   const [amt, setAmt] = useState(2)
   const [unit, setUnit] = useState(3600_000)
@@ -44,7 +50,13 @@ export function LoginAccess({ m, familyKey, familyName, initialCode: fresh, read
     setBusy(true); setMsg('')
     try {
       await refresh(true)
-      const r = await createMemberLogin(m.name, familyKey, pw, ttl)
+      let signup = pw
+      if (vault && user) { const c = await openVault(user.uid, pw); if (c) signup = c }
+      if (!vault && mine && user?.email) {
+        await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, mine)).catch(() => { throw new Error('Your own login password/PIN is wrong') })
+      }
+      const r = await createMemberLogin(m.name, familyKey, signup, ttl)
+      if (!vault && mine && user) { await saveVault(user.uid, mine, signup); setVault(true) }
       rekeyPerson(m.uid, r.uid)
       if (has) { await deleteDoc(doc(db, 'users', m.uid)); await clearResetRequest(m.email) }
       await push()
@@ -86,7 +98,8 @@ export function LoginAccess({ m, familyKey, familyName, initialCode: fresh, read
         </>}
       </>}
       {!readOnly && open && <div className="row" style={{ marginTop: '.75rem' }}>
-        <input type="password" placeholder="Admin signup password" value={pw} onChange={e => setPw(e.target.value)} />
+        <input type="password" placeholder={vault ? 'Your login password / PIN (or the signup password)' : 'Admin signup password'} value={pw} onChange={e => setPw(e.target.value)} />
+        {!vault && <input type="password" placeholder="Optional: your login password/PIN — remember on this device" value={mine} onChange={e => setMine(e.target.value)} />}
         <select value={sel} onChange={e => setSel(Number(e.target.value))} aria-label="Link and code expiry">
           {TTLS.map(([v, l]) => <option key={v} value={v}>Expires in {l}</option>)}
           <option value={0}>Custom…</option>
