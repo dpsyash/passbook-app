@@ -5,6 +5,7 @@ import AccountPicker from '../components/AccountPicker'
 import { useAuth } from '../lib/auth'
 import { fyLabel, fyOf } from '../lib/analytics'
 import { isAdmin, newId, remove, upsert, upsertTxn, useStore } from '../lib/store'
+import { totals } from '../lib/salary'
 import { SalarySlip } from '../lib/types'
 import { Link } from 'react-router-dom'
 import { accLabel, inr, today } from '../lib/utils'
@@ -17,11 +18,6 @@ const mlabel = (m: string) => new Date(m + '-01T00:00:00').toLocaleString('en-IN
 const NUM = ['basic', 'hra', 'allowances', 'bonus', 'epfEmp', 'epfEr', 'npsEmp', 'npsEr', 'pt', 'tds', 'otherDed'] as const
 type Num = (typeof NUM)[number]
 const LABEL: Record<Num, string> = { basic: 'Basic', hra: 'HRA', allowances: 'Other allowances', bonus: 'Bonus / incentive', epfEmp: 'EPF (employee)', epfEr: 'EPF (employer)', npsEmp: 'NPS (employee)', npsEr: 'NPS (employer)', pt: 'Professional tax', tds: 'Income tax (TDS)', otherDed: 'Other deductions' }
-const totals = (x: Pick<SalarySlip, Num>) => {
-  const gross = x.basic + x.hra + x.allowances + x.bonus
-  return { gross, net: gross - x.epfEmp - x.npsEmp - x.pt - x.tds - x.otherDed, ctc: gross + x.epfEr + x.npsEr }
-}
-
 export default function Salary() {
   const { data, members } = useStore()
   const { me } = useAuth()
@@ -38,13 +34,15 @@ export default function Salary() {
   const sum = (l: SalarySlip[], k: Num | 'gross' | 'net') => l.reduce((a, x) => a + (x[k] as number), 0)
   const fys = [...new Set([...mine.map(x => fyOfMonth(x.month)), fyOf(today())])].sort((a, b) => b - a)
   const t = totals(f)
+  const labels = [...new Set(data.salary.flatMap(x => (x.custom ?? []).map(c => c.label)).filter(Boolean).concat(['Variable pay', 'Joining bonus', 'Reimbursement', 'Gratuity', 'Leave encashment', 'Loan recovery', 'Insurance premium']))]
+  const setCustom = (id: string, p: Partial<NonNullable<SalarySlip['custom']>[number]>) => setF({ ...f, custom: (f.custom ?? []).map(c => c.id === id ? { ...c, ...p } : c) })
   const editing = data.salary.some(x => x.id === f.id)
   const isMine = (x: SalarySlip) => isAdmin() || x.userId === me?.uid
 
   function startNew(copy?: SalarySlip) {
     const b = blank()
     const base = copy ?? [...mine].reverse()[0]
-    setF(base ? { ...b, employer: base.employer, accountId: base.accountId, ...Object.fromEntries(NUM.map(k => [k, base[k]])) } : b)
+    setF(base ? { ...b, employer: base.employer, accountId: base.accountId, custom: (base.custom ?? []).map(c => ({ ...c, id: newId() })), ...Object.fromEntries(NUM.map(k => [k, base[k]])) } : b)
     setOpen(true)
   }
   function save(e: FormEvent) {
@@ -52,7 +50,7 @@ export default function Salary() {
     if (!isAdmin() && f.userId !== me?.uid) return
     const dup = data.salary.find(x => x.userId === f.userId && x.month === f.month && x.id !== f.id)
     if (dup && !window.confirm(`A slip for ${mlabel(f.month)} already exists for this person. Save another?`)) return
-    let slip: SalarySlip = { ...f, gross: t.gross, net: t.net }
+    let slip: SalarySlip = { ...f, custom: (f.custom ?? []).filter(c => c.label.trim() && c.amount), gross: t.gross, net: t.net }
     // the credit is posted once; a posted transaction is never rewritten
     if (!editing && f.accountId && t.net > 0) {
       const id = newId()
@@ -88,6 +86,18 @@ export default function Salary() {
           {(['epfEmp', 'npsEmp', 'pt', 'tds', 'otherDed'] as Num[]).map(k => <label key={k}>{LABEL[k]} ₹<input type="number" step="any" value={f[k] || ''} onChange={e => setF({ ...f, [k]: Number(e.target.value) })} /></label>)}
           <p className="muted small" style={{ gridColumn: '1/-1', margin: 0 }}><b>Employer adds (part of CTC)</b></p>
           {(['epfEr', 'npsEr'] as Num[]).map(k => <label key={k}>{LABEL[k]} ₹<input type="number" step="any" value={f[k] || ''} onChange={e => setF({ ...f, [k]: Number(e.target.value) })} /></label>)}
+          <div style={{ gridColumn: '1/-1' }}>
+            <p className="muted small" style={{ margin: '0 0 6px' }}><b>Your own lines</b> — extra payouts, extra cuts or employer-paid items</p>
+            <datalist id="sal-labels">{labels.map(l => <option key={l} value={l} />)}</datalist>
+            {(f.custom ?? []).map(c => (
+              <div key={c.id} className="row custom-line">
+                <input list="sal-labels" placeholder="Name e.g. Variable pay" value={c.label} onChange={e => setCustom(c.id, { label: e.target.value })} />
+                <select value={c.kind} onChange={e => setCustom(c.id, { kind: e.target.value as 'earn' | 'cut' | 'employer' })}><option value="earn">➕ Payout (adds to pay)</option><option value="cut">➖ Deduction</option><option value="employer">🏢 Employer-paid (CTC only)</option></select>
+                <input type="number" step="any" placeholder="₹" value={c.amount || ''} onChange={e => setCustom(c.id, { amount: Number(e.target.value) })} />
+                <button type="button" className="ghost" aria-label="Remove line" onClick={() => setF({ ...f, custom: (f.custom ?? []).filter(x => x.id !== c.id) })}>✕</button>
+              </div>))}
+            <button type="button" className="ghost" onClick={() => setF({ ...f, custom: [...(f.custom ?? []), { id: newId(), label: '', amount: 0, kind: 'earn' }] })}>＋ Add a line</button>
+          </div>
           <div className="kpis" style={{ gridColumn: '1/-1' }}>
             <div className="kpi"><span className="kpi-l">Gross</span><b>{inr(t.gross)}</b></div>
             <div className="kpi good"><span className="kpi-l">Take-home</span><b>{inr(t.net)}</b></div>
@@ -117,7 +127,7 @@ export default function Salary() {
       {hasSlips && <div className="chart"><ResponsiveContainer width="100%" height={240}><BarChart data={inFy.map(x => ({ m: mlabel(x.month), Takehome: x.net, Cuts: x.gross - x.net }))}><CartesianGrid strokeDasharray="3 3" stroke="var(--line)" /><XAxis dataKey="m" fontSize={11} /><YAxis tickFormatter={sh} fontSize={11} width={42} />{tip}<Legend /><Bar dataKey="Takehome" name="Take-home" stackId="a" fill="#10b981" /><Bar dataKey="Cuts" name="Cuts (EPF, NPS, tax…)" stackId="a" fill="#f59e0b" radius={[5, 5, 0, 0]} /></BarChart></ResponsiveContainer></div>}
       {!mine.length ? <p className="muted">No salary slips yet. Add one to track take-home, EPF, NPS and tax cut each month.</p> :
         <div className="tablewrap"><table className="stbl"><thead><tr><th>Month</th><th>Person</th><th className="num">Gross</th><th className="num">EPF</th><th className="num">NPS</th><th className="num">TDS</th><th className="num">Take-home</th><th>Credited to</th><th /></tr></thead><tbody>
-          {[...mine].reverse().map(x => <tr key={x.id}><td>{mlabel(x.month)}{x.employer && <div className="muted small">{x.employer}</div>}</td><td>{who2(x.userId)}</td><td className="num">{inr(x.gross)}</td><td className="num">{inr(x.epfEmp)}</td><td className="num">{inr(x.npsEmp)}</td><td className="num">{inr(x.tds)}</td><td className="num"><b>{inr(x.net)}</b></td><td>{x.accountId ? <Link className="link" to={`/accounts/${x.accountId}`}>{accLabel(data.accounts.find(a => a.id === x.accountId) ?? ({} as never), data.banks)}</Link> : <span className="muted">not logged</span>}</td>
+          {[...mine].reverse().map(x => <tr key={x.id}><td>{mlabel(x.month)}{x.employer && <div className="muted small">{x.employer}</div>}{(x.custom ?? []).map(c => <div key={c.id} className="muted small">{c.kind === 'cut' ? '−' : c.kind === 'employer' ? '🏢' : '+'} {c.label} {inr(c.amount)}</div>)}</td><td>{who2(x.userId)}</td><td className="num">{inr(x.gross)}</td><td className="num">{inr(x.epfEmp)}</td><td className="num">{inr(x.npsEmp)}</td><td className="num">{inr(x.tds)}</td><td className="num"><b>{inr(x.net)}</b></td><td>{x.accountId ? <Link className="link" to={`/accounts/${x.accountId}`}>{accLabel(data.accounts.find(a => a.id === x.accountId) ?? ({} as never), data.banks)}</Link> : <span className="muted">not logged</span>}</td>
             <td className="row">{isMine(x) && <button className="link" onClick={() => { setF(x); setOpen(true) }}>Edit</button>}{isAdmin() && <button className="link" onClick={() => window.confirm('Delete this slip?') && remove('salary', x.id)}>Delete</button>}</td></tr>)}
         </tbody></table></div>}
     </>)
@@ -167,9 +177,10 @@ export default function Salary() {
       { name: 'EPF (you + employer)', v: sum(l, 'epfEmp') + sum(l, 'epfEr') },
       { name: 'NPS (you + employer)', v: sum(l, 'npsEmp') + sum(l, 'npsEr') },
       { name: 'Income tax (TDS)', v: sum(l, 'tds') },
-      { name: 'Prof. tax & other', v: sum(l, 'pt') + sum(l, 'otherDed') },
+      { name: 'Prof. tax & other', v: sum(l, 'pt') + sum(l, 'otherDed') + l.reduce((a, x) => a + totals(x).cut, 0) },
+      { name: 'Employer extras', v: l.reduce((a, x) => a + totals(x).employer, 0) },
     ].filter(p => p.v > 0)
-    const ctc = sum(l, 'gross') + sum(l, 'epfEr') + sum(l, 'npsEr')
+    const ctc = l.reduce((a, x) => a + totals(x).ctc, 0)
     return (<>
       <div className="kpis">
         <div className="kpi"><span className="kpi-l">Total CTC ({fyLabel(fy)})</span><b>{inr(ctc)}</b><small>gross + employer EPF / NPS</small></div>

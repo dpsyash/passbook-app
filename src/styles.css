@@ -1073,3 +1073,7 @@ button, .btn { max-width: 100%; }
 .cb-row{display:flex;align-items:center;gap:8px;margin:0}
 .cb-row i{width:14px;height:14px;border-radius:4px;display:inline-block}
 .cb-row input{width:auto;margin:0}
+.custom-line{margin:6px 0;flex-wrap:wrap}
+.custom-line input:first-child{flex:2 1 160px}
+.custom-line select{flex:2 1 170px}
+.custom-line input[type=number]{flex:1 1 110px}

@@ -145,6 +145,8 @@ export interface SalarySlip {
   epfEmp: number; epfEr: number; npsEmp: number; npsEr: number
   pt: number; tds: number; otherDed: number
   gross: number; net: number
+  /** Extra lines of your own: earn = extra payout (adds to gross), cut = extra deduction, employer = paid by employer on top (CTC only). */
+  custom?: { id: string; label: string; amount: number; kind: 'earn' | 'cut' | 'employer' }[]
   accountId?: string; txnId?: string; note?: string
 }
 export interface Model { id: string; name: string; icon: string; fields: FieldDef[]; updatedAt?: string }

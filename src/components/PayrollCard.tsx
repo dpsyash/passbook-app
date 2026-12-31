@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Card } from './ui'
 import { useStore } from '../lib/store'
+import { ctcOf } from '../lib/salary'
 import { accLabel, inr } from '../lib/utils'
 
 const mlabel = (m: string) => new Date(m + '-01T00:00:00').toLocaleString('en-IN', { month: 'short', year: 'numeric' })
@@ -18,7 +19,7 @@ export default function PayrollCard({ uid }: { uid?: string }) {
         <div className="tablewrap"><table className="stbl"><thead><tr>{!uid && <th>Person</th>}<th>Latest slip</th><th className="num">Monthly CTC</th><th className="num">Take-home</th><th>Credited to</th></tr></thead><tbody>
           {rows.map(x => { const a = data.accounts.find(y => y.id === x.accountId); return (
             <tr key={x.userId}>{!uid && <td>{members.find(m => m.uid === x.userId)?.name ?? '—'}</td>}<td>{mlabel(x.month)}{x.employer && <div className="muted small">{x.employer}</div>}</td>
-              <td className="num">{inr(x.gross + x.epfEr + x.npsEr)}</td><td className="num"><b>{inr(x.net)}</b></td>
+              <td className="num">{inr(ctcOf(x))}</td><td className="num"><b>{inr(x.net)}</b></td>
               <td>{a ? <Link className="link" to={`/accounts/${a.id}`}>{accLabel(a, data.banks)}</Link> : <span className="muted">not logged</span>}</td></tr>) })}
         </tbody></table></div>}
     </Card>
