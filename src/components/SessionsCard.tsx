@@ -1,0 +1,50 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Card } from './ui'
+import { fetchSessions, sessionId, terminateSession, Sess } from '../lib/sessions'
+import { useAuth } from '../lib/auth'
+
+const ago = (t: number) => { const s = Math.max(0, Math.round((Date.now() - t) / 1000)); return s < 60 ? 'just now' : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago` : `${Math.floor(s / 86400)} d ago` }
+
+/** Active sign-ins of one person. The person or an admin can end any of them; that device signs out within seconds. */
+export function SessionsCard({ uid, name, mine }: { uid: string; name: string; mine: boolean }) {
+  const { logout } = useAuth()
+  const [list, setList] = useState<Record<string, Sess> | null>(null)
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState('')
+  const load = useCallback(() => fetchSessions(uid).then(setList).catch(e => setErr((e as Error).message)), [uid])
+  useEffect(() => { load(); const t = setInterval(load, 10_000); return () => clearInterval(t) }, [load])
+  const me = sessionId()
+  const rows = Object.entries(list ?? {}).sort((a, b) => b[1].last - a[1].last)
+
+  async function end(sid: string) {
+    setBusy(sid); setErr('')
+    try { await terminateSession(uid, sid); if (mine && sid === me) { await logout(); return } await load() } catch (e) { setErr((e as Error).message) } finally { setBusy('') }
+  }
+  async function endOthers() {
+    setBusy('*'); setErr('')
+    try { for (const [sid] of rows) if (sid !== me || !mine) await terminateSession(uid, sid); await load() } catch (e) { setErr((e as Error).message) } finally { setBusy('') }
+  }
+
+  return (
+    <Card title="📱 Active sessions" actions={rows.length > (mine ? 1 : 0) ? <button className="ghost" disabled={!!busy} onClick={endOthers}>{mine ? 'Sign out other devices' : 'Sign out all devices'}</button> : undefined}>
+      <p className="muted" style={{ marginTop: 0 }}>Devices signed in as {mine ? 'you' : name}. Ending a session signs that device out within a few seconds.</p>
+      {list === null && !err && <p className="muted">Loading…</p>}
+      {list && !rows.length && <p className="muted">No tracked sessions yet — they appear after the next sign-in.</p>}
+      <div className="sess-list">
+        {rows.map(([sid, s]) => {
+          const here = mine && sid === me; const live = Date.now() - s.last < 2 * 60_000
+          return <div key={sid} className="sess">
+            <div className="sess-i">{/iPhone|Android|iPad/.test(s.device) ? '📱' : '💻'}</div>
+            <div className="sess-b">
+              <b>{s.device}</b>{here && <span className="chip"> this device</span>}{live && <span> 🟢 active now</span>}
+              <div className="muted">Signed in {new Date(s.at).toLocaleString()} · last active {ago(s.last)}</div>
+              <div className="muted">{[s.tz, s.lang].filter(Boolean).join(' · ')}</div>
+            </div>
+            <button className="ghost out" disabled={!!busy} onClick={() => end(sid)}>{busy === sid ? '…' : here ? 'Sign out' : 'End session'}</button>
+          </div>
+        })}
+      </div>
+      {err && <p className="err">{err}</p>}
+    </Card>
+  )
+}

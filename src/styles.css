@@ -925,3 +925,9 @@ button, .btn { max-width: 100%; }
 
 .otpbar { height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; margin: .5rem 0; }
 .otpbar i { display: block; height: 100%; background: linear-gradient(90deg, var(--brand), var(--brand2)); transition: width 1s linear; }
+
+.sess-list { display: grid; gap: .6rem; }
+.sess { display: flex; gap: .8rem; align-items: center; flex-wrap: wrap; padding: .8rem; border: 1px solid var(--line); border-radius: 12px; background: var(--surface2); }
+.sess-i { font-size: 1.5rem; }
+.sess-b { flex: 1 1 200px; min-width: 0; }
+.sess-b .muted { font-size: .82rem; }

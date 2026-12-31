@@ -3,6 +3,7 @@ import { useTheme, useZoom, ZOOM_MAX, ZOOM_MIN } from '../lib/theme'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { deleteDoc, doc, updateDoc } from 'firebase/firestore/lite'
 import { Card, DateInput } from '../components/ui'
+import { SessionsCard } from '../components/SessionsCard'
 import { LoginAccess } from '../components/LoginAccess'
 import { isCodeLogin } from '../lib/memberLogin'
 import { DangerAction, DangerZone } from '../components/Danger'
@@ -96,6 +97,8 @@ export default function MemberPage() {
     {tab === 'auth' && <>
 
     {((admin && !mine && (m.managed || isCodeLogin(m))) || (mine && m.inv)) && <LoginAccess m={m} familyKey={me?.familyKey ?? ''} familyName={family?.name ?? ''} initialCode={fresh} readOnly={mine} />}
+
+    {!m.managed && (mine || admin) && <SessionsCard uid={uid} name={m.name} mine={mine} />}
 
     <Card title="🛂 Session, permissions & access">
       <div className="kv">

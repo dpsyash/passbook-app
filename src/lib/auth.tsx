@@ -28,6 +28,7 @@ interface Ctx {
   logout: () => Promise<void>
 }
 import { clearGrants } from './grants'
+import { clearSessionMark, heartbeat, registerSession } from './sessions'
 const C = createContext<Ctx>(null as unknown as Ctx)
 export const useAuth = () => useContext(C)
 
@@ -54,6 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       setMe({ uid: u.uid, ...p })
       updateDoc(doc(db, 'users', u.uid), { lastSeen: Date.now() }).catch(() => {})
+      registerSession(u.uid).then(ok => { if (!ok) { clearGrants(); signOut(auth) } }).catch(() => {})
       await init(u.uid, p.familyKey, p.role)
     } catch (e) {
       setMe(null)
@@ -67,6 +69,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!u) { setMe(null); reset() }
     setLoading(false)
   }), [loadProfile])
+
+  // Signed out remotely? The session entry is removed by the person or an admin.
+  useEffect(() => {
+    if (!user || !me) return
+    let alive = true
+    const check = () => heartbeat(user.uid).then(ok => { if (alive && !ok) { clearGrants(); signOut(auth) } }).catch(() => undefined)
+    const t = setInterval(check, 15_000)
+    const vis = () => { if (document.visibilityState === 'visible') check() }
+    document.addEventListener('visibilitychange', vis)
+    return () => { alive = false; clearInterval(t); document.removeEventListener('visibilitychange', vis) }
+  }, [user, me])
 
   async function login(email: string, password: string) {
     sessionStorage.setItem('passbook:login', '1')
@@ -144,7 +157,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await loadProfile(user)
   }
 
-  const logout = async () => { clearGrants(); await signOut(auth) }
+  const logout = async () => { clearGrants(); if (user) clearSessionMark(user.uid); await signOut(auth) }
 
   return (
     <C.Provider value={{ user, me, loading, profileError, claim, login, signup, switchFamily, moveMember, renameFamily, deleteFamily, logout }}>
