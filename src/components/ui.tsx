@@ -202,8 +202,23 @@ export function Card({ title, children, actions, id }: { title?: string; childre
 }
 
 export function Stat({ label, value, tone, onClick, active }: { label: string; value: string; tone?: 'good' | 'bad'; onClick?: () => void; active?: boolean }) {
-  if (onClick) return <button type="button" className={`stat pick ${tone ?? ''} ${active ? 'on' : ''}`} onClick={onClick}><span>{label}</span><b>{value}</b></button>
-  return <div className={`stat ${tone ?? ''}`}><span>{label}</span><b>{value}</b></div>
+  const [big, setBig] = useState(false)
+  const pop = big && (
+    <div className="modal-back" onMouseDown={e => { if (e.target === e.currentTarget) setBig(false) }}>
+      <div className="modal statpop" role="dialog" aria-label={label}>
+        <div className="modal-head"><h3>{label}</h3><button className="ghost" onClick={() => setBig(false)}>✕</button></div>
+        <div className="modal-body"><b className={`statbig ${tone ?? ''}`}>{value}</b></div>
+      </div>
+    </div>
+  )
+  if (onClick) return (
+    <div className="statwrap">
+      <button type="button" className={`stat pick ${tone ?? ''} ${active ? 'on' : ''}`} onClick={onClick}><span>{label}</span><b>{value}</b></button>
+      <button type="button" className="statexp" title="Show full number" aria-label="Show full number" onClick={() => setBig(true)}>⤢</button>
+      {pop}
+    </div>
+  )
+  return <><div className={`stat pick ${tone ?? ''}`} role="button" tabIndex={0} style={{ cursor: 'pointer' }} onClick={() => setBig(true)} onKeyDown={e => { if (e.key === 'Enter') setBig(true) }}><span>{label}</span><b>{value}</b></div>{pop}</>
 }
 
 export function FilterBar({ f, set }: { f: Filters; set: (f: Filters) => void }) {
