@@ -749,3 +749,6 @@ input[type=checkbox]:not(.switch input):not(.autopay-toggle input):checked { bac
 input[type=checkbox]:not(.switch input):not(.autopay-toggle input)::after { width: .32rem; height: .62rem; margin-top: -2px; }
 label.inline, label.row:has(> input[type=checkbox]), label:not(.autopay-toggle):has(> input[type=checkbox]:not(.switch input):not(.autopay-toggle input)) { display: inline-flex; flex-direction: row; align-items: center; gap: .5rem; width: auto; cursor: pointer; }
 td > input[type=checkbox] { display: inline-grid; }
+
+.t-inv { font-size: .82rem; font-weight: 600; color: color-mix(in srgb, #d4af37 75%, #fff); white-space: nowrap; }
+.tree.person .t-sum .t-inv { font-size: .85rem; }

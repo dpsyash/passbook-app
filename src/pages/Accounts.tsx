@@ -115,6 +115,8 @@ export default function Accounts() {
     const n = new Set(openSet); on ? n.add(k) : n.delete(k)
     setOpenSet(n); localStorage.setItem('tree-open', JSON.stringify([...n]))
   }
+  const investedOf = (ids: Set<string>) => data.deposits.filter(d => (d.status ?? 'active') === 'active' && ((d.accountId && ids.has(d.accountId)) || (d.fdAccountId && ids.has(d.fdAccountId)))).reduce((t, d) => t + (d.fdAccountId && bal.has(d.fdAccountId) && (bal.get(d.fdAccountId) ?? 0) > 0 ? bal.get(d.fdAccountId)! : d.kind === 'RD' ? d.monthly : d.principal), 0)
+  const sums = (list: Account[]) => { const v = investedOf(new Set(list.map(z => z.id))); return <span className="t-sum"><span title="Balance">{inr(net(list))}</span>{v > 0 && <span className="t-inv" title="Invested in linked deposits"> · 📈 {inr(v)}</span>}</span> }
   const PAL = ['#d4af37', '#2dd4bf', '#7aa2ff', '#e8b4a0', '#a78bfa', '#c9a66b']
   const hue = (k: string) => PAL[[...k].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % PAL.length]
   const AccRow = ({ x }: { x: Account }) => {
@@ -154,6 +156,7 @@ export default function Accounts() {
               <b>{inr(z.kind === 'RD' ? z.monthly : z.principal)}{z.kind === 'RD' ? '/mo' : ''}</b></div>)}
           </details>
         })()}
+        {(() => { const v = investedOf(new Set([x.id])); return v > 0 ? <div className="t-inv" title="Invested in linked deposits">📈 invested {inr(v)}</div> : null })()}
         <div className={`t-bal ${owed ? 'bad' : b < 0 ? 'bad' : ''}`}>{x.balHidden ? '🔒 hidden' : <>{owed ? 'owes ' : ''}{inr(owed ? Math.abs(b) : b)}</>}</div>
         <div className="t-act">
           {x.type === 'loan' && <button className="link" onClick={() => setDetail(x.id)}>Open</button>}
@@ -204,13 +207,13 @@ export default function Accounts() {
             if (!mine.length) return null
             return (
               <details key={m.uid} open={openSet.has('p' + m.uid)} onToggle={tog('p' + m.uid)} className="tree person" style={{ '--pc': hue(m.uid) } as React.CSSProperties}>
-                <summary><span className="chev">›</span><span className="avatar">{(m.name || '?').trim().charAt(0).toUpperCase()}</span><b>{m.name}</b> <span className="muted">{mine.length} accounts</span> <span className="t-sum">{inr(net(mine))}</span></summary>
+                <summary><span className="chev">›</span><span className="avatar">{(m.name || '?').trim().charAt(0).toUpperCase()}</span><b>{m.name}</b> <span className="muted">{mine.length} accounts</span> {sums(mine)}</summary>
                 {bankList.map(b => {
                   const accs = mine.filter(x => x.bankId === b.id)
                   if (!accs.length) return null
                   return (
                     <details key={b.id} open={openSet.has('b' + m.uid + b.id)} onToggle={tog('b' + m.uid + b.id)} className="tree sub bank" style={{ '--bc': hue(b.id) } as React.CSSProperties}>
-                      <summary style={{ cursor: 'pointer' }} onClick={e => { if ((e.target as HTMLElement).closest('.chev')) return; if ((e.target as HTMLElement).closest('button,a')) return; e.preventDefault(); setBankSel(b.id) }}><span className="chev" title="Expand / collapse">›</span><span className="bank-badge">{b.name.trim().slice(0, 2).toUpperCase()}</span> <button className="link" onClick={e => { e.preventDefault(); setBankSel(b.id) }}><b>{b.name}</b></button> <span className="muted">{accs.length}</span> <span className="t-sum">{inr(net(accs))}</span>
+                      <summary style={{ cursor: 'pointer' }} onClick={e => { if ((e.target as HTMLElement).closest('.chev')) return; if ((e.target as HTMLElement).closest('button,a')) return; e.preventDefault(); setBankSel(b.id) }}><span className="chev" title="Expand / collapse">›</span><span className="bank-badge">{b.name.trim().slice(0, 2).toUpperCase()}</span> <button className="link" onClick={e => { e.preventDefault(); setBankSel(b.id) }}><b>{b.name}</b></button> <span className="muted">{accs.length}</span> {sums(accs)}
                         <button className="link" onClick={e => { e.preventDefault(); openForm(undefined, { userId: m.uid, bankId: b.id }) }}>＋ add here</button></summary>
                       {accs.map(x => <AccRow key={x.id} x={x} />)}
                     </details>)
