@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { deleteDoc, doc, updateDoc } from 'firebase/firestore/lite'
 import { Card } from '../components/ui'
+import { DangerAction, DangerZone } from '../components/Danger'
 import { PinSettings } from '../components/PinLock'
 import { useAuth } from '../lib/auth'
 import { db } from '../lib/firebase'
@@ -60,12 +61,15 @@ export default function MemberPage() {
         <label>Role <select value={m.role} onChange={e => run(async () => { await updateDoc(doc(db, 'users', uid), { role: e.target.value }); await refresh(true) }, 'Role updated')}>
           <option value="admin">admin</option><option value="member">member</option><option value="viewer">viewer (read only)</option></select></label>
         <button className="ghost" onClick={() => run(async () => { const r = await makeReset(); await updateDoc(doc(db, 'users', uid), { resetCode: r.rec }); setCode(r.code) }, 'Reset code created (valid 24h)')}>🔑 Create PIN reset code</button>
-        <button className="ghost" onClick={() => { const k = window.prompt(`Move ${m.name} to which family key?`); if (k) run(async () => { await moveMember(uid, k); await refresh(true); nav('/family') }, 'Moved') }}>Move…</button>
-        <button className="ghost" onClick={() => window.confirm(`Remove ${m.name}?`) && run(async () => { await deleteDoc(doc(db, 'users', uid)); await refresh(true); nav('/family') }, 'Removed')}>Remove</button>
       </div>
       {code && <p>Reset code for {m.name}: <b style={{ fontSize: '1.3rem', letterSpacing: '.2rem' }}>{code}</b> <span className="muted">— share privately; they use "Forgot PIN?" on the lock screen.</span></p>}
     </Card>}
-    {admin && m.managed && <Card title="No login"><button className="ghost" onClick={() => window.confirm(`Remove ${m.name}?`) && (remove('people', m.uid), nav('/family'))}>Remove member</button></Card>}
+    {admin && !mine && <DangerZone>
+      {!m.managed && <DangerAction label="Move to another family" word="MOVE" prompt="Target family key"
+        onConfirm={k => run(async () => { await moveMember(uid, k); await refresh(true); nav('/family') }, 'Moved')} />}
+      <DangerAction label="Remove member" word="REMOVE" desc={`Removes ${m.name} from the family.`}
+        onConfirm={() => m.managed ? (remove('people', m.uid), nav('/family')) : run(async () => { await deleteDoc(doc(db, 'users', uid)); await refresh(true); nav('/family') }, 'Removed')} />
+    </DangerZone>}
 
     {!m.managed || true ? <Card title="👁 Who can monitor this person">
       {(() => {

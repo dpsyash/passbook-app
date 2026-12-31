@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { DangerAction, DangerZone } from '../components/Danger'
 import { useNavigate } from 'react-router-dom'
 import { Card } from '../components/ui'
 import { PinSettings } from '../components/PinLock'
@@ -16,7 +17,6 @@ export default function Family() {
   const { members, family } = useStore()
   const { me, switchFamily, moveMember, renameFamily, deleteFamily } = useAuth()
   const admin = me?.role === 'admin'
-  const [wipeText, setWipeText] = useState('')
   const [name, setName] = useState(family?.name ?? '')
   const [choice, setChoice] = useState<FamilyChoice>({ mode: 'join', key: '' })
   const [msg, setMsg] = useState('')
@@ -73,19 +73,9 @@ export default function Family() {
         <div className="row" style={{ marginTop: '.75rem' }}>
           <button className="ghost" onClick={() => navigator.clipboard?.writeText(me?.familyKey ?? '')}>Copy family key</button>
           {admin && <button disabled={!name.trim() || name === family?.name} onClick={() => run(async () => { await renameFamily(name.trim()); await refresh(true) }, 'Family renamed')}>Save name</button>}
-          {admin && <button className="ghost" onClick={() => window.confirm('Delete this family and ALL its data? This cannot be undone.') && run(deleteFamily, 'Family deleted')}>Delete family</button>}
         </div>
         {msg && <p className="muted">{msg}</p>}
       </Card>
-      {admin && <Card title="⚠ Erase data (admin)">
-        <p className="muted">Start fresh when old data looks wrong. This permanently deletes the data for everyone in the family, on every device. It cannot be undone — export CSVs first.</p>
-        <div className="row">
-          <input placeholder='Type "ERASE" to confirm' value={wipeText} onChange={e => setWipeText(e.target.value)} style={{ width: 200 }} />
-          <button className="ghost bad" disabled={wipeText !== 'ERASE'} onClick={() => run(async () => { if (!(await wipeData('transactions'))) throw new Error('Erase failed — see the error banner'); setWipeText('') }, 'All transactions erased; accounts kept')}>Erase all transactions</button>
-          <button className="ghost bad" disabled={wipeText !== 'ERASE'} onClick={() => run(async () => { if (!(await wipeData('finance'))) throw new Error('Erase failed — see the error banner'); setWipeText('') }, 'Everything financial erased; members kept')}>Erase everything (accounts, banks, EMIs, FD/RD, investments)</button>
-        </div>
-      </Card>}
-
       <Card title="Add members">
         <div className="grid-form">
           <label>Invite someone with a login (they still need the admin signup password)
@@ -140,15 +130,19 @@ export default function Family() {
         <p className="muted">Everyone in a family shares its accounts, transactions, investments and reports. Role and membership changes save immediately; personal details save with Update.</p>
       </Card>
 
-      {admin && <Card title="Switch my family">
-        <div className="grid-form">
-          <FamilyPicker value={choice} onChange={setChoice} />
+      {admin && <DangerZone>
+        <DangerAction label="Erase all transactions" word="ERASE" desc="Permanently deletes every transaction for everyone, on every device. Accounts are kept. Export CSVs first."
+          onConfirm={() => run(async () => { if (!(await wipeData('transactions'))) throw new Error('Erase failed — see the error banner') }, 'All transactions erased; accounts kept')} />
+        <DangerAction label="Erase everything financial" word="ERASE" desc="Deletes accounts, banks, EMIs, FD/RD and investments. Members are kept."
+          onConfirm={() => run(async () => { if (!(await wipeData('finance'))) throw new Error('Erase failed — see the error banner') }, 'Everything financial erased; members kept')} />
+        <DangerAction label="Delete family" word="DELETE" desc="Deletes this family and ALL its data. Cannot be undone."
+          onConfirm={() => run(deleteFamily, 'Family deleted')} />
+        <div style={{ borderTop: '1px solid var(--border, #ddd)', paddingTop: '.75rem' }}>
+          <p className="muted" style={{ marginTop: 0 }}>Switch my family — your account stays the same; only the family you belong to changes. Data stays with the old family.</p>
+          <div className="grid-form"><FamilyPicker value={choice} onChange={setChoice} /></div>
         </div>
-        <div className="row" style={{ marginTop: '.75rem' }}>
-          <button onClick={() => window.confirm('Leave this family and switch? Data stays with the old family.') && run(() => switchFamily(choice), 'Switched family')}>Switch</button>
-        </div>
-        <p className="muted">Your account and user key stay the same; only the family you belong to changes.</p>
-      </Card>}
+        <DangerAction label="Switch family" word="SWITCH" onConfirm={() => run(() => switchFamily(choice), 'Switched family')} />
+      </DangerZone>}
     </>
   )
 }
