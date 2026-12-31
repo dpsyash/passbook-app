@@ -2,6 +2,7 @@ import { sessionNumber } from '../lib/sessions'
 import React, { ReactNode, useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
+import { useSyncPrefs } from '../lib/syncPrefs'
 import { clearError, dirtyCount, getState, push, refresh, useStore } from '../lib/store'
 import { autoPostEmis } from '../pages/Emis'
 import { autoPostRecurring } from './Recurring'
@@ -24,10 +25,16 @@ const AUTO_KEY = 'passbook:autosave'
 const OPTIONS: [string, string][] = [['0', 'Manual'], ['10', 'Every 10s'], ['30', 'Every 30s'], ['60', 'Every 1m'], ['300', 'Every 5m'], ['custom', 'Custom…']]
 
 function AutoSave() {
-  const [mode, setMode] = useState(() => localStorage.getItem(AUTO_KEY) ?? '0')
+  const { me } = useAuth()
+  const prefs = useSyncPrefs(me?.uid)
+  const [local, setLocal] = useState(() => localStorage.getItem(AUTO_KEY) || '')
   const [custom, setCustom] = useState(() => localStorage.getItem(AUTO_KEY + ':custom') ?? '45')
-  const secs = mode === 'custom' ? Math.max(5, Number(custom) || 0) : Number(mode)
-  useEffect(() => { localStorage.setItem(AUTO_KEY, mode); localStorage.setItem(AUTO_KEY + ':custom', custom) }, [mode, custom])
+  const famMode = OPTIONS.some(o => o[0] === String(prefs.save)) ? String(prefs.save) : 'custom'
+  const mode = local || famMode
+  const customV = local ? custom : String(prefs.save)
+  const secs = mode === 'custom' ? Math.max(5, Number(customV) || 0) : Number(mode)
+  const setMode = (v: string) => { setLocal(v); localStorage.setItem(AUTO_KEY, v) }
+  useEffect(() => { localStorage.setItem(AUTO_KEY + ':custom', custom) }, [custom])
   useEffect(() => {
     if (!secs) return
     const id = setInterval(() => {
@@ -38,7 +45,8 @@ function AutoSave() {
   }, [secs])
   return (
     <span className="row" title="Automatically save local changes to the cloud">
-      <select value={mode} onChange={e => setMode(e.target.value)}>
+      <select value={local} onChange={e => setMode(e.target.value)}>
+        <option value="">Auto-save: my default</option>
         {OPTIONS.map(([v, l]) => <option key={v} value={v}>{v === '0' ? 'Auto-save: Manual' : l}</option>)}
       </select>
       {mode === 'custom' && <input type="number" min={5} style={{ width: 70 }} value={custom} onChange={e => setCustom(e.target.value)} aria-label="Seconds" />}
@@ -142,6 +150,22 @@ export function SyncPanel() {
   )
 }
 
+/** Pulls the latest data according to the member's fetch behaviour. */
+function FetchRunner() {
+  const { me } = useAuth()
+  const p = useSyncPrefs(me?.uid)
+  useEffect(() => {
+    const go = () => { const st = getState(); if (navigator.onLine && !st.busy) refresh() }
+    if (p.fetchOpen) go()
+    let last = Date.now()
+    const vis = () => { if (document.visibilityState === 'visible' && Date.now() - last > 60_000) { last = Date.now(); go() } }
+    if (p.fetchFocus) document.addEventListener('visibilitychange', vis)
+    const id = p.fetchEvery > 0 ? setInterval(go, Math.max(30, p.fetchEvery) * 1000) : undefined
+    return () => { document.removeEventListener('visibilitychange', vis); if (id) clearInterval(id) }
+  }, [p.fetchOpen, p.fetchFocus, p.fetchEvery])
+  return null
+}
+
 export function Layout() {
   const { me, logout } = useAuth()
   const s = useStore()
@@ -215,6 +239,7 @@ export function Layout() {
       {!online && <div className="banner">📴 You're offline — everything works from this device. Changes are saved locally; press Update when you're back online.</div>}
       {n > 0 && <div className="banner">You have unsynced changes stored on this device. <NavLink to="/changes">Review them</NavLink>, then press Update to save to the cloud.</div>}
       {n > 0 && <button className="syncfab pending" disabled={s.busy || !online} onClick={async () => { await refresh(); await push() }}>☁ Update ({n})</button>}
+      <FetchRunner />
       <main><Outlet /></main>
       </div>
       <nav className="bottombar">{[['/', '📊', 'Dash'], ['/passbook', '📒', 'Passbook'], ['/bills', '🗓️', 'Bills'], ['/accounts', '🏦', 'Accounts']].map(([to, icon, label]) => <NavLink key={to} to={to} end={to === '/'}><span>{icon}{to === '/bills' && billCount > 0 && <i className="badge hot">{billCount}</i>}</span><small>{label}</small></NavLink>)}<button className="ghost" onClick={() => setOpen(true)}><span>☰</span><small>More</small></button></nav>

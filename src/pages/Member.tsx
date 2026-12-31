@@ -8,6 +8,7 @@ import { deleteDoc, doc, updateDoc } from 'firebase/firestore/lite'
 import { Card, DateInput } from '../components/ui'
 import { SessionsCard } from '../components/SessionsCard'
 import { LoginAccess } from '../components/LoginAccess'
+import { SyncPrefsCard } from '../components/SyncPrefsCard'
 import { isCodeLogin } from '../lib/memberLogin'
 import { DangerAction, DangerZone } from '../components/Danger'
 import { PinSettings } from '../components/PinLock'
@@ -60,7 +61,7 @@ export default function MemberPage() {
     {msg && <p className="muted">{msg}</p>}
 
     {tab === null ? <div className="set-list">
-      {([['details', '👤', 'Details', 'Name, relation, birthday, phone', true], ['settings', '⚙️', 'Settings', 'Theme, text size, PIN lock', mine], ['auth', '🔐', 'Authentication & access', 'Session, role, permissions', true], ['privacy', '🔒', 'Privacy', 'Who can see and monitor', true], ['history', '🕘', 'Logins & history', 'Sign-ins and updates', true], ['accounts', '🏦', 'Accounts', `${accs.length} account${accs.length === 1 ? '' : 's'} and recent transactions`, true], ['income', '💼', 'Income & wages', 'Payroll, reimbursements, EPF, NPS, ITR', true], ['advanced', '🧰', 'Advanced options', 'Move or remove member', admin && !mine]] as [Tab, string, string, string, boolean][])
+      {([['details', '👤', 'Details', 'Name, relation, birthday, phone', true], ['settings', '⚙️', 'Settings', 'Theme, text size, save & fetch, PIN lock', mine || admin], ['auth', '🔐', 'Authentication & access', 'Session, role, permissions', true], ['privacy', '🔒', 'Privacy', 'Who can see and monitor', true], ['history', '🕘', 'Logins & history', 'Sign-ins and updates', true], ['accounts', '🏦', 'Accounts', `${accs.length} account${accs.length === 1 ? '' : 's'} and recent transactions`, true], ['income', '💼', 'Income & wages', 'Payroll, reimbursements, EPF, NPS, ITR', true], ['advanced', '🧰', 'Advanced options', 'Move or remove member', admin && !mine]] as [Tab, string, string, string, boolean][])
         .filter(t => t[4]).map(([k, icon, label, sub]) => <button key={k} className="set-row" onClick={() => setTab(k)}>
           <span className="set-ico">{icon}</span><span className="set-t"><b>{label}</b><small>{sub}</small></span><span className="set-go">›</span></button>)}
       {mine && <button className="set-row out" onClick={() => window.confirm('Log out of this device?') && auth.logout()}><span className="set-ico">🚪</span><span className="set-t"><b>Logout</b><small>Sign out of this device</small></span><span className="set-go">›</span></button>}
@@ -85,15 +86,17 @@ export default function MemberPage() {
     </>}
 
     {tab === 'settings' && <>
-    <Card title="Display">
-      <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-        <span className="muted">Theme</span><button className="ghost" onClick={toggleTheme}>{theme === 'dark' ? '☀️ Switch to light' : '🌙 Switch to dark'}</button>
-        <span className="muted">Text size</span>
-        <button className="ghost" disabled={zoom <= ZOOM_MIN} onClick={() => setZoom(-10)}>A−</button>
-        <button className="ghost" onClick={() => setZoom('reset')}>{zoom}%</button>
-        <button className="ghost" disabled={zoom >= ZOOM_MAX} onClick={() => setZoom(10)}>A+</button>
-      </div>
-    </Card>
+    {mine && <div className="set-group">
+      <div className="set-gtitle">🎨 Display</div>
+      <div className="set-line"><span className="set-lt"><b>Theme</b><small>Light or dark</small></span><button className="ghost" onClick={toggleTheme}>{theme === 'dark' ? '☀️ Light' : '🌙 Dark'}</button></div>
+      <div className="set-line"><span className="set-lt"><b>Text size</b><small>Make everything bigger or smaller</small></span>
+        <span className="row" style={{ gap: 4, flexWrap: 'nowrap' }}>
+          <button className="ghost" disabled={zoom <= ZOOM_MIN} onClick={() => setZoom(-10)}>A−</button>
+          <button className="ghost" onClick={() => setZoom('reset')}>{zoom}%</button>
+          <button className="ghost" disabled={zoom >= ZOOM_MAX} onClick={() => setZoom(10)}>A+</button>
+        </span></div>
+    </div>}
+    <SyncPrefsCard uid={uid} name={m.name} mine={mine} canEdit={mine || admin} />
     {mine && <PinSettings />}
     </>}
 
