@@ -7,6 +7,7 @@ import { useCategories, type CatGroup } from '../lib/categories'
 import { useAuth } from '../lib/auth'
 import { newId, useAccess, postEmi, postTransfer, remove, upsert, upsertTxn, useStore, isAdmin } from '../lib/store'
 import type { CalEvent, Emi, Recurring, SalarySlip } from '../lib/types'
+import { creditDay } from '../lib/salary'
 import { loanLedger, accLabel, addDays, dueAt, inr, isFlow, nextDueOf, premiumDates, today } from '../lib/utils'
 
 type Kind = 'income' | 'spend' | 'emi' | 'due' | 'event'
@@ -86,11 +87,11 @@ export default function Calendar() {
     ;[...data.salary].sort((a, b) => b.month.localeCompare(a.month)).forEach(x => { if (!latestSlip.has(x.userId)) latestSlip.set(x.userId, x) })
     latestSlip.forEach(x => {
       if (ym < nowYm || data.salary.some(y => y.userId === x.userId && y.month === ym)) return
-      const day = data.txns.find(t => t.id === x.txnId)?.date.slice(8, 10) ?? '28'
+      const day = String(creditDay(data.txns.find(t => t.id === x.txnId)?.date))
       const acc = data.accounts.find(a => a.id === x.accountId)
       const lines: [string, string][] = [['Gross pay', inr(x.gross)], ['EPF (you)', inr(x.epfEmp)], ['NPS (you)', inr(x.npsEmp)], ['Income tax (TDS)', inr(x.tds)], ['Prof. tax & other', inr(x.pt + x.otherDed)], ...(x.custom ?? []).map(c => [`${c.kind === 'cut' ? '−' : c.kind === 'employer' ? '🏢' : '+'} ${c.label}`, inr(c.amount)] as [string, string])].filter(l => !/₹0(\.00)?$/.test(l[1])) as [string, string][]
       lines.push(['Credited to', acc ? acc.name : 'not set'], ['From slip', x.month])
-      out.push({ sal: { slip: x, ym }, lines, key: `sal${x.userId}`, date: `${ym}-${day}`, kind: 'income', title: `Salary${x.employer ? ' · ' + x.employer : ''}`, amount: x.net, to: '/family/' + x.userId, sub: 'Expected salary (from latest slip)' })
+      out.push({ sal: { slip: x, ym }, lines, key: `sal${x.userId}`, date: `${ym}-${pad(Math.min(Number(day), daysIn(y, m)))}`, kind: 'income', title: `Salary${x.employer ? ' · ' + x.employer : ''}`, amount: x.net, to: '/family/' + x.userId, sub: 'Expected salary (from latest slip)' })
     })
     data.accounts.filter(a => a.type === 'credit_card' && a.dueDay && !a.closedOn).forEach(a => {
       const d = `${ym}-${pad(Math.min(28, a.dueDay!))}`

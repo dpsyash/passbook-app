@@ -10,3 +10,6 @@ export const totals = (x: Parts) => {
   return { gross, net: gross - cuts, ctc: gross + x.epfEr + x.npsEr + sumKind(x, 'employer'), cuts, earn: sumKind(x, 'earn'), cut: sumKind(x, 'cut'), employer: sumKind(x, 'employer') }
 }
 export const ctcOf = (x: SalarySlip) => totals(x).ctc
+
+/** Day a salary usually lands: 31 (meaning month end) when the last credit was on its month's last day. */
+export const creditDay = (d?: string) => { if (!d) return 28; const [y, m, dd] = d.split('-').map(Number); return dd >= new Date(y, m, 0).getDate() ? 31 : dd }

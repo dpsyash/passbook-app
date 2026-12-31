@@ -1,5 +1,6 @@
 import type { Data } from './types'
 import { addDays, addMonths, balances, dueAt, isFlow, nextDueOf, premiumDates, today } from './utils'
+import { creditDay } from './salary'
 import { dueOf } from '../components/Recurring'
 
 export interface FEvent { date: string; title: string; kind: string; amount: number; accountId?: string; to: string }
@@ -21,9 +22,10 @@ export function schedule(data: Data, days = 90): FEvent[] {
     const latest = new Map<string, (typeof data.salary)[number]>()
     ;[...data.salary].sort((a, b) => b.month.localeCompare(a.month)).forEach(x => { if (!latest.has(x.userId)) latest.set(x.userId, x) })
     latest.forEach(x => {
-      const day = data.txns.find(tx => tx.id === x.txnId)?.date.slice(8, 10) ?? '28'
-      let dt = `${t.slice(0, 8)}${day}`; if (dt < t) dt = addMonths(dt, 1)
-      for (; dt <= end; dt = addMonths(dt, 1)) if (!data.salary.some(y => y.userId === x.userId && y.month === dt.slice(0, 7))) put(dt, `Salary${x.employer ? ' · ' + x.employer : ''}`, 'Income', x.net, x.accountId, '/family/' + x.userId)
+      const day = String(creditDay(data.txns.find(tx => tx.id === x.txnId)?.date))
+      const at = (ym: string) => { const [yy, mm] = ym.split('-').map(Number); return `${ym}-${String(Math.min(Number(day), new Date(yy, mm, 0).getDate())).padStart(2, '0')}` }
+      let ym = t.slice(0, 7); if (at(ym) < t) ym = addMonths(ym + '-01', 1).slice(0, 7)
+      for (; at(ym) <= end; ym = addMonths(ym + '-01', 1).slice(0, 7)) if (!data.salary.some(y => y.userId === x.userId && y.month === ym)) put(at(ym), `Salary${x.employer ? ' · ' + x.employer : ''}`, 'Income', x.net, x.accountId, '/family/' + x.userId)
     })
   }
   data.emis.filter(e => (e.status ?? 'active') === 'active').forEach(e => {
