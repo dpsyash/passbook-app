@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { SplitBar, DateInput } from './ui'
 import { backfillEmi, withRevision, loanOutstanding, newId, prepayLoan, editTxn, reverseTxn, upsert, useAccess, useStore } from '../lib/store'
+import { Card } from './ui'
 import type { Account, Emi, EmiRevision } from '../lib/types'
-import { accLabel, addMonths, byTxnDate, daysUntil, dueAt, emiFor, inr, loanLedger, monthInterest, monthsToClear, nextDueOf, today } from '../lib/utils'
+import { accLabel, addMonths, byTxnDate, daysUntil, dueAt, emiFor, inr, loanLedger, type LoanRow, monthInterest, monthsToClear, nextDueOf, today } from '../lib/utils'
 
 /** Loan view: outstanding, this month's interest, interest paid, payoff date and a part-payment simulator. */
 export function LoanPanel({ loan }: { loan: Account }) {
@@ -141,10 +142,8 @@ export function FlowPanel({ account, onOpen }: { account: Account; onOpen: (id: 
 }
 
 /** Past instalments (actual) followed by the projected ones until the loan clears. */
-function Schedule({ loan, emi, out, rate }: { loan: Account; emi: Emi; out: number; rate: number }) {
-  const { data } = useStore()
-  const past = loanLedger(data, loan, rate).map(r => ({ ...r, done: true }))
-  const fut: typeof past = []
+function loanFuture(emi: Emi, out: number, rate: number): (LoanRow & { done: boolean })[] {
+  const fut: (LoanRow & { done: boolean })[] = []
   let bal = out
   for (let k = emi.paid; bal > 0.5 && fut.length < 600; k++) {
     const i = Math.round(bal * rate / 1200 * 100) / 100, pr = Math.min(bal, Math.max(0, emi.monthly - i))
@@ -152,6 +151,58 @@ function Schedule({ loan, emi, out, rate }: { loan: Account; emi: Emi; out: numb
     bal -= pr
     fut.push({ id: `f${k}`, date: dueAt(emi, k), emi: pr + i, i, p: pr, bal: Math.max(0, bal), done: false, pre: false })
   }
+  return fut
+}
+
+/** Year-by-year principal / interest bars (solid = paid, faded = projected) with the balance line. */
+export function LoanOverview({ loan }: { loan: Account }) {
+  const { data } = useStore()
+  const emi = data.emis.find(e => e.loanAccountId === loan.id && (e.status ?? 'active') !== 'closed') ?? data.emis.find(e => e.loanAccountId === loan.id)
+  const rate = loan.rate ?? emi?.rate ?? 0
+  const out = loanOutstanding(loan.id)
+  const past = loanLedger(data, loan, rate)
+  const fut = emi && (emi.status ?? 'active') !== 'closed' ? loanFuture(emi, out, rate) : []
+  const yrs = new Map<string, { p: number; i: number; pp: number; ip: number; bal: number }>()
+  const put = (r: LoanRow, proj: boolean) => { const y = r.date.slice(0, 4); const c = yrs.get(y) ?? { p: 0, i: 0, pp: 0, ip: 0, bal: 0 }; if (proj) { c.pp += r.p; c.ip += r.i } else { c.p += r.p; c.i += r.i }; c.bal = r.bal; yrs.set(y, c) }
+  past.forEach(r => put(r, false)); fut.forEach(r => put(r, true))
+  const list = [...yrs.entries()].sort((x, y) => (x[0] < y[0] ? -1 : 1))
+  if (!list.length) return null
+  const W = Math.max(520, list.length * 46 + 70), H = 250, L = 52, B = 28, T = 14
+  const maxBar = Math.max(...list.map(([, c]) => c.p + c.i + c.pp + c.ip), 1), maxBal = Math.max(Math.abs(loan.opening), 1)
+  const bw = (W - L - 10) / list.length, y = (v: number) => H - B - (v / maxBar) * (H - B - T), yb = (v: number) => H - B - (v / maxBal) * (H - B - T)
+  const k = (v: number) => v >= 1e7 ? (v / 1e7).toFixed(1) + 'Cr' : v >= 1e5 ? (v / 1e5).toFixed(1) + 'L' : Math.round(v / 1000) + 'k'
+  const line = list.map(([, c], n) => `${L + bw * n + bw / 2},${yb(c.bal)}`).join(' ')
+  const totI = past.reduce((x, r) => x + r.i, 0), futI = fut.reduce((x, r) => x + r.i, 0)
+  const end = fut.length ? fut[fut.length - 1].date : past.length ? past[past.length - 1].date : '—'
+  const repaid = Math.abs(loan.opening) ? Math.round((1 - out / Math.abs(loan.opening)) * 100) : 0
+  const thisYear = String(new Date().getFullYear())
+  return <Card title="📈 Loan journey — year by year">
+    <div className="stats">
+      <div className="stat"><span>Repaid</span><b>{repaid}%</b></div>
+      <div className="stat prin"><span>Outstanding</span><b>{inr(out)}</b></div>
+      <div className="stat int"><span>Interest paid · to come</span><b>{inr(Math.round(totI))} · {inr(Math.round(futI))}</b></div>
+      <div className="stat"><span>Projected debt-free</span><b>{end}</b></div>
+    </div>
+    <div className="loanbar"><i style={{ width: repaid + '%' }} /></div>
+    <div className="scroll"><svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', minWidth: W > 700 ? 700 : undefined, height: 'auto' }} role="img" aria-label="Loan principal and interest per year">
+      {[0, .25, .5, .75, 1].map(f => <g key={f}><line x1={L} x2={W - 6} y1={y(maxBar * f)} y2={y(maxBar * f)} stroke="currentColor" opacity=".12" /><text x={L - 6} y={y(maxBar * f) + 4} textAnchor="end" fontSize="10" fill="currentColor" opacity=".6">{k(maxBar * f)}</text></g>)}
+      {list.map(([yr, c], n) => { const x = L + bw * n + bw * .15, w = bw * .7
+        const segs = [{ v: c.p, f: '#2f9e6e', o: 1 }, { v: c.i, f: '#e0a030', o: 1 }, { v: c.pp, f: '#2f9e6e', o: .4 }, { v: c.ip, f: '#e0a030', o: .4 }]
+        let acc = 0
+        return <g key={yr}><title>{`${yr}: principal ${inr(Math.round(c.p + c.pp))} · interest ${inr(Math.round(c.i + c.ip))} · balance ${inr(Math.round(c.bal))}`}</title>
+          {segs.map((sg, j) => { const h = y(acc) - y(acc + sg.v); const el = h > 0 ? <rect key={j} x={x} y={y(acc + sg.v)} width={w} height={h} fill={sg.f} opacity={sg.o} /> : null; acc += sg.v; return el })}
+          <text x={L + bw * n + bw / 2} y={H - 10} textAnchor="middle" fontSize="10" fill="currentColor" opacity={yr === thisYear ? 1 : .65} fontWeight={yr === thisYear ? 700 : 400}>{yr.slice(2) === '' ? yr : "'" + yr.slice(2)}</text></g> })}
+      <polyline points={line} fill="none" stroke="#3b82f6" strokeWidth="2" />
+      {list.map(([yr, c], n) => <circle key={yr} cx={L + bw * n + bw / 2} cy={yb(c.bal)} r="3" fill="#3b82f6" />)}
+    </svg></div>
+    <p className="muted" style={{ fontSize: '.8rem' }}><span style={{ color: '#2f9e6e' }}>■</span> Principal · <span style={{ color: '#e0a030' }}>■</span> Interest · faded = projected · <span style={{ color: '#3b82f6' }}>●</span> balance at year end</p>
+  </Card>
+}
+
+function Schedule({ loan, emi, out, rate }: { loan: Account; emi: Emi; out: number; rate: number }) {
+  const { data } = useStore()
+  const past = loanLedger(data, loan, rate).map(r => ({ ...r, done: true }))
+  const fut = loanFuture(emi, out, rate)
   const tot = (r: typeof past) => r.reduce((s, x) => s + x.i, 0)
   return (
     <details>

@@ -2,7 +2,7 @@ import CardsTab from '../components/CardsTab'
 import { useMemo, useState } from 'react'
 import type React from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { FlowPanel, LoanPanel } from '../components/AccountInfo'
+import { FlowPanel, LoanPanel, LoanOverview } from '../components/AccountInfo'
 import { Card, Stat, DateInput } from '../components/ui'
 import { withRevision, backfillEmi, setHideBal, setHideTx, setSharing, accountFootprint, archiveAccount, eraseAccount, restoreAccount, adjustBalance, newId, postTransfer, remove, editTxn, removeTxn, reverseTxn, upsert, upsertTxn, useAccess, useStore } from '../lib/store'
 import { useCategories } from '../lib/categories'
@@ -217,6 +217,7 @@ export default function AccountView() {
       })()}
 
       {tab === 'over' && <>
+        {a.type === 'loan' && <LoanOverview loan={a} />}
         <div className="stats">
           <Stat label="Total credits" value={a.balHidden ? "🔒" : inr(credits)} tone="good" onClick={() => { setDir('in'); setTab('pass') }} />
           <Stat label="Total debits" value={a.balHidden ? "🔒" : inr(debits)} tone="bad" onClick={() => { setDir('out'); setTab('pass') }} />
@@ -251,7 +252,7 @@ export default function AccountView() {
         </Card>
       </>}
 
-      {tab === 'cards' && <>
+      {tab === 'cards' && a.type !== 'loan' && <>
         {a.type === 'credit_card' && <Card title="Credit card">
           <div className="stats">
             <Stat label="Outstanding" value={a.balHidden ? "🔒" : inr(Math.abs(bal))} tone="bad" />
@@ -263,7 +264,7 @@ export default function AccountView() {
         <CardsTab accountId={a.id} />
       </>}
 
-      {tab === 'lns' && <>
+      {tab === 'lns' && a.type !== 'loan' && <>
         <div className="row" style={{ margin: '.3rem 0 .6rem' }}><button onClick={() => lf ? setLf(null) : openLoanForm()}>{lf ? 'Cancel' : '＋ Add loan paid from this account'}</button></div>
         {lf && <Card title="New loan"><form onSubmit={saveLoan} className="grid">
           <label>Loan name<input required autoFocus placeholder="e.g. Car loan" value={lf.name} onChange={e => setLf({ ...lf, name: e.target.value })} /></label>

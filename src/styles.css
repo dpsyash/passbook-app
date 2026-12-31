@@ -668,3 +668,5 @@ details.more .more-menu button { text-align: left; padding: .35rem .5rem }
 .split-bar .sp-p{background:#2f9e6e}.split-bar .sp-i{background:#e0a030}
 .split-lbl{display:flex;flex-wrap:wrap;gap:.2rem .7rem;font-size:.75rem;margin-top:.25rem}
 .sp-chip em{font-style:normal;opacity:.6}.sp-chip.p{color:#2f9e6e}.sp-chip.i{color:#c58a10}
+
+.loanbar{height:8px;border-radius:5px;background:rgba(128,128,128,.2);overflow:hidden;margin:.4rem 0 .6rem}.loanbar i{display:block;height:100%;background:linear-gradient(90deg,#2f9e6e,#3b82f6)}
