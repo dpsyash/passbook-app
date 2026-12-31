@@ -66,7 +66,7 @@ export interface Emi {
   /** Every change to the EMI amount/tenure, oldest first. The first entry is the opening EMI. */
   revisions?: EmiRevision[]
 }
-export interface EmiRevision { date: string; kind: 'opening' | 'part-payment' | 'review'; emi: number; tenure: number; outstanding?: number; prepaid?: number; note?: string }
+export interface EmiRevision { date: string; kind: 'opening' | 'part-payment' | 'review'; emi: number; tenure: number; outstanding?: number; prepaid?: number; note?: string; txnId?: string }
 export interface Investment {
   id: string; userId: string; name: string; instrument: string
   invested: number; current: number; date: string; accountId?: string

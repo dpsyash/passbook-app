@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { SplitBar, DateInput } from './ui'
 import { backfillEmi, withRevision, loanOutstanding, newId, prepayLoan, editTxn, reverseTxn, upsert, useAccess, useStore } from '../lib/store'
-import type { Account, Emi } from '../lib/types'
+import type { Account, Emi, EmiRevision } from '../lib/types'
 import { accLabel, addMonths, byTxnDate, daysUntil, dueAt, emiFor, inr, monthInterest, monthsToClear, nextDueOf, today } from '../lib/utils'
 
 /** Loan view: outstanding, this month's interest, interest paid, payoff date and a part-payment simulator. */
@@ -208,7 +208,22 @@ export function Projection({ principal, rate, monthly, first }: { principal: num
 
 /** Opening EMI, then each part-payment and each review, so changes are never silent. */
 function History({ emi }: { emi: Emi }) {
-  const r = emi.revisions ?? []
+  const { data } = useStore()
+  const stored = emi.revisions ?? []
+  const loan = data.accounts.find(a => a.id === emi.loanAccountId)
+  // Part-payment rows come from the live ledger entries so an edit or reversal anywhere shows here too.
+  const pp = loan ? data.txns.filter(t => t.accountId === loan.id && t.tags?.includes('prepayment') && !t.reversedBy && !t.reversalOf).sort((x, y) => (x.date < y.date ? -1 : 1)) : []
+  const revs = stored.filter(x => x.kind === 'part-payment')
+  const used = new Set<number>()
+  const outAt = (d: string) => loan ? Math.abs(loan.opening + data.txns.filter(t => t.accountId === loan.id && t.date <= d).reduce((s2, t) => s2 + (t.direction === 'in' ? t.amount : -t.amount), 0)) : undefined
+  const ppRows = pp.map(t => {
+    let i = revs.findIndex((x, k) => !used.has(k) && x.txnId === t.id)
+    if (i < 0) i = revs.findIndex((x, k) => !used.has(k) && !x.txnId && x.prepaid === t.amount)
+    if (i >= 0) used.add(i)
+    const x = i >= 0 ? revs[i] : undefined
+    return { date: t.date, kind: 'part-payment' as const, emi: x?.emi ?? emi.monthly, tenure: x?.tenure ?? emi.tenure, outstanding: outAt(t.date), prepaid: t.amount, note: x?.note ?? 'Part-payment (from ledger)' } as EmiRevision
+  })
+  const r = [...stored.filter(x => x.kind === 'opening'), ...[...stored.filter(x => x.kind === 'review'), ...ppRows].sort((x, y) => (x.date < y.date ? -1 : 1))]
   if (!r.length) return null
   const label = { opening: 'Opening EMI', 'part-payment': 'Part-payment', review: 'EMI review' }
   return (

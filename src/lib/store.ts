@@ -701,7 +701,7 @@ export function prepayLoan(loanId: string, payFromId: string, amount: number, da
     else if (mode === 'tenure') { const n = monthsToClear(left, rate, emi.monthly); if (isFinite(n)) next = { ...emi, tenure: emi.paid + n } }
     else next = { ...emi, monthly: Math.max(1, Math.round(emiFor(left, rate, remaining))) }
     change += mode === 'tenure' ? ` · tenure ${emi.tenure}→${next.tenure}` : ` · EMI ${emi.monthly}→${next.monthly}`
-    upsert('emis', withRevision(emi, next, 'part-payment', date, { prepaid: amount, outstanding: left, note: mode === 'tenure' ? 'EMI kept, tenure shortened' : 'Tenure kept, EMI lowered' }))
+    upsert('emis', withRevision(emi, next, 'part-payment', date, { prepaid: amount, outstanding: left, txnId: `emip-${id}`, note: mode === 'tenure' ? 'EMI kept, tenure shortened' : 'Tenure kept, EMI lowered' }))
   }
   upsert('accounts', { ...loan, log: [...(loan.log ?? []), { date, field: 'Part-payment', from: String(out), to: `${left} outstanding (${change})` }] })
   return true
