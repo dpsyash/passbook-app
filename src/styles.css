@@ -779,3 +779,6 @@ td > input[type=checkbox] { display: inline-grid; }
 .bank-card .bad { color: #ff9b9b; }
 
 .emi-chip { background: color-mix(in srgb, #d4af37 18%, #ffffff10) !important; border-color: color-mix(in srgb, #d4af37 50%, transparent) !important; color: #f3dfa2 !important; cursor: pointer; font-weight: 600; }
+
+.hero-main { cursor: pointer; font-weight: 600; transition: transform .15s, background .15s; }
+.hero-main:hover { transform: translateX(2px); }
