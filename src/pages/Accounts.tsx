@@ -108,11 +108,13 @@ export default function Accounts() {
   const delAcc = (x: Account) => hasTxns(x) ? closeAcc(x) : window.confirm(`Delete ${x.name}? It has no transactions.`) && remove('accounts', x.id)
   const [showClosed, setShowClosed] = useState(true)
   const net = (list: Account[]) => list.reduce((t, x) => t + (x.type === 'loan' || x.type === 'credit_card' ? -Math.abs(bal.get(x.id) ?? 0) : bal.get(x.id) ?? 0), 0)
+  const PAL = ['#2563eb', '#db2777', '#059669', '#d97706', '#7c3aed', '#0891b2', '#dc2626', '#65a30d']
+  const hue = (k: string) => PAL[[...k].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % PAL.length]
   const AccRow = ({ x }: { x: Account }) => {
     const owed = x.type === 'loan' || x.type === 'credit_card', b = bal.get(x.id) ?? 0
     const links = [...(x.linked ?? []), ...data.accounts.filter(y => y.linked?.includes(x.id) && !(x.linked ?? []).includes(y.id)).map(y => y.id)]
     return (
-      <div className={`t-acc ty-${x.type} ${x.userId === me?.uid ? 'mine' : 'theirs'}`} style={x.closedOn ? { opacity: .6 } : undefined}>
+      <div className={`t-acc ty-${x.type} ${x.userId === me?.uid ? 'mine' : 'theirs'}`} style={{ '--bc': hue(x.bankId), ...(x.closedOn ? { opacity: .6 } : {}) } as React.CSSProperties}>
         <div className="t-main">
           <button className="link" onClick={() => setDetail(x.id)}><b>{x.name}</b></button>
           <span className={`chip ty-chip ty-${x.type}`}>{x.type}</span>{(() => { const u = unlockOf(x.id); return u ? <span className="chip unlock" title="Unlocked for this session only">🔓 unlocked{u.until ? ` until ${new Date(u.until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''} · {u.want && !(u.want.bal && u.want.book) ? (u.want.bal ? 'balance only' : 'passbook only') : 'balance + passbook'}</span> : null })()}{x.userId !== me?.uid && <span className="chip owner-chip">{nameOf.user(members, x.userId)}</span>}{x.closedOn && <span className="chip bad">closed {x.closedOn}</span>}{x.last4 && <span className="muted">••{x.last4}</span>}
@@ -193,14 +195,14 @@ export default function Accounts() {
             const mine = data.accounts.filter(x => x.userId === m.uid && x.type !== 'credit_card' && !loanHasParent(data, x) && !depAccIds.has(x.id) && (showClosed || !x.closedOn))
             if (!mine.length) return null
             return (
-              <details key={m.uid} open className="tree">
-                <summary><b>👤 {m.name}</b> <span className="muted">{mine.length} accounts</span> <span className="t-sum">{inr(net(mine))}</span></summary>
+              <details key={m.uid} open className="tree person" style={{ '--pc': hue(m.uid) } as React.CSSProperties}>
+                <summary><span className="avatar">{(m.name || '?').trim().charAt(0).toUpperCase()}</span><b>{m.name}</b> <span className="muted">{mine.length} accounts</span> <span className="t-sum">{inr(net(mine))}</span></summary>
                 {bankList.map(b => {
                   const accs = mine.filter(x => x.bankId === b.id)
                   if (!accs.length) return null
                   return (
-                    <details key={b.id} open className="tree sub">
-                      <summary>🏦 <button className="link" onClick={e => { e.preventDefault(); setBankSel(b.id) }}><b>{b.name}</b></button> <span className="muted">{accs.length}</span> <span className="t-sum">{inr(net(accs))}</span>
+                    <details key={b.id} open className="tree sub bank" style={{ '--bc': hue(b.id) } as React.CSSProperties}>
+                      <summary><span className="bank-badge">{b.name.trim().slice(0, 2).toUpperCase()}</span> <button className="link" onClick={e => { e.preventDefault(); setBankSel(b.id) }}><b>{b.name}</b></button> <span className="muted">{accs.length}</span> <span className="t-sum">{inr(net(accs))}</span>
                         <button className="link" onClick={e => { e.preventDefault(); openForm(undefined, { userId: m.uid, bankId: b.id }) }}>＋ add here</button></summary>
                       {accs.map(x => <AccRow key={x.id} x={x} />)}
                     </details>)
