@@ -55,6 +55,7 @@ function Protected({ children }: { children: ReactNode }) {
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const [choice, setChoice] = useState<FamilyChoice>({ mode: 'new', name: '' })
+  const [skipPin, setSkipPin] = useState(false)
   if (loading) return <p className="center">Loading…</p>
   if (!user) return <Navigate to="/login" replace />
   if (!me) return (
@@ -73,7 +74,7 @@ function Protected({ children }: { children: ReactNode }) {
       }}>{busy ? 'Working…' : 'Continue'}</button>
       <button className="ghost" onClick={logout}>Logout</button></div>
   )
-  if (me.otpUntil) return <SetPin otpUntil={me.otpUntil} />
+  if (me.otpUntil && !skipPin) return <SetPin otpUntil={me.otpUntil} onLater={() => setSkipPin(true)} />
   return <PinGate>{children}</PinGate>
 }
 

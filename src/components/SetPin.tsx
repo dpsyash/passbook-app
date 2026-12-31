@@ -5,7 +5,7 @@ import { useAuth } from '../lib/auth'
 import { db } from '../lib/firebase'
 
 /** Shown after signing in with an admin one-time code: the member chooses their own PIN, which becomes their login password. */
-export function SetPin({ otpUntil }: { otpUntil: number }) {
+export function SetPin({ otpUntil, onLater }: { otpUntil: number; onLater?: () => void }) {
   const { user, logout } = useAuth()
   const [pin, setPin] = useState('')
   const [again, setAgain] = useState('')
@@ -35,6 +35,7 @@ export function SetPin({ otpUntil }: { otpUntil: number }) {
       <input type="password" inputMode="numeric" placeholder="Repeat PIN" value={again} onChange={e => setAgain(e.target.value.replace(/\D/g, ''))} />
       {err && <p className="err">{err}</p>}
       <button disabled={busy}>Save PIN</button>
+      {onLater && <button type="button" className="ghost" onClick={onLater}>Set it later</button>}
       <button type="button" className="ghost" onClick={logout}>Cancel</button>
     </form>
   )
