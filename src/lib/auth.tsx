@@ -158,6 +158,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   const logout = async () => { clearGrants(); if (user) clearSessionMark(user.uid); await signOut(auth) }
+  // Sign out after 2 hours without any interaction (activity shared across tabs)
+  useEffect(() => {
+    if (!user) return
+    const KEY = 'passbook:active', LIMIT = 2 * 3600 * 1000
+    const last = Number(localStorage.getItem(KEY) || 0)
+    if (last && Date.now() - last > LIMIT) { logout(); return }
+    let t = 0
+    const touch = () => { const n = Date.now(); if (n - t > 15000) { t = n; localStorage.setItem(KEY, String(n)) } }
+    touch()
+    const check = () => { if (Date.now() - Number(localStorage.getItem(KEY) || Date.now()) > LIMIT) logout() }
+    const evs = ['pointerdown', 'keydown', 'scroll', 'touchstart'] as const
+    evs.forEach(e => window.addEventListener(e, touch, { passive: true }))
+    document.addEventListener('visibilitychange', check)
+    const iv = setInterval(check, 60000)
+    return () => { evs.forEach(e => window.removeEventListener(e, touch)); document.removeEventListener('visibilitychange', check); clearInterval(iv) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user])
 
   return (
     <C.Provider value={{ user, me, loading, profileError, claim, login, signup, switchFamily, moveMember, renameFamily, deleteFamily, logout }}>
