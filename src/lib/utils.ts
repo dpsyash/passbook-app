@@ -1,7 +1,7 @@
 import type { Account, Bank, Data, Member, Txn } from './types'
 
 export const inr = (n: number) =>
-  new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(n)
+  new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n)
 
 export interface Filters {
   from: string; to: string; userId: string; bankId: string; accountId: string

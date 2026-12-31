@@ -41,15 +41,16 @@ export default function NetWorth() {
     const income = sum(t => t.direction === 'in' && t.type === 'income')
     const expenses = sum(t => t.direction === 'out' && (t.type === 'expense' || t.type === 'bill'))
     const emiPaid = sum(t => t.type === 'emi')
+    const retire = inv.filter(i => ['EPF', 'NPS'].includes(i.instrument)).reduce((s, i) => s + i.current, 0)
     const gross = cash + invValue + depPut
     const liabilities = loans + emiLeft
-    return { m, cash, invested: invested + depPut, invValue: invValue + depPut, gross, liabilities, net: gross - liabilities, income, expenses, emiPaid, emiLeft, emiPending, billPending, emiCommitted }
+    return { m, cash, invested: invested + depPut, invValue: invValue + depPut, gross, liabilities, net: gross - liabilities, retire, income, expenses, emiPaid, emiLeft, emiPending, billPending, emiCommitted }
   })
   const nav = useNavigate()
   const [lens, setLens] = useState<Lens | ''>('')
   const [who, setWho] = useState('')
   const pick = (l: Lens) => setLens(lens === l ? '' : l)
-  const T = (k: 'emiPending' | 'billPending' | 'emiCommitted' | 'gross' | 'liabilities' | 'net' | 'invested' | 'expenses' | 'income') => rows.reduce((s, r) => s + r[k], 0)
+  const T = (k: 'emiPending' | 'billPending' | 'emiCommitted' | 'gross' | 'liabilities' | 'net' | 'invested' | 'expenses' | 'income' | 'retire' | 'cash') => rows.reduce((s, r) => s + r[k], 0)
   return (
     <>
       <div className="stats">
@@ -61,6 +62,8 @@ export default function NetWorth() {
       <div className="stats">
         <Stat tone={rows.some(r => r.emiPending) ? 'bad' : undefined} label="EMI due this month" value={inr(T('emiPending'))} onClick={() => nav('/bills')} />
         <Stat tone={rows.some(r => r.billPending) ? 'bad' : undefined} label="Bills pending this month" value={inr(T('billPending'))} onClick={() => nav('/bills')} />
+        <Stat tone="good" label="🏦 EPF + NPS (in net worth)" value={inr(T('retire'))} onClick={() => nav('/investments')} />
+        <Stat label="💵 Cash in accounts" value={inr(T('cash'))} active={lens === 'assets'} onClick={() => pick('assets')} />
         <Stat label="EMI still to pay (info only)" value={inr(T('emiCommitted'))} onClick={() => nav('/emis')} />
       </div>
       <Card title="Net worth by person">
