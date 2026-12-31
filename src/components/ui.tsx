@@ -157,6 +157,10 @@ export function Layout() {
         <button className="burger ghost" aria-label="Menu" onClick={() => setOpen(o => !o)}>☰</button>
         <h1 className="page-title">{groups.flatMap(g => g[1]).find(([to]) => to === loc.pathname)?.[2] ?? s.family?.name ?? 'Family Passbook'}</h1>
         <div className="actions">
+          <NavLink to={me ? `/family/${me.uid}` : '/family'} className="whoami" title="Signed in as — open my profile">
+            <span className="avatar-sm">{(me?.name ?? '?').slice(0, 1).toUpperCase()}</span>
+            <span className="who-t"><b>{me?.name ?? '—'}</b><small>{s.family?.name ?? ''}{me?.role ? ` · ${me.role}` : ''}</small></span>
+          </NavLink>
           <span className="muted lbl">
             {s.lastSync ? `Synced ${new Date(s.lastSync).toLocaleTimeString()}` : 'Not synced'}
           </span>

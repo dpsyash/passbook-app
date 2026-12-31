@@ -861,3 +861,16 @@ body { transition: background-color .25s var(--ease), color .25s var(--ease); }
   table.hist tbody tr:not(:has(.h-who)) { display: block; }
   table.hist tbody tr:not(:has(.h-who)) td { display: block; }
 }
+
+/* who-am-i chip in the top bar */
+.whoami { display: flex; align-items: center; gap: .5rem; padding: .2rem .6rem .2rem .25rem; border: 1px solid var(--line); border-radius: 999px; background: var(--surface2); color: var(--ink); text-decoration: none; min-width: 0; max-width: 220px; }
+.whoami .avatar-sm { width: 30px; height: 30px; font-size: .85rem; }
+.whoami .who-t { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+.whoami b { font-size: .82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.whoami small { font-size: .68rem; color: var(--muted); text-transform: capitalize; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 600px) {
+  .whoami { padding: .15rem; max-width: 40vw; }
+  .whoami .who-t small { display: none; }
+  .whoami .who-t b { max-width: 5.5rem; }
+  .page-title { max-width: 26vw; }
+}
