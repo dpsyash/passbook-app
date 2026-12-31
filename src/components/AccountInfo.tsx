@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { SplitBar, DateInput } from './ui'
 import { backfillEmi, withRevision, loanOutstanding, newId, prepayLoan, editTxn, reverseTxn, upsert, useAccess, useStore } from '../lib/store'
 import type { Account, Emi, EmiRevision } from '../lib/types'
-import { accLabel, addMonths, byTxnDate, daysUntil, dueAt, emiFor, inr, monthInterest, monthsToClear, nextDueOf, today } from '../lib/utils'
+import { accLabel, addMonths, byTxnDate, daysUntil, dueAt, emiFor, inr, loanLedger, monthInterest, monthsToClear, nextDueOf, today } from '../lib/utils'
 
 /** Loan view: outstanding, this month's interest, interest paid, payoff date and a part-payment simulator. */
 export function LoanPanel({ loan }: { loan: Account }) {
@@ -14,9 +14,9 @@ export function LoanPanel({ loan }: { loan: Account }) {
 
   const out = loanOutstanding(loan.id)
   const rate = loan.rate ?? emi?.rate ?? 0
-  const legs = data.txns.filter(t => t.accountId === loan.id && t.emiSplit && !t.reversedBy && !t.reversalOf)
-  const principalPaid = legs.reduce((s, t) => s + (t.emiSplit?.principal ?? 0), 0)
-  const interestPaid = legs.reduce((s, t) => s + (t.emiSplit?.interest ?? 0), 0)
+  const led = loanLedger(data, loan, rate)
+  const principalPaid = led.reduce((x, r) => x + r.p, 0)
+  const interestPaid = led.reduce((x, r) => x + r.i, 0)
   const sanctioned = emi?.principal || out + principalPaid
   const monthsLeft = emi ? monthsToClear(out, rate, emi.monthly) : 0
   const futureInterest = emi && isFinite(monthsLeft) ? Math.max(0, Math.round(emi.monthly * monthsLeft - out)) : 0
@@ -143,23 +143,14 @@ export function FlowPanel({ account, onOpen }: { account: Account; onOpen: (id: 
 /** Past instalments (actual) followed by the projected ones until the loan clears. */
 function Schedule({ loan, emi, out, rate }: { loan: Account; emi: Emi; out: number; rate: number }) {
   const { data } = useStore()
-  // Every row is a live ledger entry (by transaction id), replayed in date order, so part-payments change the interest of later instalments.
-  const legs = data.txns.filter(t => t.accountId === loan.id && (t.emiSplit || t.tags?.includes('prepayment')) && !t.reversedBy && !t.reversalOf).sort(byTxnDate)
-  let rem = Math.abs(loan.opening)
-  const past = legs.map(t => {
-    if (!t.emiSplit) { const p = Math.min(rem, t.amount); rem -= p; return { date: t.date, emi: t.amount, i: 0, p, bal: Math.max(0, rem), done: true, pre: true } }
-    const paid = t.emiSplit.principal + t.emiSplit.interest
-    const i = Math.round(rem * rate / 1200 * 100) / 100, p = Math.min(rem, Math.max(0, paid - i))
-    rem -= p
-    return { date: t.date, emi: paid, i: paid - p, p, bal: Math.max(0, rem), done: true, pre: false }
-  })
+  const past = loanLedger(data, loan, rate).map(r => ({ ...r, done: true }))
   const fut: typeof past = []
   let bal = out
   for (let k = emi.paid; bal > 0.5 && fut.length < 600; k++) {
     const i = Math.round(bal * rate / 1200 * 100) / 100, pr = Math.min(bal, Math.max(0, emi.monthly - i))
     if (pr <= 0) break
     bal -= pr
-    fut.push({ date: dueAt(emi, k), emi: pr + i, i, p: pr, bal: Math.max(0, bal), done: false, pre: false })
+    fut.push({ id: `f${k}`, date: dueAt(emi, k), emi: pr + i, i, p: pr, bal: Math.max(0, bal), done: false, pre: false })
   }
   const tot = (r: typeof past) => r.reduce((s, x) => s + x.i, 0)
   return (
@@ -167,7 +158,7 @@ function Schedule({ loan, emi, out, rate }: { loan: Account; emi: Emi; out: numb
       <summary><b>📅 Schedule</b> — {past.filter(x => !x.pre).length} paid · {fut.length} to go · interest paid <b className="c-int">{inr(Math.round(tot(past)))}</b> · interest remaining <b className="c-int">{inr(Math.round(tot(fut)))}</b></summary>
       <div className="table-wrap"><table data-nosort><thead><tr><th>#</th><th>Date</th><th>Status</th><th>EMI</th><th className="c-int">Interest</th><th className="c-prin">Principal</th><th>Balance after</th></tr></thead>
         <tbody>{[...past, ...fut].map((r, n) => (
-          <tr key={n} className={r.done ? '' : daysUntil(r.date) < 0 ? 'bad' : ''}>
+          <tr key={r.id} className={r.done ? '' : daysUntil(r.date) < 0 ? 'bad' : ''}>
             <td>{n + 1}</td><td>{r.date}</td><td>{r.pre ? '✔ part-payment' : r.done ? '✔ paid' : daysUntil(r.date) < 0 ? '⚠ overdue' : 'projected'}</td>
             <td>{inr(Math.round(r.emi))}</td><td className="c-int">{inr(Math.round(r.i))}</td><td className="c-prin">{inr(Math.round(r.p))}</td><td>{inr(Math.round(r.bal))}</td></tr>))}</tbody></table></div>
     </details>)

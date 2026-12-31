@@ -7,7 +7,7 @@ import { useCategories, type CatGroup } from '../lib/categories'
 import { useAuth } from '../lib/auth'
 import { newId, useAccess, postEmi, postTransfer, remove, upsert, upsertTxn, useStore, isAdmin } from '../lib/store'
 import type { CalEvent, Emi, Recurring } from '../lib/types'
-import { accLabel, addDays, dueAt, inr, isFlow, nextDueOf, premiumDates, today } from '../lib/utils'
+import { loanLedger, accLabel, addDays, dueAt, inr, isFlow, nextDueOf, premiumDates, today } from '../lib/utils'
 
 type Kind = 'income' | 'spend' | 'emi' | 'due' | 'event'
 interface NewItem { kind: 'bill' | 'income' | 'emi' | 'entry' | 'event'; flow: CatGroup; title: string; amount: number; category: string; freq: Recurring['freq']; date: string; accountId: string; tenure: number }
@@ -49,11 +49,13 @@ export default function Calendar() {
       key: 't' + t.id, date: t.date, amount: t.amount, to: '/passbook', title: t.note || t.category || t.type, sub: `${acc(t.accountId)} · ${t.type}`, src: { t: 'txn', id: t.id, k: 0 },
       kind: t.direction === 'in' ? 'income' : t.type === 'emi' ? 'emi' : 'spend',
     }))
+    const ledgerOf = new Map<string, { p: number; i: number; emi: number }>()
+    data.accounts.filter(a => a.type === 'loan').forEach(l => loanLedger(data, l, l.rate ?? data.emis.find(e => e.loanAccountId === l.id)?.rate ?? 0).forEach(r => ledgerOf.set(r.id, r)))
     // EMIs and part-payments recorded on the loan side only (back-filled history, or paid outside the app) are transfers, so they are not in the flow list above
     data.txns.filter(t => t.date >= first && t.date <= last && !t.reversedBy && !t.reversalOf && (t.id.startsWith('emih-') || (t.id.startsWith('emip-') && !t.transferId))).forEach(t => out.push({
-      key: 'l' + t.id, date: t.date, kind: 'emi', amount: t.emiSplit ? t.emiSplit.principal + t.emiSplit.interest : t.amount, to: '/accounts/' + t.accountId, title: t.category || 'EMI',
+      key: 'l' + t.id, date: t.date, kind: 'emi', amount: ledgerOf.get(t.id)?.emi ?? (t.emiSplit ? t.emiSplit.principal + t.emiSplit.interest : t.amount), to: '/accounts/' + t.accountId, title: t.category || 'EMI',
       sub: `${acc(t.accountId)} · ${t.id.startsWith('emip-') ? 'part-payment' : 'EMI paid'}`,
-      split: t.emiSplit && !t.id.startsWith('emip-') ? { p: t.emiSplit.principal, i: t.emiSplit.interest } : undefined, src: { t: 'txn', id: t.id, k: 0 },
+      split: t.emiSplit && !t.id.startsWith('emip-') ? { p: ledgerOf.get(t.id)?.p ?? t.emiSplit.principal, i: ledgerOf.get(t.id)?.i ?? t.emiSplit.interest } : undefined, src: { t: 'txn', id: t.id, k: 0 },
     }))
     const estSplit = (x: Emi) => {
       if (!x.loanAccountId || !x.rate) return undefined

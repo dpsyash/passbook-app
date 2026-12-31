@@ -154,3 +154,17 @@ export const loanParent = (d: Data, l: Account) => {
 /** Loans with this bank account as their home. */
 export const loansUnder = (d: Data, sid: string) => d.accounts.filter(l => l.type === 'loan' && loanParent(d, l)?.id === sid)
 export const loanHasParent = (d: Data, l: Account) => l.type === 'loan' && !!loanParent(d, l)
+
+export interface LoanRow { id: string; date: string; emi: number; i: number; p: number; bal: number; pre: boolean }
+/** Single source for a loan's history: live ledger entries (by transaction id) replayed in date order from the opening amount. */
+export function loanLedger(data: Data, loan: Account, rate: number): LoanRow[] {
+  const legs = data.txns.filter(t => t.accountId === loan.id && (t.emiSplit || t.tags?.includes('prepayment')) && !t.reversedBy && !t.reversalOf).sort(byTxnDateAsc)
+  let rem = Math.abs(loan.opening)
+  return legs.map(t => {
+    if (!t.emiSplit) { const p = Math.min(rem, t.amount); rem -= p; return { id: t.id, date: t.date, emi: t.amount, i: 0, p, bal: Math.max(0, rem), pre: true } }
+    const paid = t.emiSplit.principal + t.emiSplit.interest
+    const i = Math.round(rem * rate / 1200 * 100) / 100, p = Math.min(rem, Math.max(0, paid - i))
+    rem -= p
+    return { id: t.id, date: t.date, emi: paid, i: paid - p, p, bal: Math.max(0, rem), pre: false }
+  })
+}
