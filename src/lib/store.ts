@@ -150,6 +150,7 @@ export function useAccess() {
 }
 
 const deny = (msg: string) => { set({ error: msg }); return false }
+export const clearError = () => set({ error: '' })
 const canWrite = () => state.role !== 'viewer' || deny('Your role is read-only.')
 
 export const getState = () => state

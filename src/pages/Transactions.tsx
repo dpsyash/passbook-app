@@ -1,4 +1,5 @@
 import { FormEvent, useState } from 'react'
+import TxnEditor from '../components/TxnEditor'
 import AccountPicker, { payable } from '../components/AccountPicker'
 import { Card, FilterBar, LimitSelect, DateInput } from '../components/ui'
 import { useAuth } from '../lib/auth'
@@ -89,7 +90,6 @@ export default function Transactions() {
   const [editing, setEditing] = useState<Txn | 'new' | null>(null)
   const [xfer, setXfer] = useState(false)
   const [viewId, setViewId] = useState('')
-  const view = data.txns.find(x => x.id === viewId)
   const rows = applyFilters(data.txns, f, data.accounts).sort(byTxnDate)
   const shown = limit === '0' ? rows : rows.slice(0, Number(limit))
   const totalIn = rows.filter(r => isFlow(r) && r.direction === 'in').reduce((a, r) => a + r.amount, 0)
@@ -113,28 +113,7 @@ export default function Transactions() {
         {editing && <TxnForm key={editing === 'new' ? 'new' : editing.id} initial={editing === 'new' ? undefined : editing} onDone={() => setEditing(null)} />}
         <p className="muted" style={{ margin: 0 }}>Totals exclude reversed pairs, adjustments and transfers.</p>
         <p>Incoming <b className="good">{inr(totalIn)}</b> · Outgoing <b className="bad">{inr(totalOut)}</b> · Net <b>{inr(totalIn - totalOut)}</b></p>
-        {view && (
-          <div className="panel" style={{ margin: '.6rem 0' }}>
-            <div className="row" style={{ justifyContent: 'space-between' }}><b>Transaction {view.id.slice(0, 8)}</b><button className="ghost" onClick={() => setViewId('')}>Close</button></div>
-            <dl style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '.2rem 1rem' }}>
-              <dt>Happened on</dt><dd>{view.date}</dd>
-              <dt>Account</dt><dd>{accLabel(data.accounts.find(a => a.id === view.accountId) ?? { name: '—', type: '', bankId: '' }, data.banks)} · {nameOf.user(members, view.userId)}</dd>
-              <dt>Amount</dt><dd className={view.direction === 'in' ? 'good' : 'bad'}>{view.direction === 'in' ? '+' : '−'}{inr(view.amount)} ({view.type})</dd>
-              <dt>Category / note</dt><dd>{view.category || '—'} · {view.note || '—'}</dd>
-              <dt>Recorded</dt><dd>{stamp(view.createdAt) || '—'}{view.updatedAt && view.updatedAt !== view.createdAt ? ` · last edited ${stamp(view.updatedAt)}` : ''}</dd>
-              {view.reversedBy && <><dt>Status</dt><dd className="bad">Reversed by <button className="link" onClick={() => setViewId(view.reversedBy!)}>{view.reversedBy.slice(0, 12)}</button></dd></>}
-              {view.reversalOf && <><dt>Status</dt><dd>Reversal of <button className="link" onClick={() => setViewId(view.reversalOf!)}>{view.reversalOf.slice(0, 8)}</button></dd></>}
-            </dl>
-            {can(view.accountId) === 'edit' && (
-              <div className="row">
-                <button onClick={() => { setEditing(view); setViewId('') }}>Edit note / category</button>
-                {!view.reversedBy && !view.reversalOf && !view.tags.includes('adjustment') && <button className="ghost" onClick={() => { const r = window.prompt('Reason for reversing this entry?'); if (r) reverseTxn(view.id, r) }}>↩ Reverse</button>}
-              </div>)}
-            <h4>Change history</h4>
-            {(view.log ?? []).length === 0 ? <p className="muted">No changes since it was posted.</p> : (
-              <div className="scroll"><table data-nosort><thead><tr><th>When</th><th>Field</th><th>From</th><th>To</th></tr></thead>
-                <tbody>{[...(view.log ?? [])].reverse().map((l, i) => <tr key={i}><td>{stamp(l.at)}</td><td>{l.field}</td><td className="df-old">{l.from || '—'}</td><td className="df-new">{l.to || '—'}</td></tr>)}</tbody></table></div>)}
-          </div>)}
+        {viewId && <TxnEditor id={viewId} onClose={() => setViewId('')} />}
         <div className="scroll"><table>
           <thead><tr><th>Date</th><th>Person</th><th>Account</th><th>Type</th><th>Category</th><th>Note</th><th className="num">Amount</th><th /></tr></thead>
           <tbody>{shown.map(r => (
@@ -142,7 +121,7 @@ export default function Transactions() {
               <td>{r.date}{(r.createdAt || r.updatedAt) && <div className="muted" style={{ fontSize: '.7rem' }} title="Transaction date is when it happened; entered / edited times are when it was recorded in the app">entered {stamp(r.createdAt)}{r.updatedAt && r.updatedAt !== r.createdAt ? ` · edited ${stamp(r.updatedAt)}` : ''}</div>}</td><td>{nameOf.user(members, r.userId)}</td><td>{nameOf.account(data.accounts, r.accountId)}</td>
               <td>{r.type}</td><td>{r.category}</td><td>{r.note}{r.reversedBy && <span className="chip bad">reversed</span>}{r.reversalOf && <span className="chip">reversal</span>}{r.tags.includes('adjustment') && <span className="chip">adjustment</span>}{r.tags.includes('recurring') && <span className="chip" title="Posted by a recurring entry">🔁</span>}</td>
               <td className={`num ${r.direction === 'in' ? 'good' : 'bad'}`}>{r.direction === 'in' ? '+' : '−'}{inr(r.amount)}</td>
-              <td className="row" onClick={e => e.stopPropagation()}>{can(r.accountId) === 'edit' ? (<><button className="link" onClick={() => setEditing(r)}>Edit</button>
+              <td className="row" onClick={e => e.stopPropagation()}>{can(r.accountId) === 'edit' ? (<><button className="link" onClick={() => setViewId(r.id)}>Edit</button>
                 {!r.reversedBy && !r.reversalOf && !r.tags.includes('adjustment') && <button className="link" onClick={() => { const why = window.prompt('Reason for reversing this entry?'); if (why) reverseTxn(r.id, why) }}>Reverse</button>}</>) : <span className="muted">read only</span>}</td>
             </tr>))}</tbody>
         </table></div>

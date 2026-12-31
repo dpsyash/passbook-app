@@ -1,3 +1,4 @@
+import TxnEditor from '../components/TxnEditor'
 import CardsTab from '../components/CardsTab'
 import { useMemo, useState } from 'react'
 import type React from 'react'
@@ -137,13 +138,14 @@ export default function AccountView() {
     setCc({ name: '', last4: '', limit: '', owed: '', statementDay: '', dueDay: '', rate: '' }); setCcOpen(false)
   }
   const [et, setEt] = useState<Txn | null>(null)
+  const [editId, setEditId] = useState('')
   const setDebit = (cards: NonNullable<Account['debitCards']>) => upsert('accounts', { ...a, debitCards: cards })
 
   const Txns = ({ list, full }: { list: typeof rows; full?: boolean }) => (
     <div className="scroll"><table>
       <thead><tr><th>Date</th><th>Particulars</th><th className="num">Amount</th><th className="num">Balance</th>{full && editable && <th />}</tr></thead>
       <tbody>{list.map(({ t, bal: b }) => ([
-        <tr key={t.id} style={t.reversedBy ? { opacity: .55 } : undefined}>
+        <tr key={t.id} className="clickable" onClick={() => setEditId(t.id)} style={t.reversedBy ? { opacity: .55 } : undefined}>
           <td>{t.date}</td>
           <td>{[t.type, t.category, t.note].filter(Boolean).join(' · ')}{t.reversedBy && <span className="chip">reversed</span>}{t.reversalOf && <span className="chip">reversal</span>}</td>
           <td className={`num ${t.direction === 'in' ? 'good' : 'bad'}`}>{t.direction === 'in' ? '+' : '−'}{inr(t.amount)}</td>
@@ -167,6 +169,7 @@ export default function AccountView() {
 
   return (
     <>
+      {editId && <TxnEditor id={editId} onClose={() => setEditId('')} />}
       <div className={`acc-hero hero-acc ty-${a.type}`}>
         <div className="row between">
           <button className="link" onClick={() => (window.history.state?.idx > 0 ? nav(-1) : nav('/accounts'))}>← Accounts</button>

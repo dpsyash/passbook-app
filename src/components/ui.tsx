@@ -1,7 +1,7 @@
 import React, { ReactNode, useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
-import { dirtyCount, getState, push, refresh, useStore } from '../lib/store'
+import { clearError, dirtyCount, getState, push, refresh, useStore } from '../lib/store'
 import { autoPostEmis } from '../pages/Emis'
 import { autoPostRecurring } from './Recurring'
 import { accLabel, addDays, daysUntil, Filters, nextDueOf, noFilters, today } from '../lib/utils'
@@ -122,6 +122,7 @@ export function Layout() {
   const dueSoon = s.data.emis.filter(e => (e.status ?? 'active') === 'active' && e.paid < e.tenure && !(e.snooze && e.snooze > today()) && daysUntil(nextDueOf(e)) <= 3).length
   const alerts = computeAlerts(s.data)
   const { toast, dismiss } = useAlertWatcher(alerts)
+  useEffect(() => { if (!s.error) return; const t = setTimeout(clearError, 3500); return () => clearTimeout(t) }, [s.error])
   const reqCount = requestsOf(s.data).filter(r => (r.owner === me?.uid && r.status === 'pending') || (r.requester === me?.uid && r.status === 'approved' && (r.exp ?? 0) > Date.now())).length
   const billCount = alerts.filter(a => a.to === '/bills').length
   const [open, setOpen] = useState(false)
@@ -175,7 +176,7 @@ export function Layout() {
         </div>
       </header>
       {toast.length > 0 && <div className="toast" onClick={dismiss}>{toast.slice(0, 4).map(a => <div key={a.id}>{a.icon} <b>{a.title}</b> — {whenText(a.days)}{a.amount ? ` · ${inr(a.amount)}` : ''}</div>)}{toast.length > 4 && <div>+{toast.length - 4} more…</div>}</div>}
-      {s.error && <div className="banner err">{s.error}</div>}
+      {s.error && <div key={s.error} className="banner err alert-pop" role="alert" onClick={clearError}>🚫 {s.error}</div>}
       {dueSoon > 0 && <div className="banner"><NavLink to="/bills">⏰ {dueSoon} EMI / bill{dueSoon > 1 ? 's' : ''} due within 3 days or overdue — review</NavLink></div>}
       {s.conflicts.length > 0 && <div className="banner err"><NavLink to="/changes">⚠ {s.conflicts.length} conflict{s.conflicts.length > 1 ? 's' : ''} with changes from someone else — review</NavLink></div>}
       {n > 0 && <div className="banner">You have unsynced changes stored on this device. <NavLink to="/changes">Review them</NavLink>, then press Update to save to the cloud.</div>}

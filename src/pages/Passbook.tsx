@@ -1,3 +1,4 @@
+import TxnEditor from '../components/TxnEditor'
 import { useMemo, useState } from 'react'
 import { Card, FilterBar, LimitSelect, Stat } from '../components/ui'
 import { useStore } from '../lib/store'
@@ -9,6 +10,7 @@ export default function Passbook() {
   const { data, members } = useStore()
   const [view, setView] = useState<View>('account')
   const [sel, setSel] = useState('')
+  const [editId, setEditId] = useState('')
   const [f, setF] = useState(noFilters)
   const [limit, setLimit] = useState('10')
 
@@ -49,6 +51,7 @@ export default function Passbook() {
 
   return (
     <>
+      {editId && <TxnEditor id={editId} onClose={() => setEditId('')} />}
       <div className="stats">
         {groups.map(g => (
           <button key={g.id} className={`stat pick ${g.id === group.id ? 'on' : ''}`} onClick={() => setSel(g.id)}>
@@ -86,7 +89,7 @@ export default function Passbook() {
             {(limit === '0' ? rows : rows.slice(-Number(limit))).map(({ t, balance }) => {
               const a = accById.get(t.accountId)
               return (
-                <tr key={t.id}>
+                <tr key={t.id} className="clickable" onClick={() => setEditId(t.id)}>
                   <td>{t.date}</td><td>{nameOf.user(members, t.userId)}</td><td>{nameOf.bank(data.banks, a?.bankId ?? '')}</td><td>{a?.name}</td>
                   <td>{[t.type, t.category, t.note].filter(Boolean).join(' · ')}</td>
                   <td className="num bad">{t.direction === 'out' ? inr(t.amount) : ''}</td>
