@@ -902,3 +902,15 @@ body { transition: background-color .25s var(--ease), color .25s var(--ease); }
 .set-head b { font-size: 1.05rem; }
 .set-head .set-ico { width: 34px; height: 34px; font-size: 1.1rem; }
 .set-backbtn { width: 44px; height: 44px; padding: 0; border-radius: 50%; font-size: 1.3rem; background: var(--surface2); color: var(--ink); border: 1px solid var(--line); box-shadow: none; display: grid; place-items: center; }
+
+/* Flexible wrapping defaults: nothing clips, text and controls wrap */
+.seg, .chips { flex-wrap: wrap; overflow: visible; }
+.seg button, .chips > * { flex: 1 1 auto; white-space: normal; min-width: 0; text-align: center; }
+button, .btn, .ghost, label, h1, h2, h3, p, .set-t, td, th { overflow-wrap: anywhere; }
+button, .btn { max-width: 100%; }
+.card input, .card select, .card textarea { max-width: 100%; min-width: 0; }
+.card input[style*="width"] { width: min(100%, 320px) !important; }
+@media (max-width: 600px) {
+  .card input[style*="width"] { width: 100% !important; }
+  .card .row, .card .actions { flex-wrap: wrap; }
+}
