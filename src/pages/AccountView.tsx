@@ -169,7 +169,7 @@ export default function AccountView() {
     <>
       <div className={`acc-hero hero-acc ty-${a.type}`}>
         <div className="row between">
-          <button className="link" onClick={() => nav('/accounts')}>← Accounts</button>
+          <button className="link" onClick={() => (window.history.state?.idx > 0 ? nav(-1) : nav('/accounts'))}>← Accounts</button>
           <span className="muted">{nameOf.bank(data.banks, a.bankId)} · {nameOf.user(members, a.userId)}</span>
         </div>
         <div className="hero-kind">💼 ACCOUNT · {a.type.replace('_', ' ').toUpperCase()}</div>

@@ -23,7 +23,8 @@ export default function Accounts() {
   const [to, setTo] = useState('')
   const [moveTxns, setMoveTxns] = useState(true)
   const [bank, setBank] = useState('')
-  const [tab, setTab] = useState<'map' | 'banks' | 'accounts' | 'cards' | 'worth'>(() => { const t = new URLSearchParams(window.location.hash.split('?')[1] || '').get('tab'); return t === 'cards' || t === 'banks' || t === 'accounts' || t === 'worth' ? t : 'map' })
+  const [tab, setTabRaw] = useState<'map' | 'banks' | 'accounts' | 'cards' | 'worth'>(() => { const t = new URLSearchParams(window.location.hash.split('?')[1] || '').get('tab') || sessionStorage.getItem('acc-tab'); return t === 'cards' || t === 'banks' || t === 'accounts' || t === 'worth' ? t : 'map' })
+  const setTab = (t: typeof tab) => { sessionStorage.setItem('acc-tab', t); setTabRaw(t) }
   const [form, setForm] = useState(false)
   const bankSel = ''
   const [sp, setSp] = useSearchParams()
@@ -95,7 +96,7 @@ export default function Accounts() {
   useEffect(() => { const nb = sp.get('newbank'); if (nb && data.banks.some(x => x.id === nb)) { openForm(undefined, { bankId: nb }); setSp({}, { replace: true }) } }, [sp, data.banks.length])
   const addDays1 = (d: string) => addMonths(d, 1)
   useEffect(() => { if (sp.get('new')) { setSp({}, { replace: true }); openForm(undefined, { userId: sp.get('owner') || me?.uid || '' }) } }, [])
-  const openForm = (x?: Account, pre?: Partial<Account>) => { setA(x ?? { ...blank(), ...pre }); setForm(true); setTab(t => (t === 'banks' ? 'accounts' : t)); setTimeout(() => document.getElementById('acc-form')?.scrollIntoView({ behavior: 'smooth' }), 50) }
+  const openForm = (x?: Account, pre?: Partial<Account>) => { setA(x ?? { ...blank(), ...pre }); setForm(true); setTab(tab === 'banks' ? 'accounts' : tab); setTimeout(() => document.getElementById('acc-form')?.scrollIntoView({ behavior: 'smooth' }), 50) }
   const editable = (x: Account) => can(x.id) === 'edit'
   const owns = (x: Account) => x.userId === me?.uid || me?.role === 'admin'
   const hasTxns = (x: Account) => data.txns.some(t => t.accountId === x.id)

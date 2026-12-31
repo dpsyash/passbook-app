@@ -63,7 +63,7 @@ export default function BankView() {
   return (
     <>
       <div className="acc-hero hero-bank">
-        <div className="row between"><button className="link" onClick={() => nav('/accounts')}>← Banks</button>
+        <div className="row between"><button className="link" onClick={() => (window.history.state?.idx > 0 ? nav(-1) : nav('/accounts'))}>← Banks</button>
           <select value={id} onChange={e => nav('/banks/' + e.target.value)}>{data.banks.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></div>
         <div className="hero-kind">🏦 BANK</div>
         <h2>{b.name} {b.closed && <span className="chip bad">closed</span>}</h2>

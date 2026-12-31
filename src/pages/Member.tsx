@@ -41,7 +41,7 @@ export default function MemberPage() {
 
   return <>
     <div className="acc-hero">
-      <button className="link" onClick={() => nav('/family')}>← Family</button>
+      <button className="link" onClick={() => (window.history.state?.idx > 0 ? nav(-1) : nav('/family'))}>← Family</button>
       <h2>{m.name}{mine && <small> (you)</small>} <span className="chip">{m.managed ? 'no login' : m.role}</span>{p.relation && <span className="chip">{p.relation}</span>}</h2>
       <div className="muted">{isCodeLogin(m) ? 'Signs in by family name + code' : m.email}{age && ` · ${age}`}{p.phone && ` · ${p.phone}`}</div>
     </div>
