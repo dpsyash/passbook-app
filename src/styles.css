@@ -895,5 +895,5 @@ body { transition: background-color .25s var(--ease), color .25s var(--ease); }
 .set-t { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .set-t b { font-size: 1rem; } .set-t small { color: var(--muted); font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .set-go { color: var(--muted); font-size: 1.6rem; line-height: 1; }
-.set-row.bad b { color: #ef4444; }
+.set-row.out b { color: #ef4444; }
 .set-back { font-size: 1rem; margin: .8rem 0 .4rem; padding: .4rem 0; }

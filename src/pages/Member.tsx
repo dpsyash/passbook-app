@@ -57,7 +57,7 @@ export default function MemberPage() {
       {([['details', '👤', 'Details', 'Name, relation, birthday, phone', true], ['settings', '⚙️', 'Settings', 'Theme, text size, PIN lock', mine], ['auth', '🔐', 'Authentication & access', 'Session, role, permissions', true], ['privacy', '🔒', 'Privacy', 'Who can see and monitor', true], ['history', '🕘', 'Logins & history', 'Sign-ins and updates', true], ['accounts', '🏦', 'Accounts', `${accs.length} account${accs.length === 1 ? '' : 's'} and recent transactions`, true], ['advanced', '🧰', 'Advanced options', 'Move or remove member', admin && !mine]] as [Tab, string, string, string, boolean][])
         .filter(t => t[4]).map(([k, icon, label, sub]) => <button key={k} className="set-row" onClick={() => setTab(k)}>
           <span className="set-ico">{icon}</span><span className="set-t"><b>{label}</b><small>{sub}</small></span><span className="set-go">›</span></button>)}
-      {mine && <button className="set-row bad" onClick={() => window.confirm('Log out of this device?') && auth.logout()}><span className="set-ico">🚪</span><span className="set-t"><b>Logout</b><small>Sign out of this device</small></span><span className="set-go">›</span></button>}
+      {mine && <button className="set-row out" onClick={() => window.confirm('Log out of this device?') && auth.logout()}><span className="set-ico">🚪</span><span className="set-t"><b>Logout</b><small>Sign out of this device</small></span><span className="set-go">›</span></button>}
     </div> : <button className="link set-back" onClick={() => setTab(null)}>‹ Profile settings</button>}
 
     {tab === 'details' && <>
