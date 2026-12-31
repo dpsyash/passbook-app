@@ -1,3 +1,4 @@
+import { autoRetire } from './salary'
 import { useMemo, useSyncExternalStore } from 'react'
 import { collection, deleteDoc, doc, getDoc, getDocs, query, runTransaction, where } from 'firebase/firestore/lite'
 import { db } from './firebase'
@@ -131,7 +132,7 @@ export function useStore(): State {
       recurring: s.data.recurring.filter(live),
       events: s.data.events.filter(okLink),
       activity: admin ? s.data.activity : s.data.activity.filter(a => a.uid === s.uid),
-      investments: s.data.investments.filter(live),
+      investments: [...s.data.investments.filter(live), ...autoRetire(s.data.salary.filter(x => seesOwner(x.userId)), s.data.investments, u => s.members.find(m => m.uid === u)?.name ?? s.data.people.find(p => p.id === u)?.name ?? '', new Date().toISOString().slice(0, 7), new Date().toISOString().slice(0, 10))],
       salary: s.data.salary.filter(x => seesOwner(x.userId)),
       deposits: s.data.deposits.filter(d => live(d) && !(d.fdAccountId && hidden.has(d.fdAccountId))),
       emis: s.data.emis.filter(e => !(e.accountId && hidden.has(e.accountId)) && !(e.loanAccountId && hidden.has(e.loanAccountId))).filter(e => !e.accountId || visible.has(e.accountId) || e.userId === s.uid || s.role === 'admin'),

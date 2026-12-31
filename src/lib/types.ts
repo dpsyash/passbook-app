@@ -69,6 +69,8 @@ export interface Emi {
 }
 export interface EmiRevision { date: string; kind: 'opening' | 'part-payment' | 'review'; emi: number; tenure: number; outstanding?: number; prepaid?: number; note?: string; txnId?: string }
 export interface Investment {
+  /** Estimated from salary slips only; not stored. */
+  auto?: boolean
   id: string; userId: string; name: string; instrument: string
   invested: number; current: number; date: string; accountId?: string
   status?: Status; closedDate?: string; closedAmount?: number; note?: string

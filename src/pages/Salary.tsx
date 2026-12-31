@@ -149,7 +149,7 @@ export default function Salary({ uid }: { uid?: string } = {}) {
 
   function Retire() {
     const users = who ? [who] : [...new Set(mine.map(x => x.userId))]
-    const heldBy = data.investments.filter(i => (i.instrument === 'EPF' || i.instrument === 'NPS') && (!who || i.userId === who)).map(i => i.userId)
+    const heldBy = data.investments.filter(i => !i.auto && (i.instrument === 'EPF' || i.instrument === 'NPS') && (!who || i.userId === who)).map(i => i.userId)
     const all = [...new Set([...users, ...heldBy])]
     if (!all.length) return <p className="muted">Add a salary slip, or set an EPF / NPS balance from your passbook, to start tracking.</p>
     const cur = today().slice(0, 7)
@@ -162,7 +162,7 @@ export default function Salary({ uid }: { uid?: string } = {}) {
           {!who && <h4 style={{ margin: '4px 0' }}>{who2(uid)}</h4>}
           {(['EPF', 'NPS'] as const).map(kind => {
             const emp = kind === 'EPF' ? 'epfEmp' : 'npsEmp', er = kind === 'EPF' ? 'epfEr' : 'npsEr'
-            const inv = data.investments.filter(i => i.userId === uid && i.instrument === kind).sort((a, b) => b.date.localeCompare(a.date))[0]
+            const inv = data.investments.filter(i => i.userId === uid && !i.auto && i.instrument === kind).sort((a, b) => b.date.localeCompare(a.date))[0]
             const marks = [...(inv?.marks ?? (inv ? [{ date: inv.date, amount: inv.current }] : []))].sort((a, b) => a.date.localeCompare(b.date))
             const last = marks[marks.length - 1]
             if (!last && !sl.some(x => x[emp] + x[er] > 0)) return null
