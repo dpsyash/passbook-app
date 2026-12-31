@@ -51,7 +51,8 @@ export default function Calendar() {
     }))
     // EMIs and part-payments recorded on the loan side only (back-filled history, or paid outside the app) are transfers, so they are not in the flow list above
     data.txns.filter(t => t.date >= first && t.date <= last && !t.reversedBy && !t.reversalOf && (t.id.startsWith('emih-') || (t.id.startsWith('emip-') && !t.transferId))).forEach(t => out.push({
-      key: 'l' + t.id, date: t.date, kind: 'emi', amount: t.amount, to: '/accounts/' + t.accountId, title: t.category || 'EMI', sub: `${acc(t.accountId)} · ${t.id.startsWith('emip-') ? 'part-payment' : 'EMI paid'}`, src: { t: 'txn', id: t.id, k: 0 },
+      key: 'l' + t.id, date: t.date, kind: 'emi', amount: t.emiSplit ? t.emiSplit.principal + t.emiSplit.interest : t.amount, to: '/accounts/' + t.accountId, title: t.category || 'EMI',
+      sub: `${acc(t.accountId)} · ${t.id.startsWith('emip-') ? 'part-payment' : 'EMI paid'}${t.emiSplit && t.emiSplit.interest ? ` · principal ${inr(t.emiSplit.principal)} + interest ${inr(t.emiSplit.interest)}` : ''}`, src: { t: 'txn', id: t.id, k: 0 },
     }))
     data.emis.filter(x => (x.status ?? 'active') === 'active').forEach(x => {
       for (let k = x.paid; k < x.tenure && k < x.paid + 600; k++) {
