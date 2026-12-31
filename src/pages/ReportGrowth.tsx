@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Area, AreaChart, Line, LineChart, Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Card } from '../components/ui'
 import { AssetChips } from '../components/AssetChips'
 import { useStore } from '../lib/store'
@@ -20,8 +20,15 @@ export default function ReportGrowth() {
   const [yrs, setYrs] = useState(10)
   const mine = <T extends { userId: string }>(l: T[]) => l.filter(x => !who || x.userId === who)
 
-  const inv = useMemo(() => mine(data.investments).filter(i => (i.status ?? 'active') === 'active' && (!kind.length || kind.includes(i.instrument))), [data.investments, who, kind])
-  const deps = useMemo(() => mine(data.deposits).filter(d => (d.status ?? 'active') === 'active' && (!kind.length || kind.includes(d.kind))), [data.deposits, who, kind])
+  const [off, setOff] = useState<string[]>([])
+  const [shape, setShape] = useState('Bars')
+  const [pshape, setPshape] = useState('Area')
+  const baseInv = useMemo(() => mine(data.investments).filter(i => (i.status ?? 'active') === 'active' && (!kind.length || kind.includes(i.instrument))), [data.investments, who, kind])
+  const baseDeps = useMemo(() => mine(data.deposits).filter(d => (d.status ?? 'active') === 'active' && (!kind.length || kind.includes(d.kind))), [data.deposits, who, kind])
+  const inv = useMemo(() => baseInv.filter(i => !off.includes(i.id)), [baseInv, off])
+  const deps = useMemo(() => baseDeps.filter(d => !off.includes(d.id)), [baseDeps, off])
+  const tog = (id: string) => setOff(o => o.includes(id) ? o.filter(x => x !== id) : [...o, id])
+  const allRows = [...baseInv.map(i => ({ id: i.id, name: i.name, type: i.instrument, val: i.current, note: `${(i.invested ? (i.current / i.invested - 1) * 100 : 0).toFixed(1)}%` })), ...baseDeps.map(d => ({ id: d.id, name: d.name, type: d.kind, val: d.maturityAmount, note: `${d.rate}%` }))]
 
   const byType = useMemo(() => {
     const m = new Map<string, { name: string; invested: number; current: number }>()
@@ -92,10 +99,19 @@ export default function ReportGrowth() {
           </div>}
       </Card>
 
+      {allRows.length > 0 && <Card title="Pick what to include" actions={<div className="row"><button className="ghost" onClick={() => setOff([])}>Select all</button><button className="ghost" onClick={() => setOff(allRows.map(r => r.id))}>Clear</button></div>}>
+        <p className="muted small">Tick or untick any item. Every number and graph below follows your selection ({allRows.length - off.filter(o => allRows.some(r => r.id === o)).length} of {allRows.length}).</p>
+        <div className="tablewrap"><table className="stbl"><thead><tr><th></th><th>Name</th><th>Type</th><th className="num">Value</th><th className="num">Return / rate</th></tr></thead><tbody>
+          {allRows.map(r => { const on = !off.includes(r.id); return <tr key={r.id} className={on ? 'on' : 'off'} onClick={() => tog(r.id)} style={{ cursor: 'pointer' }}><td><label className="cb-row"><input type="checkbox" checked={on} onChange={() => tog(r.id)} onClick={e => e.stopPropagation()} /></label></td><td>{r.name}</td><td>{r.type}</td><td className="num">{inr(Math.round(r.val))}</td><td className="num">{r.note}</td></tr> })}
+        </tbody></table></div>
+      </Card>}
+
       {!!inv.length && <div className="rgrid">
-        <Card title="Invested vs current, by type">
-          <div className="chart"><ResponsiveContainer width="100%" height={260}><BarChart data={byType}><CartesianGrid strokeDasharray="3 3" stroke="var(--line)" /><XAxis dataKey="name" fontSize={11} /><YAxis tickFormatter={sh} fontSize={11} width={40} />{tip}<Legend />
-            <Bar dataKey="invested" name="Invested" fill="#94a3b8" radius={[5, 5, 0, 0]} /><Bar dataKey="current" name="Current" radius={[5, 5, 0, 0]}>{byType.map((r, i) => <Cell key={i} fill={r.gain >= 0 ? '#10b981' : '#ef4444'} />)}</Bar></BarChart></ResponsiveContainer></div>
+        <Card title="Invested vs current, by type" actions={<select value={shape} onChange={e => setShape(e.target.value)}>{['Bars', 'Stacked bars', 'Line', 'Area'].map(x => <option key={x}>{x}</option>)}</select>}>
+          <div className="chart" key={shape}><ResponsiveContainer width="100%" height={260}>{shape === 'Line' ? <LineChart data={byType}><CartesianGrid strokeDasharray="3 3" stroke="var(--line)" /><XAxis dataKey="name" fontSize={11} /><YAxis tickFormatter={sh} fontSize={11} width={40} />{tip}<Legend /><Line dataKey="invested" name="Invested" stroke="#94a3b8" strokeWidth={2.5} /><Line dataKey="current" name="Current" stroke="#10b981" strokeWidth={2.5} /></LineChart>
+            : shape === 'Area' ? <AreaChart data={byType}><CartesianGrid strokeDasharray="3 3" stroke="var(--line)" /><XAxis dataKey="name" fontSize={11} /><YAxis tickFormatter={sh} fontSize={11} width={40} />{tip}<Legend /><Area dataKey="invested" name="Invested" stroke="#94a3b8" fill="#94a3b855" /><Area dataKey="current" name="Current" stroke="#10b981" fill="#10b98166" /></AreaChart>
+            : <BarChart data={byType}><CartesianGrid strokeDasharray="3 3" stroke="var(--line)" /><XAxis dataKey="name" fontSize={11} /><YAxis tickFormatter={sh} fontSize={11} width={40} />{tip}<Legend />
+              <Bar dataKey="invested" name="Invested" fill="#94a3b8" stackId={shape === 'Stacked bars' ? 's' : undefined} radius={[5, 5, 0, 0]} /><Bar dataKey="current" name="Current" stackId={shape === 'Stacked bars' ? 's' : undefined} radius={[5, 5, 0, 0]}>{byType.map((r, i) => <Cell key={i} fill={r.gain >= 0 ? '#10b981' : '#ef4444'} />)}</Bar></BarChart>}</ResponsiveContainer></div>
         </Card>
         <Card title="Where your money is invested">
           <div className="chart"><ResponsiveContainer width="100%" height={200}><PieChart><Pie data={pie} dataKey="value" nameKey="name" innerRadius={50} outerRadius={85} paddingAngle={2}>{pie.map((_, i) => <Cell key={i} fill={COL[i % COL.length]} />)}</Pie>{tip}</PieChart></ResponsiveContainer></div>
@@ -120,11 +136,14 @@ export default function ReportGrowth() {
         <div className="presets">{[['Debt fund', 7], ['Balanced MF', 10], ['Index fund', 12], ['Equity / stocks', 15]].map(([l, r]) => <button key={l} className={`ghost ${rate === r ? 'on' : ''}`} onClick={() => { setRate(r as number) }}>{l} · {r}%</button>)}</div>
         <div className="cmp"><div className="best"><span>After {yrs} years at {rate}%</span><b>{inr(end.Value)}</b><small>Put in {inr(end.Invested)} · growth {inr(end.Value - end.Invested)}</small></div>
           <div><span>If returns are 4% lower</span><b>{inr(end.Conservative)}</b><small>{inr(end.Value - end.Conservative)} less</small></div></div>
-        <div className="chart"><ResponsiveContainer width="100%" height={280}><AreaChart data={proj}><defs><linearGradient id="gv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#10b981" stopOpacity={.5} /><stop offset="1" stopColor="#10b981" stopOpacity={0} /></linearGradient></defs>
+        <div className="row" style={{ justifyContent: 'flex-end' }}><label className="inline">Shape<select value={pshape} onChange={e => setPshape(e.target.value)}>{['Area', 'Line', 'Bars'].map(x => <option key={x}>{x}</option>)}</select></label></div>
+        <div className="chart" key={pshape}><ResponsiveContainer width="100%" height={280}>{pshape === 'Bars' ? <BarChart data={proj}><CartesianGrid strokeDasharray="3 3" stroke="var(--line)" /><XAxis dataKey="year" fontSize={11} /><YAxis tickFormatter={sh} fontSize={11} width={44} />{tip}<Legend /><Bar dataKey="Invested" name="Money put in" fill="#94a3b8" /><Bar dataKey="Conservative" fill="#f59e0b" /><Bar dataKey="Value" name={`Value at ${rate}%`} fill="#10b981" /></BarChart>
+          : pshape === 'Line' ? <LineChart data={proj}><CartesianGrid strokeDasharray="3 3" stroke="var(--line)" /><XAxis dataKey="year" fontSize={11} /><YAxis tickFormatter={sh} fontSize={11} width={44} />{tip}<Legend /><Line type="monotone" dataKey="Value" name={`Value at ${rate}%`} stroke="#10b981" strokeWidth={2.5} dot={false} /><Line type="monotone" dataKey="Conservative" stroke="#f59e0b" strokeDasharray="5 4" dot={false} /><Line type="monotone" dataKey="Invested" name="Money put in" stroke="#64748b" dot={false} /></LineChart>
+          : <AreaChart data={proj}><defs><linearGradient id="gv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#10b981" stopOpacity={.5} /><stop offset="1" stopColor="#10b981" stopOpacity={0} /></linearGradient></defs>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--line)" /><XAxis dataKey="year" fontSize={11} /><YAxis tickFormatter={sh} fontSize={11} width={44} />{tip}<Legend />
           <Area type="monotone" dataKey="Value" name={`Value at ${rate}%`} stroke="#10b981" fill="url(#gv)" strokeWidth={2.5} />
           <Area type="monotone" dataKey="Conservative" stroke="#f59e0b" fill="transparent" strokeDasharray="5 4" />
-          <Area type="monotone" dataKey="Invested" name="Money put in" stroke="#64748b" fill="transparent" /></AreaChart></ResponsiveContainer></div>
+          <Area type="monotone" dataKey="Invested" name="Money put in" stroke="#64748b" fill="transparent" /></AreaChart>}</ResponsiveContainer></div>
       </Card>}
 
       {!!deps.length && <Card title="🏛️ Deposit interest, year by year">
