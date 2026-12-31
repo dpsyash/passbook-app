@@ -6,13 +6,13 @@ import type { Access, Activity, Account, Bank, Data, Emi, EmiRevision, Family, I
 
 import { checkIntegrity } from './integrity'
 import { dueAt, emiFor, monthsToClear, today } from './utils'
-type ListKey = 'banks' | 'accounts' | 'emis' | 'recurring' | 'investments' | 'deposits' | 'people' | 'events' | 'settings' | 'models' | 'records'
+type ListKey = 'banks' | 'accounts' | 'emis' | 'recurring' | 'investments' | 'deposits' | 'people' | 'events' | 'settings' | 'models' | 'records' | 'salary'
 
 export type Coll = keyof Data
 export interface Conflict { coll: Coll; id: string; mine: unknown | null; theirs: unknown | null }
 export interface Change { coll: Coll; id: string; kind: 'added' | 'changed' | 'removed'; item: unknown; before?: unknown }
 export interface ChangeLog { at: number; changes: Change[] }
-const COLLS: Coll[] = ['banks', 'accounts', 'txns', 'emis', 'recurring', 'investments', 'deposits', 'people', 'events', 'settings', 'activity', 'models', 'records']
+const COLLS: Coll[] = ['banks', 'accounts', 'txns', 'emis', 'recurring', 'investments', 'deposits', 'people', 'events', 'settings', 'activity', 'models', 'records', 'salary']
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const byId = (l: unknown[]) => new Map((l as { id: string }[]).map(x => [x.id, x]))
 
@@ -45,7 +45,7 @@ interface State {
   showArchived: boolean
 }
 
-const emptyData = (): Data => ({ banks: [], accounts: [], txns: [], emis: [], recurring: [], investments: [], deposits: [], people: [], events: [], settings: [], activity: [], models: [], records: [] })
+const emptyData = (): Data => ({ banks: [], accounts: [], txns: [], emis: [], recurring: [], investments: [], deposits: [], people: [], events: [], settings: [], activity: [], models: [], records: [], salary: [] })
 const empty = (): State => ({
   uid: null, role: 'member', familyKey: null, family: null, data: emptyData(), members: [], rev: {}, dirty: {}, base: emptyData(), incoming: null, conflicts: [], lastSync: null, busy: false, error: '', showArchived: false,
 })
@@ -132,6 +132,7 @@ export function useStore(): State {
       events: s.data.events.filter(okLink),
       activity: admin ? s.data.activity : s.data.activity.filter(a => a.uid === s.uid),
       investments: s.data.investments.filter(live),
+      salary: s.data.salary.filter(x => seesOwner(x.userId)),
       deposits: s.data.deposits.filter(d => live(d) && !(d.fdAccountId && hidden.has(d.fdAccountId))),
       emis: s.data.emis.filter(e => !(e.accountId && hidden.has(e.accountId)) && !(e.loanAccountId && hidden.has(e.loanAccountId))).filter(e => !e.accountId || visible.has(e.accountId) || e.userId === s.uid || s.role === 'admin'),
     }

@@ -1,3 +1,4 @@
+import PayrollCard from '../components/PayrollCard'
 import { useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Card, Stat } from '../components/ui'
@@ -49,6 +50,7 @@ export default function Income() {
         </>}
       </Card>
       <RecurringPlans direction="in" type="income" categories={SOURCES} title="Recurring income (salary / CTC changes)" />
+      <PayrollCard uid={user} />
       <Card title="Income" actions={
         <div className="row">
           <input type="number" value={year} onChange={e => setYear(e.target.value)} style={{ width: '6rem' }} />

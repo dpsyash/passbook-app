@@ -94,7 +94,7 @@ export interface Deposit {
 }
 export interface Payout { id: string; date: string; interest: number; principal: number; note?: string; paid?: string }
 export interface Data {
-  banks: Bank[]; accounts: Account[]; txns: Txn[]; emis: Emi[]; recurring: Recurring[]; investments: Investment[]; deposits: Deposit[]; people: Person[]; events: CalEvent[]; settings: UserSettings[]; activity: Activity[]; models: Model[]; records: Rec[]
+  banks: Bank[]; accounts: Account[]; txns: Txn[]; emis: Emi[]; recurring: Recurring[]; investments: Investment[]; deposits: Deposit[]; people: Person[]; events: CalEvent[]; settings: UserSettings[]; activity: Activity[]; models: Model[]; records: Rec[]; salary: SalarySlip[]
 }
 
 /** One line of the family audit trail: a sign-in or a data update. */
@@ -138,6 +138,15 @@ export interface UserSettings { id: string; theme?: ThemeMode; updatedAt?: strin
 
 /** A user-defined data type (e.g. Gold, Land, Insurance) with its own fields. Records of it are shown as flexible cards. */
 export interface FieldDef { id: string; label: string; type: 'text' | 'number' | 'money' | 'date' | 'select' | 'checkbox' | 'account'; options?: string[]; required?: boolean; /** Investment types: quantity × buy price = invested, quantity × current price = current value. */ role?: 'qty' | 'buy' | 'now' }
+/** One month's salary slip. net = gross − employee deductions; employer EPF / NPS sit on top of gross (together they make the CTC). */
+export interface SalarySlip {
+  id: string; userId: string; month: string; employer: string
+  basic: number; hra: number; allowances: number; bonus: number
+  epfEmp: number; epfEr: number; npsEmp: number; npsEr: number
+  pt: number; tds: number; otherDed: number
+  gross: number; net: number
+  accountId?: string; txnId?: string; note?: string
+}
 export interface Model { id: string; name: string; icon: string; fields: FieldDef[]; updatedAt?: string }
 export interface Rec {
   id: string; modelId: string; userId: string; name: string

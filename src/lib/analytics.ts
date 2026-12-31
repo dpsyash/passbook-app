@@ -116,8 +116,8 @@ export function healthScore(s: Summary) {
 
 /* ----------------------------- Income-tax worksheet ----------------------------- */
 
-export type TaxSection = '80C' | '80D' | '24b' | '80TTA'
-export const CAPS: Record<TaxSection, number> = { '80C': 150000, '80D': 25000, '24b': 200000, '80TTA': 10000 }
+export type TaxSection = '80C' | '80D' | '24b' | '80TTA' | '80CCD1B'
+export const CAPS: Record<TaxSection, number> = { '80C': 150000, '80D': 25000, '24b': 200000, '80TTA': 10000, '80CCD1B': 50000 }
 export interface Line { id: string; label: string; amount: number; section?: TaxSection; on: boolean; note?: string }
 
 export interface TaxReport {
@@ -159,7 +159,12 @@ export function taxReport(d: Data, uid: string, fy: number): TaxReport {
     { id: 'div', label: 'Dividends', amount: dividend, on: true },
     { id: 'other', label: 'Other income', amount: other, on: true },
     { id: 'exempt', label: 'Gifts & refunds (usually not taxable)', amount: exempt, on: false },
-  ].filter(l => l.amount > 0)
+  ]
+  // Salary slips: the passbook holds only the take-home, so add back what was withheld (or the whole gross when no credit was logged)
+  const slips = d.salary.filter(x => mine(x.userId) && x.month + '-28' >= from && x.month + '-01' <= to)
+  const slipGross = slips.reduce((a, x) => a + (x.txnId ? x.gross - x.net : x.gross), 0)
+  if (slipGross > 0) income.splice(1, 0, { id: 'slips', label: 'Salary withheld at source (from salary slips)', amount: Math.round(slipGross), on: true, note: 'EPF, NPS, tax and other cuts that never reached your account' })
+  const incomeF = income.filter(l => l.amount > 0)
 
   const ded: Line[] = []
   const ins = sum(t => t.direction === 'out' && t.category === 'Insurance')
@@ -181,10 +186,13 @@ export function taxReport(d: Data, uid: string, fy: number): TaxReport {
     if (p) ded.push({ id: `lp${a.id}`, label: `${a.name}: principal repaid`, amount: Math.round(p), section: '80C', on: home, note: home ? 'Home loan' : 'Only home loans qualify' })
     if (i) ded.push({ id: `li${a.id}`, label: `${a.name}: interest paid`, amount: Math.round(i), section: '24b', on: home, note: home ? 'Home loan' : 'Only home loans qualify' })
   })
+  const epf = slips.reduce((a, x) => a + x.epfEmp, 0), nps = slips.reduce((a, x) => a + x.npsEmp, 0)
+  if (epf) ded.push({ id: 'epf', label: 'EPF (your share, from salary slips)', amount: Math.round(epf), section: '80C', on: true })
+  if (nps) ded.push({ id: 'nps', label: 'NPS (your share, from salary slips)', amount: Math.round(nps), section: '80CCD1B', on: true, note: 'Extra ₹50,000 over 80C, old regime only' })
   if (savInt) ded.push({ id: 'tta', label: 'Savings interest (80TTA)', amount: savInt, section: '80TTA', on: true })
 
-  const gross = income.filter(l => l.on).reduce((s, l) => s + l.amount, 0)
-  return { fy, income, gross, deductions: ded }
+  const gross = incomeF.filter(l => l.on).reduce((s, l) => s + l.amount, 0)
+  return { fy, income: incomeF, gross, deductions: ded }
 }
 
 const fmtN = fmt
@@ -219,9 +227,9 @@ export function estimateTax(gross: number, deductions: number, regime: 'new' | '
 }
 
 export const cappedDeductions = (lines: Line[], on: Record<string, boolean>) => {
-  const per: Record<TaxSection, number> = { '80C': 0, '80D': 0, '24b': 0, '80TTA': 0 }
+  const per: Record<TaxSection, number> = { '80C': 0, '80D': 0, '24b': 0, '80TTA': 0, '80CCD1B': 0 }
   lines.forEach(l => { if (l.section && (on[l.id] ?? l.on)) per[l.section] += l.amount })
-  const used = { '80C': Math.min(per['80C'], CAPS['80C']), '80D': Math.min(per['80D'], CAPS['80D']), '24b': Math.min(per['24b'], CAPS['24b']), '80TTA': Math.min(per['80TTA'], CAPS['80TTA']) }
-  return { raw: per, used, total: used['80C'] + used['80D'] + used['24b'] + used['80TTA'] }
+  const used = { '80C': Math.min(per['80C'], CAPS['80C']), '80D': Math.min(per['80D'], CAPS['80D']), '24b': Math.min(per['24b'], CAPS['24b']), '80TTA': Math.min(per['80TTA'], CAPS['80TTA']), '80CCD1B': Math.min(per['80CCD1B'], CAPS['80CCD1B']) }
+  return { raw: per, used, total: used['80C'] + used['80D'] + used['24b'] + used['80TTA'] + used['80CCD1B'] }
 }
 export { fmtN as money }

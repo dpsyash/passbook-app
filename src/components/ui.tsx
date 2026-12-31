@@ -13,7 +13,7 @@ import { inr } from '../lib/utils'
 
 const groups: [string, [string, string, string][]][] = [
   ['Overview', [['/home', '🏠', 'Home'], ['/', '📊', 'Dashboard'], ['/insights', '🔮', 'Insights'], ['/networth', '💎', 'Net worth'], ['/reports', '📈', 'Reports']]],
-  ['Money', [['/passbook', '📒', 'Passbook & transactions'], ['/cashflow', '💰', 'Income & expenses']]],
+  ['Money', [['/passbook', '📒', 'Passbook & transactions'], ['/cashflow', '💰', 'Income & expenses'], ['/salary', '💼', 'Salary, CTC, EPF & NPS']]],
   ['Accounts', [['/accounts', '🏦', 'Accounts & banks'], ['/wealth', '🏧', 'FD / RD & investments']]],
   ['Bills & EMIs', [['/bills', '🗓️', 'Calendar & bills']]],
   ['Privacy', [['/privacy', '🔒', 'Privacy & access']]],

@@ -10,6 +10,7 @@ const Dashboard = lazy(() => import('./pages/Dashboard'))
 const BankView = lazy(() => import('./pages/BankView'))
 const AccountView = lazy(() => import('./pages/AccountView'))
 const Accounts = lazy(() => import('./pages/Accounts'))
+const Salary = lazy(() => import('./pages/Salary'))
 const Investments = lazy(() => import('./pages/Investments'))
 const Emis = lazy(() => import('./pages/Emis'))
 const Payments = lazy(() => import('./pages/Payments'))
@@ -93,6 +94,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
             <Route path="/accounts" element={<Accounts />} />
             <Route path="/banks/:id" element={<BankView />} />
             <Route path="/accounts/:id" element={<AccountView />} />
+            <Route path="/salary" element={<Salary />} />
             <Route path="/investments" element={<Investments />} />
             <Route path="/emis" element={<Emis />} />
             <Route path="/payments" element={<Payments />} />
