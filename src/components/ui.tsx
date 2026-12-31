@@ -112,6 +112,7 @@ function Bell({ alerts: base }: { alerts: Alert[] }) {
   )
 }
 
+import { requestsOf } from '../lib/requests'
 import { useTheme, useZoom, ZOOM_MAX, ZOOM_MIN } from '../lib/theme'
 
 export function Layout() {
@@ -121,6 +122,7 @@ export function Layout() {
   const dueSoon = s.data.emis.filter(e => (e.status ?? 'active') === 'active' && e.paid < e.tenure && !(e.snooze && e.snooze > today()) && daysUntil(nextDueOf(e)) <= 3).length
   const alerts = computeAlerts(s.data)
   const { toast, dismiss } = useAlertWatcher(alerts)
+  const reqCount = requestsOf(s.data).filter(r => r.owner === me?.uid && r.status === 'pending').length
   const billCount = alerts.filter(a => a.to === '/bills').length
   const [open, setOpen] = useState(false)
   useTableSort()
@@ -135,7 +137,7 @@ export function Layout() {
         <div className="brand">{s.family?.name ?? 'Family Passbook'}</div>
         <nav>{groups.map(([g, items]) => (
           <div key={g} className="navgroup"><div className="navhead">{g}</div>
-            {items.map(([to, icon, label]) => <NavLink key={to} to={to} end={to === '/'}><span className="ico">{icon}</span><span className="nl">{label}</span>{to === '/bills' && billCount > 0 && <span className="badge hot">{billCount}</span>}</NavLink>)}
+            {items.map(([to, icon, label]) => <NavLink key={to} to={to} end={to === '/'}><span className="ico">{icon}</span><span className="nl">{label}</span>{to === '/bills' && billCount > 0 && <span className="badge hot">{billCount}</span>}{to === '/accounts' && reqCount > 0 && <span className="badge hot">{reqCount}</span>}</NavLink>)}
           </div>))}</nav>
         <NavLink to={me ? `/family/${me.uid}` : '/family'} className="side-foot" title="My profile"><span className="avatar-sm">{(me?.name ?? '?').slice(0, 1).toUpperCase()}</span><span className="nl"><b>{me?.name}</b><small>{me?.role}</small></span></NavLink>
       </aside>

@@ -81,15 +81,6 @@ service cloud.firestore {
 
       // Each doc holds a whole collection: { items: [...], rev: n }
       // Viewers are read-only. Per-account sharing is enforced in the app (docs hold whole collections).
-      // One-time view codes: doc id = hash of the code, so it can be fetched only by someone who knows it.
-      match /grants/{g} {
-        allow get: if hasProfile() && myFamily() == fk;
-        allow create: if hasProfile() && myFamily() == fk && request.resource.data.owner == request.auth.uid
-          && request.resource.data.keys().hasOnly(['owner', 'accountIds', 'exp', 'used']);
-        allow update: if hasProfile() && myFamily() == fk && resource.data.used == false
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used']);
-      }
-
       match /data/{docId} {
         allow read: if hasProfile() && myFamily() == fk;
         // Ledger docs (tx_YYYY) can only grow for members; the family admin may also delete entries (passbook delete / erase account).

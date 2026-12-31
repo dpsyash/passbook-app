@@ -91,15 +91,15 @@ export function useStore(): State {
     }
     const data: Data = {
       ...s.data,
-      accounts: s.data.accounts.filter(a => visible.has(a.id)).map(a => (!admin && a.userId !== s.uid && !monitoring(a.userId) && a.hideBal?.includes(s.uid ?? '') ? { ...a, opening: 0, balHidden: true, log: undefined, limit: undefined } : a)).sort((a, b) =>
+      accounts: s.data.accounts.filter(a => visible.has(a.id)).map(a => (!admin && !sessionGrants().includes(a.id) && a.userId !== s.uid && !monitoring(a.userId) && a.hideBal?.includes(s.uid ?? '') ? { ...a, opening: 0, balHidden: true, log: undefined, limit: undefined } : a)).sort((a, b) =>
         (s.members.find(m => m.uid === a.userId)?.name ?? '').localeCompare(s.members.find(m => m.uid === b.userId)?.name ?? '') ||
         (s.data.banks.find(x => x.id === a.bankId)?.name ?? '').localeCompare(s.data.banks.find(x => x.id === b.bankId)?.name ?? '') ||
         a.name.localeCompare(b.name)),
       txns: s.data.txns.filter(t => {
         if (!visible.has(t.accountId)) return false
         const a = accById.get(t.accountId)
-        if (!admin && a && a.userId !== s.uid && !monitoring(a.userId) && a.hideBal?.includes(s.uid ?? '') && /adjust|opening/i.test(t.type + ' ' + (t.category ?? ''))) return false
-        if (admin || !a?.hideTx || a.userId === s.uid || monitoring(a.userId)) return true
+        if (!admin && a && !sessionGrants().includes(a.id) && a.userId !== s.uid && !monitoring(a.userId) && a.hideBal?.includes(s.uid ?? '') && /adjust|opening/i.test(t.type + ' ' + (t.category ?? ''))) return false
+        if (admin || !a?.hideTx || sessionGrants().includes(a.id) || a.userId === s.uid || monitoring(a.userId)) return true
         const h = a.hideTx
         return ![t.category, t.direction === 'in' ? '@in' : '@out'].some(k => k && h[k]?.includes(s.uid ?? ''))
       }),
