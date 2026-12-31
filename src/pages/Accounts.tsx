@@ -6,7 +6,7 @@ import { Card, Stat } from '../components/ui'
 import Worth from '../components/Worth'
 import { useAuth } from '../lib/auth'
 import { checkIntegrity } from '../lib/integrity'
-import { setShowArchived, adjustBalance, backfillEmi, withRevision, handover, newId, repairData, remove, setSharing, upsert, upsertTxn, useAccess, useStore, isAdmin, unlockOf } from '../lib/store'
+import { setShowArchived, adjustBalance, backfillEmi, withRevision, handover, newId, repairData, linkDepositsToSavings, orphanDeposits, remove, setSharing, upsert, upsertTxn, useAccess, useStore, isAdmin, unlockOf } from '../lib/store'
 import { AccessRequests } from '../components/AccessRequests'
 import { Access, Account, ACCOUNT_TYPES, Emi } from '../lib/types'
 import { accLabel, addMonths, balances, byTxnDate, emiFor, monthsToClear, monthInterest, nextDueOf, monthsDiff, inr, nameOf, today } from '../lib/utils'
@@ -34,6 +34,8 @@ export default function Accounts() {
   const [ln, setLn] = useState({ principal: '', tenure: '60', first: '', payFrom: '', emi: '' })
   const acc = data.accounts.find(x => x.id === sel)
   const bal = balances(data.accounts, data.txns)
+  const orphanCount = orphanDeposits(data).length
+  useEffect(() => { if (orphanCount) linkDepositsToSavings() }, [orphanCount])
 
   function addBank(e: FormEvent) {
     e.preventDefault()
@@ -118,6 +120,16 @@ export default function Accounts() {
           if (last) parts.push(`last: ${last.date} ${last.direction === 'in' ? '+' : '−'}${inr(last.amount)} ${last.category || last.type}`)
           return parts.join(' · ')
         })()}</div>
+        {(() => {
+          const ds = data.deposits.filter(z => z.accountId === x.id && (z.status ?? 'active') === 'active')
+          if (!ds.length) return null
+          return <details className="deps" style={{ gridColumn: '1/-1', order: 6 }}>
+            <summary className="muted">🏦 {ds.length} deposit{ds.length > 1 ? 's' : ''} linked · {[...new Set(ds.map(z => z.kind))].join(' / ')} · {inr(ds.reduce((t, z) => t + (z.kind === 'RD' ? z.monthly : z.principal), 0))}</summary>
+            {ds.map(z => <div key={z.id} className="row between" style={{ fontSize: '.85rem', padding: '.15rem 0 .15rem .8rem' }}>
+              <span><button className="link" onClick={() => setDetail(z.fdAccountId || x.id)}>{z.name}</button> <span className="chip">{z.kind}</span> <span className="muted">{z.rate}% · matures {z.maturityDate}</span></span>
+              <b>{inr(z.kind === 'RD' ? z.monthly : z.principal)}{z.kind === 'RD' ? '/mo' : ''}</b></div>)}
+          </details>
+        })()}
         <div className={`t-bal ${owed ? 'bad' : b < 0 ? 'bad' : ''}`}>{x.balHidden ? '🔒 hidden' : <>{owed ? 'owes ' : ''}{inr(owed ? Math.abs(b) : b)}</>}</div>
         <div className="t-act">
           <button className="link" onClick={() => setDetail(x.id)}>Open</button>
@@ -130,7 +142,8 @@ export default function Accounts() {
   const people = [...members, ...[...new Set(data.accounts.map(x => x.userId))].filter(u => !known.has(u)).map(u => ({ uid: u, name: '⚠ Unknown owner' }))]
   const bankList = [...data.banks, ...[...new Set(data.accounts.map(x => x.bankId))].filter(b => !data.banks.some(z => z.id === b)).map(b => ({ id: b, name: '⚠ Unknown bank', closed: false }))]
   const health = checkIntegrity(data, members)
-  const shown = data.accounts.filter(x => (showClosed || !x.closedOn) && (!fp || x.userId === fp) && (!fb || x.bankId === fb) && (!ft || x.type === ft) && (!fq || accLabel(x, data.banks).toLowerCase().includes(fq.toLowerCase())))
+  const depAccIds = new Set(data.deposits.map(d => d.fdAccountId).filter(Boolean))
+  const shown = data.accounts.filter(x => (ft === 'investment' || !depAccIds.has(x.id)) && (showClosed || !x.closedOn) && (!fp || x.userId === fp) && (!fb || x.bankId === fb) && (!ft || x.type === ft) && (!fq || accLabel(x, data.banks).toLowerCase().includes(fq.toLowerCase())))
 
   const det = data.accounts.find(x => x.id === detail)
   const bkd = data.banks.find(b => b.id === bankSel)
@@ -163,7 +176,7 @@ export default function Accounts() {
         <Card title="Person → Bank → Account" actions={<div className="row"><label className="inline"><input type="checkbox" checked={showClosed} onChange={e => setShowClosed(e.target.checked)} />Show closed</label><button onClick={() => openForm()} disabled={!data.banks.length}>＋ Account</button></div>}>
           {!data.banks.length && <p className="muted">Start with the Banks tab and add a bank.</p>}
           {people.map(m => {
-            const mine = data.accounts.filter(x => x.userId === m.uid && (showClosed || !x.closedOn))
+            const mine = data.accounts.filter(x => x.userId === m.uid && !depAccIds.has(x.id) && (showClosed || !x.closedOn))
             if (!mine.length) return null
             return (
               <details key={m.uid} open className="tree">

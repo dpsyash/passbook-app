@@ -596,6 +596,32 @@ export function repairData() {
   set({ data: fixed, dirty })
 }
 
+/** Deposits whose savings account is missing (never set, or no longer there). */
+export const orphanDeposits = (d: Data) => d.deposits.filter(x => x.bankId && !d.accounts.some(a => a.id === x.accountId && !a.archivedOn))
+/**
+ * Every deposit hangs under one savings account per person per bank: use the person's existing one, or create "<Bank> Savings".
+ * Only links; no money moves. Returns how many deposits were linked.
+ */
+export function linkDepositsToSavings(): number {
+  if (!canWrite()) return 0
+  const orphans = orphanDeposits(state.data).filter(x => state.role === 'admin' || x.userId === state.uid)
+  if (!orphans.length) return 0
+  let accounts = [...state.data.accounts], deposits = [...state.data.deposits]
+  for (const dep of orphans) {
+    let sv = accounts.find(a => a.userId === dep.userId && a.bankId === dep.bankId && a.type === 'savings' && !a.closedOn && !a.archivedOn)
+    if (!sv) {
+      const bank = state.data.banks.find(b => b.id === dep.bankId)?.name ?? 'Bank'
+      sv = { id: newId(), userId: dep.userId, bankId: dep.bankId, name: `${bank} Savings`, type: 'savings', last4: '', opening: 0, openedOn: dep.startDate, note: 'Auto-created to hold linked deposits' }
+      accounts = [...accounts, sv]
+    }
+    const svId = sv.id
+    accounts = accounts.map(a => a.id === svId ? { ...a, linked: [...new Set([...(a.linked ?? []), ...(dep.fdAccountId ? [dep.fdAccountId] : [])])] } : a)
+    deposits = deposits.map(x => x.id === dep.id ? { ...x, accountId: svId } : x)
+  }
+  set({ data: { ...state.data, accounts, deposits }, dirty: { ...state.dirty, accounts: true, deposits: true } })
+  return orphans.length
+}
+
 /** Outstanding principal of a loan account (0 when cleared or not a loan). */
 export const loanOutstanding = (loanId: string) => Math.abs(balanceOf(loanId))
 /** Direction that reduces a loan's debt (older loans were entered with a positive opening balance). */
