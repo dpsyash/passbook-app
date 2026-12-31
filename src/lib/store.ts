@@ -72,6 +72,8 @@ function set(p: Partial<State>) {
 const useRaw = () => useSyncExternalStore(cb => { subs.add(cb); return () => { subs.delete(cb) } }, () => state)
 
 const monitorsOf = (d: Data) => (d.settings.find(x => x.id === 'family') as { monitors?: Monitors } | undefined)?.monitors
+/** The used request that unlocked this account for me (for the 🔓 badge and its time). */
+export const unlockOf = (id: string) => (state.data.settings as unknown as { kind?: string; accountId?: string; requester?: string; status?: string; updatedAt?: string; at?: number }[]).find(x => x.kind === 'accessReq' && x.accountId === id && x.requester === state.uid && x.status === 'used' && grantedIds().includes(id))
 const myPerm = (a: Account | undefined): Perm => { if (!a) return 'none'; const p = perm(a, state.uid ?? '', state.role, monitorsOf(state.data)); return p === 'none' && grantedIds().includes(a.id) ? 'view' : p }
 
 /** State as seen by the signed-in user: accounts they can't view (and their transactions) are hidden. */

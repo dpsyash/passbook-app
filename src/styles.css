@@ -601,3 +601,19 @@ button.bad, button.ghost.bad { border-color: var(--bad); color: var(--bad); back
 .side .brand, .side-foot { flex: none; }
 a.side-foot { text-decoration: none; border-radius: 10px; cursor: pointer; position: relative; z-index: 1; }
 a.side-foot:hover { background: var(--hover); }
+
+/* Account kinds, owners and unlocked state */
+.t-acc { border-left: 4px solid transparent; padding-left: .6rem }
+.t-acc.theirs { background: color-mix(in srgb, #8b5cf6 7%, transparent) }
+.t-acc.ty-savings { border-left-color: #16a34a }
+.t-acc.ty-loan { border-left-color: #dc2626 }
+.t-acc.ty-credit_card { border-left-color: #f59e0b }
+.t-acc.ty-current { border-left-color: #0ea5e9 }
+.t-acc.ty-investment { border-left-color: #8b5cf6 }
+.ty-chip.ty-savings { background: #16a34a22; color: #15803d; font-weight: 600 }
+.ty-chip.ty-loan { background: #dc262622; color: #b91c1c; font-weight: 600 }
+.ty-chip.ty-credit_card { background: #f59e0b22; color: #b45309; font-weight: 600 }
+.ty-chip.ty-current { background: #0ea5e922; color: #0369a1 }
+.ty-chip.ty-investment { background: #8b5cf622; color: #6d28d9 }
+.owner-chip { background: #8b5cf622; color: #6d28d9 }
+.chip.unlock { background: #16a34a22; color: #15803d; font-weight: 600 }

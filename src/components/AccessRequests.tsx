@@ -86,7 +86,7 @@ export function AccessRequests() {
 
         {cur === 'new' && <div style={{ maxWidth: 520 }}>
           {asking.length === 0 ? <Empty t="Nothing restricted — you can already see every account." /> : <>
-            <label>Account<select value={acc} onChange={e => setAcc(e.target.value)}><option value="">Choose…</option>{asking.map(a => <option key={a.id} value={a.id}>{a.name} — {name(a.userId)}</option>)}</select></label>
+            <label>Account<select value={acc} onChange={e => setAcc(e.target.value)}><option value="">Choose…</option>{asking.map(a => <option key={a.id} value={a.id}>{a.name}{a.accountNo ? ` · ${a.accountNo}` : a.last4 ? ` · ••${a.last4}` : ''} — {data.banks.find(b => b.id === a.bankId)?.name ?? 'Bank'} · {a.type} — {name(a.userId)}</option>)}</select></label>
             <label>What for?<input placeholder="e.g. need balance for the loan form" value={why} onChange={e => setWhy(e.target.value)} /></label>
             <button disabled={!acc || !why.trim()} onClick={() => { const a = raw.find(x => x.id === acc)!; sendRequest(a.id, a.userId, uid, why.trim()); setAcc(''); setWhy(''); setTab('mine'); setMsg('Saved — press Update to send it to the owner.') }}>Send request</button></>}
         </div>}

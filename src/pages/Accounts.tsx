@@ -6,7 +6,7 @@ import { Card, Stat } from '../components/ui'
 import Worth from '../components/Worth'
 import { useAuth } from '../lib/auth'
 import { checkIntegrity } from '../lib/integrity'
-import { setShowArchived, adjustBalance, backfillEmi, withRevision, handover, newId, repairData, remove, setSharing, upsert, upsertTxn, useAccess, useStore, isAdmin } from '../lib/store'
+import { setShowArchived, adjustBalance, backfillEmi, withRevision, handover, newId, repairData, remove, setSharing, upsert, upsertTxn, useAccess, useStore, isAdmin, unlockOf } from '../lib/store'
 import { AccessRequests } from '../components/AccessRequests'
 import { Access, Account, ACCOUNT_TYPES, Emi } from '../lib/types'
 import { accLabel, addMonths, balances, byTxnDate, emiFor, monthsToClear, monthInterest, nextDueOf, monthsDiff, inr, nameOf, today } from '../lib/utils'
@@ -101,10 +101,10 @@ export default function Accounts() {
     const owed = x.type === 'loan' || x.type === 'credit_card', b = bal.get(x.id) ?? 0
     const links = [...(x.linked ?? []), ...data.accounts.filter(y => y.linked?.includes(x.id) && !(x.linked ?? []).includes(y.id)).map(y => y.id)]
     return (
-      <div className="t-acc" style={x.closedOn ? { opacity: .6 } : undefined}>
+      <div className={`t-acc ty-${x.type} ${x.userId === me?.uid ? 'mine' : 'theirs'}`} style={x.closedOn ? { opacity: .6 } : undefined}>
         <div className="t-main">
           <button className="link" onClick={() => setDetail(x.id)}><b>{x.name}</b></button>
-          <span className="chip">{x.type}</span>{x.closedOn && <span className="chip bad">closed {x.closedOn}</span>}{x.last4 && <span className="muted">••{x.last4}</span>}
+          <span className={`chip ty-chip ty-${x.type}`}>{x.type}</span>{(() => { const u = unlockOf(x.id); return u ? <span className="chip unlock" title="Unlocked for this session only">🔓 unlocked{u.updatedAt ? ` · ${new Date(u.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''} · this session</span> : null })()}{x.userId !== me?.uid && <span className="chip owner-chip">{nameOf.user(members, x.userId)}</span>}{x.closedOn && <span className="chip bad">closed {x.closedOn}</span>}{x.last4 && <span className="muted">••{x.last4}</span>}
           {links.map(i => { const y = data.accounts.find(z => z.id === i); return y ? <button key={i} className="chip link" title="Open linked account" onClick={() => setDetail(y.id)}>↔ {y.name}</button> : null })}
         </div>
         <div className="muted" style={{ fontSize: '.8rem', gridColumn: '1/-1', order: 5 }}>{(() => {
@@ -236,7 +236,7 @@ export default function Accounts() {
             <tbody>{shown.map(x => (
               <tr key={x.id} className={`clickable ${detail === x.id ? 'sel' : ''}`} onClick={() => setDetail(x.id)}>
                 <td><button className="link" onClick={() => setDetail(x.id)}>{x.name}</button> {x.last4 && <span className="muted">••{x.last4}</span>}</td>
-                <td>{nameOf.user(members, x.userId)}</td><td>{nameOf.bank(data.banks, x.bankId)}</td><td>{x.type}{x.closedOn && <span className="chip bad">closed</span>}</td>
+                <td>{nameOf.user(members, x.userId)}</td><td>{nameOf.bank(data.banks, x.bankId)}</td><td><span className={`chip ty-chip ty-${x.type}`}>{x.type}</span>{unlockOf(x.id) && <span className="chip unlock">🔓</span>}{x.closedOn && <span className="chip bad">closed</span>}</td>
                 <td><span className="chip">{x.userId === me?.uid ? 'owner' : can(x.id)}</span></td>
                 <td className="num">{x.balHidden ? '🔒' : inr(bal.get(x.id) ?? 0)}</td>
                 <td className="row" onClick={e => e.stopPropagation()}>
