@@ -31,7 +31,7 @@ export default function MemberPage() {
   const [f, setF] = useState<Person | null>(null)
   const [msg, setMsg] = useState('')
   const [code, setCode] = useState('')
-  const [tab, setTab] = useState<Tab>(fresh ? 'auth' : 'details')
+  const [tab, setTab] = useState<Tab | null>(fresh ? 'auth' : null)
   const [theme, toggleTheme] = useTheme()
   const [zoom, setZoom] = useZoom()
   const mons = ((data.settings.find(x => x.id === 'family') as { monitors?: Monitors } | undefined)?.monitors ?? {}) as Monitors
@@ -53,11 +53,12 @@ export default function MemberPage() {
     </div>
     {msg && <p className="muted">{msg}</p>}
 
-    <div className="seg-tabs" role="tablist">
-      {([['details', '👤', 'Details', true], ['settings', '⚙️', 'Settings', mine], ['auth', '🔐', 'Authentication & access', true], ['privacy', '🔒', 'Privacy', true], ['history', '🕘', 'Logins & history', true], ['accounts', '🏦', 'Accounts', true], ['advanced', '🧰', 'Advanced options', admin && !mine]] as [Tab, string, string, boolean][])
-        .filter(t => t[3]).map(([k, icon, label]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : 'ghost'} onClick={() => setTab(k)}><span>{icon}</span> {label}</button>)}
-      {mine && <button className="ghost bad" onClick={() => window.confirm('Log out of this device?') && auth.logout()}><span>🚪</span> Logout</button>}
-    </div>
+    {tab === null ? <div className="set-list">
+      {([['details', '👤', 'Details', 'Name, relation, birthday, phone', true], ['settings', '⚙️', 'Settings', 'Theme, text size, PIN lock', mine], ['auth', '🔐', 'Authentication & access', 'Session, role, permissions', true], ['privacy', '🔒', 'Privacy', 'Who can see and monitor', true], ['history', '🕘', 'Logins & history', 'Sign-ins and updates', true], ['accounts', '🏦', 'Accounts', `${accs.length} account${accs.length === 1 ? '' : 's'} and recent transactions`, true], ['advanced', '🧰', 'Advanced options', 'Move or remove member', admin && !mine]] as [Tab, string, string, string, boolean][])
+        .filter(t => t[4]).map(([k, icon, label, sub]) => <button key={k} className="set-row" onClick={() => setTab(k)}>
+          <span className="set-ico">{icon}</span><span className="set-t"><b>{label}</b><small>{sub}</small></span><span className="set-go">›</span></button>)}
+      {mine && <button className="set-row bad" onClick={() => window.confirm('Log out of this device?') && auth.logout()}><span className="set-ico">🚪</span><span className="set-t"><b>Logout</b><small>Sign out of this device</small></span><span className="set-go">›</span></button>}
+    </div> : <button className="link set-back" onClick={() => setTab(null)}>‹ Profile settings</button>}
 
     {tab === 'details' && <>
     <Card title="Details">

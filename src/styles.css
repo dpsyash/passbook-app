@@ -886,3 +886,14 @@ body { transition: background-color .25s var(--ease), color .25s var(--ease); }
 .seg-tabs button { border-radius: 999px; padding: .5rem .9rem; font-size: .88rem; white-space: nowrap; }
 .seg-tabs button.on { background: linear-gradient(120deg, var(--brand), var(--brand2)); color: #fff; border: 0; }
 @media (max-width: 600px) { .seg-tabs { flex-wrap: nowrap; overflow-x: auto; margin-inline: -.2rem; padding-bottom: .3rem; scrollbar-width: none; } .seg-tabs button { min-height: 42px; flex: none; } }
+
+/* settings list (Instagram / WhatsApp style) */
+.set-list { display: flex; flex-direction: column; margin: 1rem 0; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: var(--surface); }
+.set-row { display: flex; align-items: center; gap: .9rem; width: 100%; padding: .9rem 1rem; min-height: 64px; background: transparent; color: var(--ink); border: 0; border-bottom: 1px solid var(--line); border-radius: 0; text-align: left; box-shadow: none; }
+.set-row:last-child { border-bottom: 0; }
+.set-ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-size: 1.25rem; background: var(--surface2); flex: none; }
+.set-t { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.set-t b { font-size: 1rem; } .set-t small { color: var(--muted); font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.set-go { color: var(--muted); font-size: 1.6rem; line-height: 1; }
+.set-row.bad b { color: #ef4444; }
+.set-back { font-size: 1rem; margin: .8rem 0 .4rem; padding: .4rem 0; }
