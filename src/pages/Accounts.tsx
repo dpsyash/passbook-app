@@ -258,7 +258,7 @@ export default function Accounts() {
                       : <><button className="link" onClick={() => setEdBank(b)}>Rename</button>
                         <button className="link" onClick={() => openForm(undefined, { bankId: b.id })}>＋ Account</button>
                         {b.closed ? <button className="link" onClick={() => upsert('banks', { ...b, closed: false })}>Reopen</button>
-                          : <button className="link bad" onClick={() => accs.some(x => !x.closedOn) || deps.length || invs.length ? alert('This bank still has active accounts, deposits or investments — close them first.') : window.confirm(`Close ${b.name}? Its closed accounts and history stay.`) && upsert('banks', { ...b, closed: true })}>Close</button>}
+                          : !(accs.some(x => !x.closedOn) || deps.length || invs.length) && <button className="link bad" onClick={() => window.confirm(`Close ${b.name}? Its closed accounts and history stay.`) && upsert('banks', { ...b, closed: true })}>Close</button>}
                         {!accs.length && !deps.length && isAdmin() && <button className="link bad" onClick={() => window.confirm(`Delete ${b.name}?`) && remove('banks', b.id)}>Delete</button>}</>}
                   </div>
                 </div>)
