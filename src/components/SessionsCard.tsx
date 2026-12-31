@@ -3,6 +3,13 @@ import { Card } from './ui'
 import { fetchSessions, sessionId, terminateSession, Sess } from '../lib/sessions'
 import { useAuth } from '../lib/auth'
 
+const icon = (s: Sess) => {
+  const t = `${s.device} ${s.info?.['Device type'] ?? ''} ${s.info?.['Browser agent'] ?? ''}`
+  if (/iPad|Tablet|Android(?!.*Mobile)/i.test(t) && !/iPhone/.test(t)) return '📟'
+  if (/iPhone|Mobile|Android/i.test(t)) return '📱'
+  if (/Windows|Linux/.test(t)) return '🖥️'
+  return '💻'
+}
 const ago = (t: number) => { const s = Math.max(0, Math.round((Date.now() - t) / 1000)); return s < 60 ? 'just now' : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago` : `${Math.floor(s / 86400)} d ago` }
 
 /** Active sign-ins of one person. The person or an admin can end any of them; that device signs out within seconds. */
@@ -35,7 +42,7 @@ export function SessionsCard({ uid, name, mine }: { uid: string; name: string; m
         {rows.map(([sid, s]) => {
           const here = mine && sid === me; const live = Date.now() - s.last < 2 * 60_000
           return <div key={sid} className="sess">
-            <div className="sess-i">{/Mobile/.test(s.device) ? '📱' : /Tablet/.test(s.device) ? '📟' : '💻'}</div>
+            <div className="sess-i">{icon(s)}</div>
             <div className="sess-b">
               <b>{s.device}</b>{here && <span className="chip"> this device</span>}{live && <span> 🟢 active now</span>}
               <div className="muted">Signed in {new Date(s.at).toLocaleString()} · last active {ago(s.last)}</div>
