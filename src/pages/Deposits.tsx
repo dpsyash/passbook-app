@@ -6,7 +6,7 @@ import AccountPicker, { payable } from '../components/AccountPicker'
 import { Card, Stat, DateInput } from '../components/ui'
 import DepositTracker from '../components/DepositTracker'
 import { useAuth } from '../lib/auth'
-import { newId, postTransfer, remove, upsert, upsertTxn, useStore, wouldOverdraw, isAdmin } from '../lib/store'
+import { newId, postTransfer, remove, upsert, upsertTxn, useStore, wouldOverdraw, isAdmin, getState } from '../lib/store'
 import { Account, Deposit, Payout, Status } from '../lib/types'
 import { accLabel, addMonths, balances, fdMaturity, inr, monthsDiff, nameOf, PREMIUM_MONTHS, premiumDates, rdMaturity, today } from '../lib/utils'
 
@@ -141,7 +141,7 @@ export default function Deposits() {
       return
     }
     // every deposit is its own account, linked to the savings account it is funded from
-    let sv: Account | undefined = dep.accountId ? data.accounts.find(z => z.id === dep.accountId) : data.accounts.find(z => z.userId === dep.userId && z.bankId === bankId && z.type === 'savings' && !z.closedOn)
+    let sv: Account | undefined = dep.accountId ? data.accounts.find(z => z.id === dep.accountId) : getState().data.accounts.find(z => z.userId === dep.userId && z.bankId === bankId && z.type === 'savings' && !z.closedOn)
     if (sv && wouldOverdraw(sv.id, opening)) {
       if (dep.accountId) { alert(`${sv.name} doesn't have ₹${opening.toLocaleString('en-IN')} — add funds first, or pick another savings account.`); return }
       // Auto mode: assume the bank's savings account funded it, so cover the shortfall in its opening balance
