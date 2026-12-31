@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { SplitBar } from './ui'
+import { SplitBar, DateInput } from './ui'
 import { backfillEmi, withRevision, loanOutstanding, newId, prepayLoan, editTxn, reverseTxn, upsert, useAccess, useStore } from '../lib/store'
 import type { Account, Emi } from '../lib/types'
 import { accLabel, addMonths, byTxnDate, daysUntil, dueAt, emiFor, inr, monthInterest, monthsToClear, nextDueOf, today } from '../lib/utils'
@@ -71,7 +71,7 @@ export function LoanPanel({ loan }: { loan: Account }) {
           <p className="muted" style={{ gridColumn: '1/-1', margin: 0 }}>No EMI schedule yet. Enter the loan as it started: amount {inr(out)} at {rate}%. Instalments whose date has passed are recorded as paid.</p>
           <label>Total tenure (months)<input type="number" min="1" value={su.tenure} onChange={e => setSu({ ...su, tenure: e.target.value })} /></label>
           <label>…or EMI amount ₹ (tenure is then calculated)<input type="number" min="1" placeholder="auto" value={su.emi} onChange={e => setSu({ ...su, emi: e.target.value })} /></label>
-          <label>First EMI date<input type="date" value={su.first} onChange={e => setSu({ ...su, first: e.target.value })} /></label>
+          <label>First EMI date<DateInput  value={su.first} onChange={e => setSu({ ...su, first: e.target.value })} /></label>
           <label>Paid from (savings)<select value={su.payFrom} onChange={e => setSu({ ...su, payFrom: e.target.value })}><option value="">— choose —</option>{pays.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
           <p className="muted" style={{ gridColumn: '1/-1', margin: 0 }}>EMI {inr(e)}/month · {n} months · {past} instalment(s) already past → marked paid, {n - past} remaining</p>
           <div className="row"><button disabled={!out || !su.first} onClick={() => {
@@ -234,7 +234,7 @@ function PastPayments({ loan, out, pays }: { loan: Account; out: number; pays: A
     <summary><b>📅 Record part-payments by date ({done.length})</b></summary>
     <p className="muted" style={{ margin: '.3rem 0' }}>Add earlier part-payments with their real dates. They reduce the loan and show in the passbook. Pick the account only if the money left an account here; otherwise they're just recorded on the loan.</p>
     <div className="row" style={{ flexWrap: 'wrap', gap: '.4rem' }}>
-      <input type="date" max={today()} value={date} onChange={e => setDate(e.target.value)} />
+      <DateInput  max={today()} value={date} onChange={e => setDate(e.target.value)} />
       <input type="number" min="1" max={out} placeholder="Amount ₹" value={amt} onChange={e => setAmt(e.target.value)} style={{ width: 130 }} />
       <select value={from} onChange={e => setFrom(e.target.value)}><option value="">Paid outside this app</option>{pays.map(p => <option key={p.id} value={p.id}>From {accLabel(p, data.banks)}</option>)}</select>
       <select value={mode} onChange={e => setMode(e.target.value as 'none' | 'tenure' | 'emi')}>

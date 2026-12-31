@@ -3,6 +3,7 @@ import { dueOf, amountOn, occAmount, occDate } from './Recurring'
 import { useCategories } from '../lib/categories'
 import { newId, remove, reverseTxn, upsert, upsertTxn, useStore, isAdmin } from '../lib/store'
 import type { CalEvent, Emi, Recurring, Txn } from '../lib/types'
+import { DateInput } from './ui'
 import { accLabel, addDays, dueAt, inr, nextDueOf, today } from '../lib/utils'
 
 export type DetailRef = { t: 'emi' | 'rec' | 'card' | 'txn' | 'event'; id: string; date?: string }
@@ -42,7 +43,7 @@ function HistoryRow({ t }: { t: Txn }) {
       </tr>
       {open && <tr><td colSpan={4}><div className="grid-form">
         <label>Amount<input type="number" min="0" step="0.01" value={v.amount} onChange={e => setV({ ...v, amount: Number(e.target.value) })} /></label>
-        <label>Date<input type="date" value={v.date} onChange={e => setV({ ...v, date: e.target.value })} /></label>
+        <label>Date<DateInput  value={v.date} onChange={e => setV({ ...v, date: e.target.value })} /></label>
         <label>Category<input value={v.category} list="cat-list" onChange={e => setV({ ...v, category: e.target.value })} /></label>
         <label>Note<input value={v.note} onChange={e => setV({ ...v, note: e.target.value })} /></label>
       </div>
@@ -78,7 +79,7 @@ function UpcomingRow({ r }: { r: UpRow }) {
       </tr>
       {open && r.apply && <tr><td colSpan={4}><div className="grid-form">
         <label>Amount<input type="number" min="0" step="0.01" value={v.amount} onChange={e => setV({ ...v, amount: Number(e.target.value) })} /></label>
-        {r.dateEditable && <label>Date<input type="date" value={v.date} onChange={e => setV({ ...v, date: e.target.value })} /></label>}
+        {r.dateEditable && <label>Date<DateInput  value={v.date} onChange={e => setV({ ...v, date: e.target.value })} /></label>}
         <label>Note (e.g. bonus)<input value={v.note} onChange={e => setV({ ...v, note: e.target.value })} /></label>
         {r.scopes && <label>Apply to<select value={v.scope} onChange={e => setV({ ...v, scope: e.target.value as Edit['scope'] })}>
           <option value="one">Only this one (e.g. bonus)</option><option value="future">This and all future (e.g. increment)</option></select></label>}
@@ -211,7 +212,7 @@ export default function ItemDetail({ d, back, editEvent, payEmi, payRec, payCard
             <label>Category<select value={r.category} onChange={x => setR({ ...r, category: x.target.value })}>{[...new Set([...cats.list(r.direction === 'in' ? 'income' : 'expense'), r.category])].map(c => <option key={c}>{c}</option>)}</select></label>
             <label>Repeats<select value={r.freq} onChange={x => setR({ ...r, freq: x.target.value as Recurring['freq'] })}>{FREQ.map(f => <option key={f} value={f}>{f}</option>)}</select></label>
             <label>{r.direction === 'in' ? 'Received in' : 'Paid from'}<select value={r.accountId} onChange={x => setR({ ...r, accountId: x.target.value })}>{accounts.map(a => <option key={a.id} value={a.id}>{accLabel(a, data.banks)}</option>)}</select></label>
-            <label>Ends on (optional)<input type="date" value={r.endDate ?? ''} onChange={x => setR({ ...r, endDate: x.target.value || undefined })} /></label>
+            <label>Ends on (optional)<DateInput  value={r.endDate ?? ''} onChange={x => setR({ ...r, endDate: x.target.value || undefined })} /></label>
           </div>
           <div className="row"><button onClick={saveRec}>Save changes</button>
             <button className="ghost" onClick={() => upsert('recurring', { ...rec!, active: !rec!.active })}>{rec!.active ? 'Pause' : 'Resume'}</button>
@@ -222,7 +223,7 @@ export default function ItemDetail({ d, back, editEvent, payEmi, payRec, payCard
             <label>Name<input value={e.title} onChange={x => setE({ ...e, title: x.target.value })} /></label>
             <label>Monthly amount<input type="number" min="0" step="0.01" value={e.monthly || ''} onChange={x => setE({ ...e, monthly: Number(x.target.value) })} /></label>
             <label>Total months<input type="number" min={e.paid || 1} value={e.tenure} onChange={x => setE({ ...e, tenure: Number(x.target.value) })} /></label>
-            <label>Next due<input type="date" value={e.nextDue ?? nextDueOf(e)} onChange={x => setE({ ...e, nextDue: x.target.value || undefined })} /></label>
+            <label>Next due<DateInput  value={e.nextDue ?? nextDueOf(e)} onChange={x => setE({ ...e, nextDue: x.target.value || undefined })} /></label>
             <label>Status<select value={e.status ?? 'active'} onChange={x => setE({ ...e, status: x.target.value as Emi['status'] })}><option value="active">Active</option><option value="paused">Paused</option><option value="closed">Closed</option></select></label>
             <label>Paid from<select value={e.accountId} onChange={x => setE({ ...e, accountId: x.target.value })}>{accounts.map(a => <option key={a.id} value={a.id}>{accLabel(a, data.banks)}</option>)}</select></label>
           </div>
@@ -233,7 +234,7 @@ export default function ItemDetail({ d, back, editEvent, payEmi, payRec, payCard
         {ev && edt && <section><h4>Details</h4>
           <div className="grid-form">
             <label>Title<input value={edt.title} onChange={x => setEdt({ ...edt, title: x.target.value })} /></label>
-            <label>Date<input type="date" value={edt.date} onChange={x => setEdt({ ...edt, date: x.target.value })} /></label>
+            <label>Date<DateInput  value={edt.date} onChange={x => setEdt({ ...edt, date: x.target.value })} /></label>
             <label>Time<input type="time" value={edt.time ?? ''} onChange={x => setEdt({ ...edt, time: x.target.value })} /></label>
             <label>Amount<input type="number" min="0" step="0.01" value={edt.amount ?? ''} onChange={x => setEdt({ ...edt, amount: x.target.value ? Number(x.target.value) : undefined })} /></label>
             <label>Repeat<select value={edt.repeat ?? 'none'} onChange={x => setEdt({ ...edt, repeat: x.target.value as CalEvent['repeat'] })}><option value="none">Does not repeat</option><option value="monthly">Every month</option><option value="yearly">Every year</option></select></label>

@@ -1,5 +1,5 @@
 import { FormEvent, useState } from 'react'
-import { Card } from './ui'
+import { Card, DateInput } from './ui'
 import AccountPicker, { payable } from './AccountPicker'
 import { newId, useAccess, useStore, upsert, upsertTxn, remove, isAdmin } from '../lib/store'
 import { useAuth } from '../lib/auth'
@@ -57,10 +57,10 @@ export default function RecurringPlans({ direction, type, categories, title }: {
         <label>Category<select value={r.category} onChange={e => setR({ ...r, category: e.target.value })}>{categories.map(c => <option key={c}>{c}</option>)}</select></label>
         <AccountPicker accounts={accounts.filter(payable)} value={r.accountId} onChange={id => setR({ ...r, accountId: id })} />
         <label>Amount ₹<input type="number" min="0" value={r.revisions[0].amount || ''} onChange={e => setR({ ...r, revisions: [{ ...r.revisions[0], amount: Number(e.target.value) }] })} required /></label>
-        <label>First date<input type="date" value={r.startDate} onChange={e => setR({ ...r, startDate: e.target.value })} /></label>
+        <label>First date<DateInput  value={r.startDate} onChange={e => setR({ ...r, startDate: e.target.value })} /></label>
         <label>Repeats<select value={r.freq} onChange={e => setR({ ...r, freq: e.target.value as Recurring['freq'] })}>{FREQS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
         {r.freq === 'custom' && <label>Every (days)<input type="number" min="1" value={r.every ?? 30} onChange={e => setR({ ...r, every: Number(e.target.value) })} /></label>}
-        <label>End date (optional)<input type="date" value={r.endDate ?? ''} onChange={e => setR({ ...r, endDate: e.target.value || undefined })} /></label>
+        <label>End date (optional)<DateInput  value={r.endDate ?? ''} onChange={e => setR({ ...r, endDate: e.target.value || undefined })} /></label>
         <div className="row"><button>Add recurring</button></div>
       </form>
       <p className="muted">Posts automatically into the passbook on each date (while the app is open, including missed dates). Changing the amount adds a revision from a date — transactions already posted never change.</p>
@@ -77,7 +77,7 @@ export default function RecurringPlans({ direction, type, categories, title }: {
             </details>
             <div className="row">
               <input type="number" placeholder="New amount" value={v.amount} style={{ width: '8rem' }} onChange={e => setRev({ ...rev, [x.id]: { ...v, amount: e.target.value } })} />
-              <input type="date" title="Effective from" value={v.from} onChange={e => setRev({ ...rev, [x.id]: { ...v, from: e.target.value } })} />
+              <DateInput  title="Effective from" value={v.from} onChange={e => setRev({ ...rev, [x.id]: { ...v, from: e.target.value } })} />
               <input placeholder="Note (e.g. hike)" value={v.note} onChange={e => setRev({ ...rev, [x.id]: { ...v, note: e.target.value } })} />
               <button type="button" onClick={() => revise(x)}>Update amount</button>
             </div>

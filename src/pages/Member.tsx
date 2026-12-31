@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { deleteDoc, doc, updateDoc } from 'firebase/firestore/lite'
-import { Card } from '../components/ui'
+import { Card, DateInput } from '../components/ui'
 import { LoginAccess } from '../components/LoginAccess'
 import { isCodeLogin } from '../lib/memberLogin'
 import { DangerAction, DangerZone } from '../components/Danger'
@@ -52,7 +52,7 @@ export default function MemberPage() {
         <label>Name<input value={p.name} onChange={e => setF({ ...p, name: e.target.value })} required /></label>
         <label>Relation<select value={p.relation ?? ''} onChange={e => setF({ ...p, relation: e.target.value })}><option value="">Select…</option>{RELATIONS.map(r => <option key={r}>{r}</option>)}</select></label>
         <label>Gender<select value={p.gender ?? ''} onChange={e => setF({ ...p, gender: (e.target.value || undefined) as Person['gender'] })}><option value="">Select…</option><option>Male</option><option>Female</option><option>Other</option></select></label>
-        <label>Date of birth<input type="date" value={p.dob ?? ''} onChange={e => setF({ ...p, dob: e.target.value })} /></label>
+        <label>Date of birth<DateInput  value={p.dob ?? ''} onChange={e => setF({ ...p, dob: e.target.value })} /></label>
         <label>Phone<input value={p.phone ?? ''} onChange={e => setF({ ...p, phone: e.target.value })} /></label>
         <label>Notes<input value={p.note ?? ''} onChange={e => setF({ ...p, note: e.target.value })} /></label>
         <div className="row"><button>Save details</button></div>

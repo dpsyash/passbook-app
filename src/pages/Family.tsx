@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { CopyField, DangerAction, DangerZone } from '../components/Danger'
 import { useNavigate } from 'react-router-dom'
-import { Card } from '../components/ui'
+import { Card, DateInput } from '../components/ui'
 import { PinSettings } from '../components/PinLock'
 import { isCodeLogin, syncDirectory } from '../lib/memberLogin'
 import { makeReset } from '../lib/pin'
@@ -75,7 +75,7 @@ export default function Family() {
                 <option value="">Select…</option><option>Male</option><option>Female</option><option>Other</option>
               </select>
             </label>
-            <label>Date of birth<input type="date" value={edit.dob ?? ''} onChange={e => setEdit({ ...edit, dob: e.target.value })} /></label>
+            <label>Date of birth<DateInput  value={edit.dob ?? ''} onChange={e => setEdit({ ...edit, dob: e.target.value })} /></label>
             <label>Phone<input value={edit.phone ?? ''} onChange={e => setEdit({ ...edit, phone: e.target.value })} /></label>
             <label>Notes<input value={edit.note ?? ''} onChange={e => setEdit({ ...edit, note: e.target.value })} /></label>
             <div className="row"><button>Save details</button></div>

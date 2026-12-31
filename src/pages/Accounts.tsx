@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useState } from 'react'
 import { NavLink, useNavigate, useSearchParams } from 'react-router-dom'
 import { FlowPanel, LoanPanel, Projection } from '../components/AccountInfo'
 import CardsTab from '../components/CardsTab'
-import { Card, Stat } from '../components/ui'
+import { Card, Stat, DateInput } from '../components/ui'
 import Worth from '../components/Worth'
 import { useAuth } from '../lib/auth'
 import { loansUnder, loanHasParent } from '../lib/utils'
@@ -358,7 +358,7 @@ export default function Accounts() {
               {ACCOUNT_TYPES.map(t => <option key={t}>{t}</option>)}
             </select>
           </label>
-          <label>Opened on<input type="date" value={a.openedOn ?? ''} onChange={e => setA({ ...a, openedOn: e.target.value })} /></label>
+          <label>Opened on<DateInput  value={a.openedOn ?? ''} onChange={e => setA({ ...a, openedOn: e.target.value })} /></label>
           <label>Last 4 digits<input maxLength={4} value={a.last4} onChange={e => setA({ ...a, last4: e.target.value.replace(/\D/g, '') })} /></label>
           <label>Account number<input value={a.accountNo ?? ''} onChange={e => setA({ ...a, accountNo: e.target.value, last4: e.target.value.replace(/\D/g, '').slice(-4) || a.last4 })} /></label>
           <label>Interest / loan rate % p.a.<input type="number" step="0.01" value={a.rate ?? ''} onChange={e => setA({ ...a, rate: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>
@@ -366,7 +366,7 @@ export default function Accounts() {
           {a.type === 'loan' && !data.accounts.some(x => x.id === a.id) ? (<>
             <label>Loan amount ₹<input required type="number" min="1" value={ln.principal} onChange={e => setLn({ ...ln, principal: e.target.value })} /></label>
             <label>Tenure (months)<input required type="number" min="1" value={ln.tenure} onChange={e => setLn({ ...ln, tenure: e.target.value })} /></label>
-            <label>First EMI date<input type="date" value={ln.first} onChange={e => setLn({ ...ln, first: e.target.value })} /></label>
+            <label>First EMI date<DateInput  value={ln.first} onChange={e => setLn({ ...ln, first: e.target.value })} /></label>
             <label>EMI paid from (savings)
               <select value={ln.payFrom} onChange={e => setLn({ ...ln, payFrom: e.target.value })}>
                 <option value="">— choose later —</option>

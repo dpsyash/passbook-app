@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react'
 import { NavLink } from 'react-router-dom'
-import { Card, SplitBar, Stat } from '../components/ui'
+import { Card, SplitBar, Stat, DateInput } from '../components/ui'
 import ItemDetail, { type DetailRef } from '../components/ItemDetail'
 import { dueOf, occAmount, occDate } from '../components/Recurring'
 import { useCategories, type CatGroup } from '../lib/categories'
@@ -289,7 +289,7 @@ export default function Calendar() {
                   <small className="muted">{nw.kind === 'entry' ? 'Record a daily wage, spend or saving right now (or on the chosen date). It goes straight to the passbook.' : nw.kind === 'bill' ? 'Rent, insurance, subscriptions… repeats and can be marked paid from the calendar.' : nw.kind === 'income' ? 'Salary or any repeating income.' : nw.kind === 'emi' ? 'Monthly instalment with a fixed number of months.' : 'A reminder or one-off bill. You can add an amount and link it afterwards.'}</small>
                   <input required autoFocus placeholder="Name / note (e.g. House rent, Day wages)" value={nw.title} onChange={e => setNw({ ...nw, title: e.target.value })} style={{ width: '100%', fontSize: '1.05rem' }} />
                   <div className="grid-form">
-                    <label>{nw.kind === 'event' || nw.kind === 'entry' ? 'Date' : 'First due date'}<input type="date" required value={nw.date} onChange={e => setNw({ ...nw, date: e.target.value })} /></label>
+                    <label>{nw.kind === 'event' || nw.kind === 'entry' ? 'Date' : 'First due date'}<DateInput  required value={nw.date} onChange={e => setNw({ ...nw, date: e.target.value })} /></label>
                     <label>{nw.kind === 'emi' ? 'EMI amount' : 'Amount'}<input type="number" min="0" step="0.01" required={nw.kind !== 'event'} value={nw.amount || ''} onChange={e => setNw({ ...nw, amount: Number(e.target.value) })} /></label>
                     {nw.kind === 'entry' && <label>Type<select value={nw.flow} onChange={e => { const f = e.target.value as CatGroup; setNw({ ...nw, flow: f, category: cats.list(f)[0] }) }}>
                       <option value="expense">Spend</option><option value="income">Income / wages</option><option value="saving">Saving / investment</option></select></label>}
@@ -313,7 +313,7 @@ export default function Calendar() {
                 <form onSubmit={save} className="modal-body">
                   <input required autoFocus placeholder="Event title" value={ev.title} onChange={e => setEv({ ...ev, title: e.target.value })} style={{ width: '100%', fontSize: '1.05rem' }} />
                   <div className="grid-form">
-                    <label>Date<input type="date" required value={ev.date} onChange={e => setEv({ ...ev, date: e.target.value })} /></label>
+                    <label>Date<DateInput  required value={ev.date} onChange={e => setEv({ ...ev, date: e.target.value })} /></label>
                     <label>Time<input type="time" value={ev.time ?? ''} onChange={e => setEv({ ...ev, time: e.target.value })} /></label>
                     <label>Amount (optional)<input type="number" min="0" step="0.01" value={ev.amount ?? ''} onChange={e => setEv({ ...ev, amount: e.target.value ? Number(e.target.value) : undefined })} /></label>
                     <label>Repeat<select value={ev.repeat ?? 'none'} onChange={e => setEv({ ...ev, repeat: e.target.value as CalEvent['repeat'] })}>

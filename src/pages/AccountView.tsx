@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import type React from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { FlowPanel, LoanPanel } from '../components/AccountInfo'
-import { Card, Stat } from '../components/ui'
+import { Card, Stat, DateInput } from '../components/ui'
 import { withRevision, backfillEmi, setHideBal, setHideTx, setSharing, accountFootprint, archiveAccount, eraseAccount, restoreAccount, adjustBalance, newId, postTransfer, remove, editTxn, removeTxn, reverseTxn, upsert, upsertTxn, useAccess, useStore } from '../lib/store'
 import { useCategories } from '../lib/categories'
 import { amountOn } from '../components/Recurring'
@@ -139,7 +139,7 @@ export default function AccountView() {
           {full && editable && <td>{!t.reversedBy && !t.reversalOf && <button className="link bad" onClick={() => { const why = prompt('Reason for reversing this entry?'); if (why) reverseTxn(t.id, why) }}>Reverse</button>}{(role === 'admin' || a.userId === uid) && <button className="link" onClick={() => setEt(et?.id === t.id ? null : { ...t })}>Edit</button>}{(role === 'admin' || a.userId === uid) && <button className="link bad" onClick={() => confirm(`Permanently delete this entry (${t.date}, ${inr(t.amount)})?${t.transferId ? ' Its other transfer leg stays.' : ''} This leaves no trace.`) && removeTxn(t.id)}>Delete</button>}</td>}
         </tr>,
         full && et?.id === t.id && <tr key={t.id + 'e'}><td colSpan={5}><div className="form-grid">
-          <label>Date<input type="date" value={et.date} onChange={e => setEt({ ...et, date: e.target.value })} /></label>
+          <label>Date<DateInput  value={et.date} onChange={e => setEt({ ...et, date: e.target.value })} /></label>
           <label>Amount<input type="number" value={et.amount} onChange={e => setEt({ ...et, amount: Number(e.target.value) })} /></label>
           <label>Direction<select value={et.direction} onChange={e => setEt({ ...et, direction: e.target.value as Txn['direction'] })}><option value="in">Money in</option><option value="out">Money out</option></select></label>
           <label>Type<select value={et.type} onChange={e => setEt({ ...et, type: e.target.value as Txn['type'] })}>{TXN_TYPES.map(x => <option key={x}>{x}</option>)}</select></label>
@@ -173,7 +173,7 @@ export default function AccountView() {
         <Card title={{ in: 'Add credit', out: 'Add debit', xfer: 'Transfer to / from another account', adj: 'Adjust balance to match bank' }[act]} actions={<button className="ghost" onClick={reset}>Cancel</button>}>
           <div className="grid-form">
             <label>{act === 'adj' ? 'Actual balance ₹' : 'Amount ₹'}<input type="number" value={f.amount} onChange={e => setF({ ...f, amount: e.target.value })} autoFocus /></label>
-            <label>Date<input type="date" value={f.date} onChange={e => setF({ ...f, date: e.target.value })} /></label>
+            <label>Date<DateInput  value={f.date} onChange={e => setF({ ...f, date: e.target.value })} /></label>
             {(act === 'in' || act === 'out') && <label>Category<input list="acc-cats" value={f.category} onChange={e => setF({ ...f, category: e.target.value })} /><datalist id="acc-cats">{cats.list(act === 'in' ? 'income' : 'expense').map(c => <option key={c} value={c} />)}</datalist></label>}
             {act === 'xfer' && <label>Other account (money goes there)<select value={f.to} onChange={e => setF({ ...f, to: e.target.value })}><option value="">Select…</option>{others.map(x => <option key={x.id} value={x.id}>{x.name} · {nameOf.bank(data.banks, x.bankId)}</option>)}</select></label>}
             <label>{act === 'adj' ? 'Reason (required)' : 'Note'}<input value={f.note} onChange={e => setF({ ...f, note: e.target.value })} /></label>
@@ -271,7 +271,7 @@ export default function AccountView() {
           <label>Loan amount ₹<input required type="number" min="1" value={lf.principal} onChange={e => setLf({ ...lf, principal: e.target.value })} /></label>
           <label>Interest % p.a.<input type="number" step="0.01" value={lf.rate} onChange={e => setLf({ ...lf, rate: e.target.value })} /></label>
           <label>Tenure (months)<input type="number" min="1" value={lf.tenure} onChange={e => setLf({ ...lf, tenure: e.target.value })} /></label>
-          <label>First EMI date<input type="date" value={lf.first} onChange={e => setLf({ ...lf, first: e.target.value })} /></label>
+          <label>First EMI date<DateInput  value={lf.first} onChange={e => setLf({ ...lf, first: e.target.value })} /></label>
           <label>EMI ₹ (blank = calculate)<input type="number" min="0" value={lf.emi} onChange={e => setLf({ ...lf, emi: e.target.value })} /></label>
           <p className="muted" style={{ gridColumn: '1/-1', margin: 0 }}>Owner: {nameOf.user(members, a.userId)} · EMI paid from: {a.name} ({nameOf.bank(data.banks, a.bankId)})</p>
           <div className="row"><button>Create loan</button></div>
@@ -335,7 +335,7 @@ export default function AccountView() {
             <label>Name<input defaultValue={a.name} onChange={e => setEd({ ...ed, name: e.target.value })} /></label>
             <label>Account number<input defaultValue={a.accountNo ?? ''} onChange={e => setEd({ ...ed, accountNo: e.target.value, last4: e.target.value.replace(/\D/g, '').slice(-4) || a.last4 })} /></label>
             <label>Interest / loan rate %<input type="number" step="0.01" defaultValue={a.rate ?? ''} onChange={e => setEd({ ...ed, rate: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>
-            <label>Opened on<input type="date" defaultValue={a.openedOn ?? ''} onChange={e => setEd({ ...ed, openedOn: e.target.value })} /></label>
+            <label>Opened on<DateInput  value={a.openedOn ?? ''} onChange={e => setEd({ ...ed, openedOn: e.target.value })} /></label>
             <label>Note<input defaultValue={a.note ?? ''} onChange={e => setEd({ ...ed, note: e.target.value })} /></label>
             {a.type === 'credit_card' && <><label>Limit ₹<input type="number" defaultValue={a.limit ?? ''} onChange={e => setEd({ ...ed, limit: Number(e.target.value) || undefined })} /></label>
               <label>Statement day<input type="number" min={1} max={28} defaultValue={a.statementDay ?? ''} onChange={e => setEd({ ...ed, statementDay: Number(e.target.value) || undefined })} /></label>

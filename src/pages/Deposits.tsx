@@ -3,7 +3,7 @@ import { FormEvent, useEffect, useState } from 'react'
 import { useFieldCatalog } from '../lib/fieldCatalog'
 import ExtraFields from '../components/ExtraFields'
 import AccountPicker, { payable } from '../components/AccountPicker'
-import { Card, Stat } from '../components/ui'
+import { Card, Stat, DateInput } from '../components/ui'
 import DepositTracker from '../components/DepositTracker'
 import { useAuth } from '../lib/auth'
 import { newId, postTransfer, remove, upsert, upsertTxn, useStore, wouldOverdraw, isAdmin } from '../lib/store'
@@ -220,7 +220,7 @@ export default function Deposits() {
             <label>Premium frequency<select value={d.premiumFreq ?? 'yearly'} onChange={e => set({ premiumFreq: e.target.value as Deposit['premiumFreq'] })}>{Object.keys(PREMIUM_MONTHS).map(k => <option key={k}>{k}</option>)}</select></label>
           </>}
           <label>{d.kind === 'Bond' ? 'Coupon / interest rate % p.a.' : 'Interest rate % p.a.'}<input type="number" step="0.01" value={d.rate} onChange={e => set({ rate: Number(e.target.value) })} /></label>
-          <label>Start date<input required type="date" value={d.startDate} onChange={e => set({ startDate: e.target.value })} /></label>
+          <label>Start date<DateInput required  value={d.startDate} onChange={e => set({ startDate: e.target.value })} /></label>
           <label>Tenure (months)<input type="number" min="0" value={d.tenure ?? ''} onChange={e => set({ tenure: Number(e.target.value) })} /></label>
           <div className="panel" style={{ gridColumn: '1/-1', margin: 0 }}>
             <b>Auto-calculated</b>
@@ -233,7 +233,7 @@ export default function Deposits() {
             <label className="inline"><input type="checkbox" checked={manual || !auto} disabled={!auto} onChange={e => setManual(e.target.checked)} />{auto ? 'Enter maturity date / amount myself (bank certificate)' : 'This type is entered manually'}</label>
             {(manual || !auto) && (
               <div className="grid-form">
-                <label>Maturity date<input type="date" value={d.maturityDate} onChange={e => setD({ ...d, maturityDate: e.target.value, tenure: monthsDiff(d.startDate, e.target.value) })} /></label>
+                <label>Maturity date<DateInput  value={d.maturityDate} onChange={e => setD({ ...d, maturityDate: e.target.value, tenure: monthsDiff(d.startDate, e.target.value) })} /></label>
                 <label>Maturity amount ₹<input type="number" value={d.maturityAmount || ''} onChange={e => setD({ ...d, maturityAmount: Number(e.target.value) })} /></label>
               </div>)}
             <p className="muted" style={{ margin: '.3rem 0 0' }}>Quarterly compounding. Opening logs a debit in the linked account{isRD ? ' (first instalment)' : ''}; maturing or closing logs a credit.</p>
@@ -248,7 +248,7 @@ export default function Deposits() {
             </div>
             {(d.payouts ?? []).sort((a, b) => a.date.localeCompare(b.date)).map(p => (
               <div key={p.id} className="row" style={{ flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
-                <input type="date" disabled={!!p.paid} value={p.date} onChange={e => editPayout(p.id, { date: e.target.value })} />
+                <DateInput  disabled={!!p.paid} value={p.date} onChange={e => editPayout(p.id, { date: e.target.value })} />
                 <input type="number" min="0" disabled={!!p.paid} style={{ width: 120 }} placeholder="Interest ₹" value={p.interest || ''} onChange={e => editPayout(p.id, { interest: Number(e.target.value) })} />
                 <input type="number" min="0" disabled={!!p.paid} style={{ width: 120 }} placeholder="Principal ₹" value={p.principal || ''} onChange={e => editPayout(p.id, { principal: Number(e.target.value) })} />
                 {p.paid ? <span className="ok">received {p.paid}</span> : <button type="button" className="link" onClick={() => setPayouts((d.payouts ?? []).filter(z => z.id !== p.id))}>Remove</button>}

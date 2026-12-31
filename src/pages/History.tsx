@@ -1,5 +1,5 @@
 import { Fragment, useState } from 'react'
-import { Card, Stat } from '../components/ui'
+import { Card, Stat, DateInput } from '../components/ui'
 import { downloadCsv } from '../lib/utils'
 import { activityTtl, clearActivity, getState, setActivityTtl, useStore } from '../lib/store'
 
@@ -60,7 +60,7 @@ export default function History() {
         </div>
         {panel === 'delete' && <Card title="Delete history till a date">
           <div className="row" style={{ flexWrap: 'wrap', gap: 8, alignItems: 'end' }}>
-            <label>Delete everything up to<input type="date" value={upTo} onChange={e => setUpTo(e.target.value)} /></label>
+            <label>Delete everything up to<DateInput  value={upTo} onChange={e => setUpTo(e.target.value)} /></label>
             <button className="ghost bad" onClick={() => {
               const n = all.filter(a => a.at.slice(0, 10) <= upTo).length
               if (!n) { alert('Nothing to delete up to that date.'); return }
@@ -77,8 +77,8 @@ export default function History() {
         <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
           <select value={kind} onChange={e => setKind(e.target.value as '' | 'login' | 'update')}><option value="">All events</option><option value="login">Sign-ins</option><option value="update">Data updates</option></select>
           <select value={who} onChange={e => setWho(e.target.value)}><option value="">Everyone</option>{members.filter(m => !m.managed).map(m => <option key={m.uid} value={m.uid}>{m.name}</option>)}</select>
-          <input type="date" value={from} onChange={e => setFrom(e.target.value)} title="From" />
-          <input type="date" value={to} onChange={e => setTo(e.target.value)} title="To" />
+          <DateInput  value={from} onChange={e => setFrom(e.target.value)} title="From" />
+          <DateInput  value={to} onChange={e => setTo(e.target.value)} title="To" />
           <input placeholder="Search…" value={q} onChange={e => setQ(e.target.value)} />
           {(kind || who || from || to || q) && <button className="ghost" onClick={() => { setKind(''); setWho(''); setFrom(''); setTo(''); setQ('') }}>Reset</button>}
         </div>

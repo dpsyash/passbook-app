@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useState } from 'react'
+import React, { ReactNode, useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { dirtyCount, getState, push, refresh, useStore } from '../lib/store'
@@ -222,8 +222,8 @@ export function FilterBar({ f, set }: { f: Filters; set: (f: Filters) => void })
           <option value="month">This month</option><option value="last">Last month</option><option value="year">This calendar year</option><option value="fy">This financial year</option><option value="all">All time</option>
         </select>
       </label>
-      <label>From<input type="date" value={f.from} onChange={up('from')} /></label>
-      <label>To<input type="date" value={f.to} onChange={up('to')} /></label>
+      <label>From<DateInput value={f.from} onChange={up('from')} /></label>
+      <label>To<DateInput value={f.to} onChange={up('to')} /></label>
       {sel('userId', 'Person', members.map(m => [m.uid, m.name]))}
       {sel('bankId', 'Bank', data.banks.map(b => [b.id, b.name]))}
       {sel('accountId', 'Account', data.accounts.map(a => [a.id, accLabel(a, data.banks)]))}
@@ -251,4 +251,32 @@ export function SplitBar({ principal, interest, est }: { principal: number; inte
     <div className="split-bar"><i className="sp-p" style={{ width: pp + '%' }} /><i className="sp-i" style={{ width: 100 - pp + '%' }} /></div>
     <div className="split-lbl"><span className="sp-chip p">● Principal {f(principal)} <em>{pp}%</em></span><span className="sp-chip i">● Interest {f(interest)} <em>{100 - pp}%</em></span>{est && <span className="muted">estimated</span>}</div>
   </div>
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+/** Drop-in replacement for <input type="date">: day / month / year pickers, easy for old dates. */
+export function DateInput({ value, onChange, min, max, disabled, required, title, className, style }: {
+  value?: string; onChange: (e: any) => void; min?: string; max?: string; disabled?: boolean; required?: boolean; title?: string; className?: string; style?: React.CSSProperties
+}) {
+  const [y0, m0, d0] = (value || '').split('-')
+  const [p, setP] = useState({ y: y0 || '', m: m0 || '', d: d0 || '' })
+  useEffect(() => { if (value) { const [y, m, d] = value.split('-'); setP({ y, m, d }) } else setP(q => (q.y && q.m && q.d ? { y: '', m: '', d: '' } : q)) }, [value])
+  const now = new Date().getFullYear()
+  const lo = min ? Number(min.slice(0, 4)) : now - 60, hi = max ? Number(max.slice(0, 4)) : now + 30
+  const years: number[] = []; for (let y = hi; y >= lo; y--) years.push(y)
+  const upd = (k: 'y' | 'm' | 'd', v: string) => {
+    const n = { ...p, [k]: v }; setP(n)
+    if (!n.y && !n.m && !n.d) { onChange({ target: { value: '' } }); return }
+    if (n.y && n.m && n.d) {
+      const dim = new Date(Number(n.y), Number(n.m), 0).getDate()
+      const dd = String(Math.min(Number(n.d), dim)).padStart(2, '0')
+      onChange({ target: { value: `${n.y}-${n.m}-${dd}` } })
+    }
+  }
+  const sel: React.CSSProperties = { minWidth: 0, flex: '1 1 auto', width: 'auto' }
+  return <span className={className} title={title} style={{ display: 'inline-flex', gap: '.25rem', ...style }}>
+    <select style={{ ...sel, maxWidth: 62 }} disabled={disabled} required={required} value={p.d} onChange={e => upd('d', e.target.value)}><option value="">Day</option>{Array.from({ length: 31 }, (_, i) => <option key={i} value={String(i + 1).padStart(2, '0')}>{i + 1}</option>)}</select>
+    <select style={{ ...sel, maxWidth: 80 }} disabled={disabled} required={required} value={p.m} onChange={e => upd('m', e.target.value)}><option value="">Month</option>{MONTHS.map((m, i) => <option key={m} value={String(i + 1).padStart(2, '0')}>{m}</option>)}</select>
+    <select style={{ ...sel, maxWidth: 82 }} disabled={disabled} required={required} value={p.y} onChange={e => upd('y', e.target.value)}><option value="">Year</option>{years.map(y => <option key={y} value={y}>{y}</option>)}</select>
+  </span>
 }

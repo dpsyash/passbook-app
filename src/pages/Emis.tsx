@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { FormEvent, useState } from 'react'
 import AccountPicker, { loansOnly, payable } from '../components/AccountPicker'
-import { Card } from '../components/ui'
+import { Card, DateInput } from '../components/ui'
 import { useAuth } from '../lib/auth'
 import { newId, postEmi, withRevision, remove, upsert, useStore, isAdmin } from '../lib/store'
 import { Emi } from '../lib/types'
@@ -102,7 +102,7 @@ export default function Emis() {
                 <select value="" title="Remind me later" onChange={ev => ev.target.value && upsert('emis', { ...x, snooze: new Date(Date.now() + Number(ev.target.value) * 864e5).toISOString().slice(0, 10) })}>
                   <option value="">⏰ Remind later</option><option value="1">Tomorrow</option><option value="3">In 3 days</option><option value="7">In a week</option>
                 </select>
-                <input type="date" title="Change next due date" value={due} onChange={ev => ev.target.value && upsert('emis', { ...x, nextDue: ev.target.value, snooze: undefined })} />
+                <DateInput  title="Change next due date" value={due} onChange={ev => ev.target.value && upsert('emis', { ...x, nextDue: ev.target.value, snooze: undefined })} />
                 <select value={st} title="Status" onChange={ev => upsert('emis', { ...x, status: ev.target.value as Emi['status'] })}>
                   <option value="active">Active</option><option value="paused">Paused</option><option value="closed">Closed</option>
                 </select>
@@ -127,7 +127,7 @@ export default function Emis() {
           <label>Rate % p.a.<input type="number" step="0.01" value={e.rate} onChange={ev => { setManual(false); upd({ rate: Number(ev.target.value) }) }} /></label>
           <label>Tenure (instalments)<input type="number" min="1" value={e.tenure} onChange={ev => { setManual(false); upd({ tenure: Number(ev.target.value) }) }} /></label>
           <label>Monthly ₹ (auto-calculated)<input type="number" value={e.monthly || ''} onChange={ev => { setManual(true); setE({ ...e, monthly: Number(ev.target.value) }) }} /></label>
-          <label>Bill date (first)<input type="date" value={e.billDate ?? ''} onChange={ev => setE({ ...e, billDate: ev.target.value, dueDay: Number(ev.target.value.slice(8, 10)) || e.dueDay })} /></label>
+          <label>Bill date (first)<DateInput  value={e.billDate ?? ''} onChange={ev => setE({ ...e, billDate: ev.target.value, dueDay: Number(ev.target.value.slice(8, 10)) || e.dueDay })} /></label>
           <label>Repeats<select value={e.freq ?? 'monthly'} onChange={ev => setE({ ...e, freq: ev.target.value as Emi['freq'] })}>{FREQS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
           {e.freq === 'custom' && <label>Every (days)<input type="number" min="1" value={e.every ?? 30} onChange={ev => setE({ ...e, every: Number(ev.target.value) })} /></label>}
           <p className="muted" style={{ gridColumn: '1/-1', margin: 0 }}>EMI = P·r·(1+r)^n / ((1+r)^n − 1), r = rate/12. Total payable {inr(total)} · interest {inr(Math.max(0, total - e.principal))} · last instalment {addMonths(e.startDate, Math.max(0, e.tenure - 1))}.</p>

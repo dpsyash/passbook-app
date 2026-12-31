@@ -1,6 +1,6 @@
 import { FormEvent, useState } from 'react'
 import AccountPicker, { payable } from '../components/AccountPicker'
-import { Card, FilterBar, LimitSelect } from '../components/ui'
+import { Card, FilterBar, LimitSelect, DateInput } from '../components/ui'
 import { useAuth } from '../lib/auth'
 import { useCategories } from '../lib/categories'
 import { newId, postTransfer, reverseTxn, upsert, upsertTxn, useAccess, useStore } from '../lib/store'
@@ -32,7 +32,7 @@ export function TxnForm({ initial, onDone, preset }: { initial?: Txn; onDone: ()
   }
   return (
     <form className="grid-form" onSubmit={submit}>
-      <label>Date<input type="date" disabled={locked} value={t.date} onChange={e => setT({ ...t, date: e.target.value })} required /></label>
+      <label>Date<DateInput  disabled={locked} value={t.date} onChange={e => setT({ ...t, date: e.target.value })} required /></label>
       {locked ? <label>Account<input disabled value={nameOf.account(data.accounts, t.accountId)} /></label> : <AccountPicker accounts={writable.filter(a => payable(a) && (t.type !== 'investment' || a.type !== 'credit_card'))} value={t.accountId} onChange={id => setT({ ...t, accountId: id })} />}
       <label>Amount ₹<input type="number" step="0.01" min="0" disabled={locked} value={t.amount || ''} onChange={e => setT({ ...t, amount: Number(e.target.value) })} required /></label>
       <label>Flow
@@ -54,7 +54,7 @@ export function TxnForm({ initial, onDone, preset }: { initial?: Txn; onDone: ()
         {rep.on && <>
           <label>Repeats<select value={rep.freq} onChange={e => setRep({ ...rep, freq: e.target.value as Recurring['freq'] })}>{FREQS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
           {rep.freq === 'custom' && <label>Every (days)<input type="number" min="1" value={rep.every} onChange={e => setRep({ ...rep, every: Number(e.target.value) })} /></label>}
-          <label>Until (optional)<input type="date" value={rep.end} onChange={e => setRep({ ...rep, end: e.target.value })} /></label>
+          <label>Until (optional)<DateInput  value={rep.end} onChange={e => setRep({ ...rep, end: e.target.value })} /></label>
         </>}
       </>}
       <div className="row"><button>Save</button><button type="button" className="ghost" onClick={onDone}>Cancel</button></div>
@@ -73,7 +73,7 @@ function TransferForm({ onDone }: { onDone: () => void }) {
       <label>From<select required value={from} onChange={e => setFrom(e.target.value)}><option value="">Select…</option>{opt(to)}</select></label>
       <label>To<select required value={to} onChange={e => setTo(e.target.value)}><option value="">Select…</option>{opt(from)}</select></label>
       <label>Amount ₹<input required type="number" step="0.01" min="0.01" value={amt} onChange={e => setAmt(e.target.value)} /></label>
-      <label>Date<input type="date" value={date} onChange={e => setDate(e.target.value)} /></label>
+      <label>Date<DateInput  value={date} onChange={e => setDate(e.target.value)} /></label>
       <label>Note<input value={note} onChange={e => setNote(e.target.value)} /></label>
       <p className="muted" style={{ gridColumn: '1/-1', margin: 0 }}>Posts one debit and one credit linked together. It changes both balances but isn't counted as income or spending.</p>
       <button>Transfer</button> <button type="button" className="ghost" onClick={onDone}>Cancel</button>

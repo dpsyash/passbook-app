@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Card } from '../components/ui'
+import { Card, DateInput } from '../components/ui'
 import { amountOn } from '../components/Recurring'
 import { useStore } from '../lib/store'
 import { Txn } from '../lib/types'
@@ -81,8 +81,8 @@ export default function Payments() {
           <select value={fq} onChange={e => setFq(e.target.value)}><option value="">Any frequency</option>{FREQS.map(f => <option key={f[0]} value={f[0]}>{f[1]}</option>)}</select>
           <select value={act} onChange={e => setAct(e.target.value as never)}><option value="">Active + ended</option><option value="active">Active only</option><option value="ended">Ended / paused</option></select>
           <input placeholder="Search plan…" value={q} onChange={e => setQ(e.target.value)} />
-          <label>From<input type="date" value={from} onChange={e => setFrom(e.target.value)} /></label>
-          <label>To<input type="date" value={to} onChange={e => setTo(e.target.value)} /></label>
+          <label>From<DateInput  value={from} onChange={e => setFrom(e.target.value)} /></label>
+          <label>To<DateInput  value={to} onChange={e => setTo(e.target.value)} /></label>
           <input type="number" placeholder="Min ₹" value={min} onChange={e => setMin(e.target.value)} />
           <input type="number" placeholder="Max ₹" value={max} onChange={e => setMax(e.target.value)} />
           <select value={sort} onChange={e => setSort(e.target.value as never)}><option value="due">Sort: due date</option><option value="amount">Sort: amount</option><option value="name">Sort: name</option></select>

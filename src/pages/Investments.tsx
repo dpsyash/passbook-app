@@ -3,7 +3,7 @@ import { FormEvent, useState } from 'react'
 import { useFieldCatalog } from '../lib/fieldCatalog'
 import ExtraFields from '../components/ExtraFields'
 import AccountPicker, { payable } from '../components/AccountPicker'
-import { Card } from '../components/ui'
+import { Card, DateInput } from '../components/ui'
 import { useAuth } from '../lib/auth'
 import { newId, remove, upsert, upsertTxn, useStore, isAdmin } from '../lib/store'
 import { deriveValues, useInvTypes } from '../lib/invTypes'
@@ -107,7 +107,7 @@ export default function Investments() {
           })}
           <label>Invested ₹<input type="number" step="0.01" value={i.invested || ''} onChange={e => setI({ ...i, invested: Number(e.target.value) })} required /></label>
           <label>Current value ₹<input type="number" step="0.01" value={i.current || ''} onChange={e => setI({ ...i, current: Number(e.target.value) })} required /></label>
-          <label>Date<input type="date" value={i.date} onChange={e => setI({ ...i, date: e.target.value })} /></label>
+          <label>Date<DateInput  value={i.date} onChange={e => setI({ ...i, date: e.target.value })} /></label>
           <label>Status<select value={i.status ?? 'active'} onChange={e => setI({ ...i, status: e.target.value as Status })}><option value="active">Active</option><option value="closed">Closed</option></select></label>
           <label>Note<input value={i.note ?? ''} onChange={e => setI({ ...i, note: e.target.value })} /></label>
           <div className="row"><button>Save</button></div>
