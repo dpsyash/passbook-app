@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { FamilyChoice, useAuth } from '../lib/auth'
 import { configured } from '../lib/firebase'
+import { Directory, findFamily } from '../lib/memberLogin'
 import { clearFails, fmtWait, lockLeft, recordFail, triesLeft } from '../lib/pin'
 
 function Setup() {
@@ -30,11 +31,23 @@ export function FamilyPicker({ value, onChange }: { value: FamilyChoice; onChang
 export function Login() {
   const { login } = useAuth()
   const nav = useNavigate()
+  const [params] = useSearchParams()
+  const [mode, setMode] = useState<'email' | 'family'>(params.get('family') ? 'family' : 'email')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [famName, setFamName] = useState(params.get('family') ?? '')
+  const [dir, setDir] = useState<Directory | null>(null)
+  const [looked, setLooked] = useState(false)
   const [error, setError] = useState('')
   const [wait, setWait] = useState(0)
   useEffect(() => { if (!wait) return; const t = setInterval(() => setWait(lockLeft('login:' + email)), 1000); return () => clearInterval(t) }, [wait, email])
+  async function lookup(name = famName) {
+    setError(''); setDir(null); setLooked(false)
+    const d = await findFamily(name)
+    setDir(d); setLooked(true)
+    if (d) setEmail(d.members.find(m => m.email === params.get('member'))?.email ?? d.members[0]?.email ?? '')
+  }
+  useEffect(() => { if (params.get('family')) lookup(params.get('family')!) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   async function submit(e: FormEvent) {
     e.preventDefault()
     const id = 'login:' + email.trim()
@@ -42,17 +55,37 @@ export function Login() {
     if (w) { setWait(w); return }
     try { await login(email, password); clearFails(id); nav('/') } catch (err) {
       recordFail(id); const w2 = lockLeft(id); setWait(w2)
-      setError(w2 ? '' : `${(err as Error).message} · ${triesLeft(id)} tries left`)
+      setError(w2 ? '' : `${mode === 'family' ? 'Wrong code' : (err as Error).message} · ${triesLeft(id)} tries left`)
     }
   }
   return (
     <form className="card auth" onSubmit={submit}>
       <h2>Login</h2><Setup />
-      <input type="email" placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} required />
-      <input type="password" placeholder="Password" value={password} onChange={e => setPassword(e.target.value)} required />
+      <div className="seg" role="tablist">
+        <button type="button" className={mode === 'email' ? 'on' : ''} onClick={() => { setMode('email'); setError('') }}>✉ Email</button>
+        <button type="button" className={mode === 'family' ? 'on' : ''} onClick={() => { setMode('family'); setEmail(''); setError('') }}>👪 Family name</button>
+      </div>
+      {mode === 'email' ? <>
+        <input type="email" placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} required />
+        <input type="password" placeholder="Password" value={password} onChange={e => setPassword(e.target.value)} required />
+      </> : <>
+        <div className="row" style={{ flexWrap: 'nowrap' }}>
+          <input style={{ flex: 1 }} placeholder="Family name" value={famName} onChange={e => { setFamName(e.target.value); setDir(null); setLooked(false) }} />
+          <button type="button" className="ghost" disabled={!famName.trim()} onClick={() => lookup()}>Find</button>
+        </div>
+        {looked && !dir && <p className="err">No family with code-login members found by that name. Ask your admin to enable your login.</p>}
+        {dir && <>
+          <label className="muted">Who are you?
+            <select style={{ width: '100%' }} value={email} onChange={e => setEmail(e.target.value)}>
+              {dir.members.map(m => <option key={m.email} value={m.email}>{m.name}</option>)}
+            </select>
+          </label>
+          <input type="password" inputMode="numeric" placeholder="Code (PIN / OTP from your admin)" value={password} onChange={e => setPassword(e.target.value)} required />
+        </>}
+      </>}
       {wait > 0 && <p className="err">Too many wrong attempts for this user. Try again in {fmtWait(wait)}.</p>}
       {error && !wait && <p className="err">{error}</p>}
-      <button disabled={wait > 0}>Login</button>
+      <button disabled={wait > 0 || (mode === 'family' && !dir)}>Login</button>
       <p>New here? <Link to="/signup">Sign up</Link></p>
     </form>
   )

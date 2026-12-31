@@ -489,6 +489,21 @@ function patchAccount(id: string, fn: (a: Account) => Account) {
 }
 
 /** Transfer an account (and, optionally, its transactions' person) to another member. */
+/** Admin: a login-less person got a real login, so every reference to their old id now points at the new uid. */
+export function rekeyPerson(oldId: string, newId: string) {
+  if (!isAdmin()) return deny('Only a family admin can do this.')
+  const data = { ...state.data } as unknown as Record<string, unknown[]>
+  const dirty = { ...state.dirty }
+  for (const k of Object.keys(data)) {
+    const txt = JSON.stringify(data[k])
+    if (!txt.includes(oldId)) continue
+    data[k] = JSON.parse(txt.split(oldId).join(newId))
+    if (k === 'txns') for (const t of data.txns as Txn[]) dirty[txDoc(t.date)] = true
+    else dirty[k] = true
+  }
+  set({ data: data as unknown as Data, dirty })
+}
+
 export function handover(id: string, toUid: string, moveTxns: boolean) {
   const from = state.data.accounts.find(a => a.id === id)?.userId ?? ''
   patchAccount(id, a => ({

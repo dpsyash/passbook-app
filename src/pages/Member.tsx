@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { deleteDoc, doc, updateDoc } from 'firebase/firestore/lite'
 import { Card } from '../components/ui'
+import { LoginAccess } from '../components/LoginAccess'
+import { isCodeLogin } from '../lib/memberLogin'
 import { DangerAction, DangerZone } from '../components/Danger'
 import { PinSettings } from '../components/PinLock'
 import { useAuth } from '../lib/auth'
@@ -16,7 +18,9 @@ export default function MemberPage() {
   const { uid = '' } = useParams()
   const nav = useNavigate()
   const { me, moveMember } = useAuth()
-  const { members, data } = useStore()
+  const loc = useLocation()
+  const fresh = (loc.state as { code?: string } | null)?.code
+  const { members, data, family } = useStore()
   const m = members.find(x => x.uid === uid)
   const admin = me?.role === 'admin'
   const mine = uid === me?.uid
@@ -38,7 +42,7 @@ export default function MemberPage() {
     <div className="acc-hero">
       <button className="link" onClick={() => nav('/family')}>← Family</button>
       <h2>{m.name}{mine && <small> (you)</small>} <span className="chip">{m.managed ? 'no login' : m.role}</span>{p.relation && <span className="chip">{p.relation}</span>}</h2>
-      <div className="muted">{m.email}{age && ` · ${age}`}{p.phone && ` · ${p.phone}`}</div>
+      <div className="muted">{isCodeLogin(m) ? 'Signs in by family name + code' : m.email}{age && ` · ${age}`}{p.phone && ` · ${p.phone}`}</div>
     </div>
     {msg && <p className="muted">{msg}</p>}
 
@@ -55,6 +59,8 @@ export default function MemberPage() {
     </Card>
 
     {mine && <PinSettings />}
+
+    {admin && !mine && (m.managed || isCodeLogin(m)) && <LoginAccess m={m} familyKey={me?.familyKey ?? ''} familyName={family?.name ?? ''} initialCode={fresh} />}
 
     {admin && !m.managed && !mine && <Card title="Access & PIN (admin)">
       <div className="row">

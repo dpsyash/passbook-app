@@ -3,6 +3,7 @@ import { CopyField, DangerAction, DangerZone } from '../components/Danger'
 import { useNavigate } from 'react-router-dom'
 import { Card } from '../components/ui'
 import { PinSettings } from '../components/PinLock'
+import { isCodeLogin, syncDirectory } from '../lib/memberLogin'
 import { makeReset } from '../lib/pin'
 import { useAuth } from '../lib/auth'
 import { newId, refresh, remove, upsert, useStore, wipeData } from '../lib/store'
@@ -90,7 +91,7 @@ export default function Family() {
               <div className="row between"><b style={{ fontSize: '1.1rem' }}>{m.name}{m.uid === me?.uid && <span className="muted"> (you)</span>}</b>
                 <span className={`badge role-${m.managed ? 'none' : m.role}`}>{m.managed ? 'no login' : m.role}</span></div>
               <div className="muted">{[m.details?.relation, m.details?.dob ? age(m.details.dob) : ''].filter(Boolean).join(' · ') || '—'}</div>
-              <div className="muted" style={{ fontSize: '.85rem', overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.email || m.details?.phone || ''}</div>
+              <div className="muted" style={{ fontSize: '.85rem', overflow: 'hidden', textOverflow: 'ellipsis' }}>{(isCodeLogin(m) ? 'Family-name login' : m.email) || m.details?.phone || ''}</div>
               <div className="mstats"><span>🏦 {accounts.filter(x => x.userId === m.uid).length} accounts</span><span className="link">Open profile →</span></div>
             </div>
           </div>))}</div>
@@ -105,7 +106,7 @@ export default function Family() {
         </div>
         {admin && showFam && <div className="row" style={{ marginTop: '.75rem' }}>
           <input value={name} onChange={e => setName(e.target.value)} placeholder="Family name" />
-          <button disabled={!name.trim() || name === family?.name} onClick={() => run(async () => { await renameFamily(name.trim()); await refresh(true) }, 'Family renamed')}>Save name</button>
+          <button disabled={!name.trim() || name === family?.name} onClick={() => run(async () => { const old = family?.name; await renameFamily(name.trim()); await refresh(true); await syncDirectory(me!.familyKey, name.trim(), members, old) }, 'Family renamed')}>Save name</button>
         </div>}
         {msg && <p className="muted">{msg}</p>}
       </Card>

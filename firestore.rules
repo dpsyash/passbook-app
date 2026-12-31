@@ -51,6 +51,16 @@ service cloud.firestore {
       allow delete: if signedIn() && (request.auth.uid == uid || isAdminOf(resource.data.familyKey));
     }
 
+    // directory/{familyName}: public lookup for the "login by family name" screen.
+    // Holds only { familyKey, name, members: [{ name, email }] } for members who sign in with a code. Only that family's admin writes it.
+    match /directory/{d} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if isAdminOf(request.resource.data.familyKey);
+      allow update: if isAdminOf(resource.data.familyKey) && request.resource.data.familyKey == resource.data.familyKey;
+      allow delete: if isAdminOf(resource.data.familyKey);
+    }
+
     match /families/{fk} {
       allow get: if signedIn();
       allow list: if false;
