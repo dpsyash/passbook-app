@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Build locally and publish dist/ to the gh-build branch (orphan, force-pushed).
+# Build locally and publish dist/ to the gh-pages branch (orphan, force-pushed).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-BRANCH="${1:-gh-build}"
+BRANCH="${1:-gh-pages}"
 REMOTE_URL="$(git remote get-url origin)"
 SRC="$(git rev-parse --short HEAD)"
 
