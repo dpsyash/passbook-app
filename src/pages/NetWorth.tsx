@@ -49,6 +49,7 @@ export default function NetWorth() {
   const nav = useNavigate()
   const [lens, setLens] = useState<Lens | ''>('')
   const [who, setWho] = useState('')
+  const [pop, setPop] = useState('')
   const pick = (l: Lens) => setLens(lens === l ? '' : l)
   const T = (k: 'emiPending' | 'billPending' | 'emiCommitted' | 'gross' | 'liabilities' | 'net' | 'invested' | 'expenses' | 'income' | 'retire' | 'cash') => rows.reduce((s, r) => s + r[k], 0)
   return (
@@ -68,9 +69,22 @@ export default function NetWorth() {
       </div>
       <Card title="Net worth by person">
         <div className="members">{rows.map(r => (
-          <div key={r.m.uid} className={`member ${who === r.m.uid ? "on" : ""}`} style={{ cursor: 'pointer' }} onClick={() => { setWho(who === r.m.uid ? '' : r.m.uid); setLens(l => l || 'all') }}><div className="who">
+          <div key={r.m.uid} className={`member ${who === r.m.uid ? "on" : ""}`} style={{ cursor: 'pointer' }} onClick={() => setPop(r.m.uid)}><div className="who">
             <b>{r.m.name}</b> {r.m.details?.relation && <span className="chip">{r.m.details.relation}</span>}
             <dl>
+              <dt>Cash in accounts</dt><dd>{inr(r.cash)}</dd>
+              <dt><b>Gross assets</b></dt><dd><b>{inr(r.gross)}</b></dd>
+              <dt><b>Net worth</b></dt><dd className={r.net >= 0 ? 'good' : 'bad'}><b>{inr(r.net)}</b></dd>
+            </dl>
+            <small className="muted">Tap for full details</small></div></div>))}</div>
+        <p className="muted">Gross = account balances + investments + FD/RD. Net = gross − loans/cards − EMIs not tracked on a loan account. An EMI linked to a loan account is counted once, through the account; its remaining instalments are shown separately as information.</p>
+      </Card>
+      {rows.filter(r => r.m.uid === pop).map(r => (
+        <div key={r.m.uid} className="modal-back" onMouseDown={e => { if (e.target === e.currentTarget) setPop('') }}>
+          <div className="modal" role="dialog" aria-label={r.m.name}>
+            <div className="modal-head"><h3>{r.m.name}</h3><button className="ghost" onClick={() => setPop('')}>✕</button></div>
+            <div className="modal-body npop">
+<dl>
               <dt>Cash in accounts</dt><dd>{inr(r.cash)}</dd>
               <dt>Invested</dt><dd>{inr(r.invested)}</dd>
               <dt>Investments value</dt><dd>{inr(r.invValue)}</dd>
@@ -85,9 +99,11 @@ export default function NetWorth() {
               <dt>Expenses &amp; bills</dt><dd>{inr(r.expenses)}</dd>
               <dt>EMIs paid</dt><dd>{inr(r.emiPaid)}</dd>
               <dt>Savings rate</dt><dd>{r.income ? Math.round(((r.income - r.expenses - r.emiPaid) / r.income) * 100) + '%' : '—'}</dd>
-            </dl></div></div>))}</div>
-        <p className="muted">Gross = account balances + investments + FD/RD. Net = gross − loans/cards − EMIs not tracked on a loan account. An EMI linked to a loan account is counted once, through the account; its remaining instalments are shown separately as information.</p>
-      </Card>
+            </dl>
+              <button className="ghost" onClick={() => { setWho(r.m.uid); setLens(l => l || 'all'); setPop('') }}>See all items →</button>
+            </div>
+          </div>
+        </div>))}
       {lens && <Items lens={lens} who={who} setWho={setWho} bal={bal} close={() => { setLens(''); setWho('') }} setLens={setLens} />}
     </>
   )
