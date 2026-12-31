@@ -26,6 +26,7 @@ export function LoginAccess({ m, familyKey, familyName, initialCode: fresh, read
   const [shown, setShown] = useState<'otp' | 'link' | null>(null)
   const [until, setUntil] = useState(0)
   const sLeft = until - now
+  useEffect(() => { if (fresh) reveal('otp') }, [fresh]) // eslint-disable-line react-hooks/exhaustive-deps
   const reveal = (k: 'otp' | 'link') => { setShown(k); setUntil(Date.now() + 60_000); setNow(Date.now()) }
   const stored = (() => { try { return m.inv ? fromB64(m.inv) : undefined } catch { return undefined } })()
   const initialCode = left > 0 ? (fresh ?? stored) : undefined
@@ -68,10 +69,10 @@ export function LoginAccess({ m, familyKey, familyName, initialCode: fresh, read
         </div>
         {shown && sLeft > 0 && <>
           {shown === 'otp'
-            ? <div className="otp"><span className="otp-code">{initialCode.slice(0, 4)} {initialCode.slice(4)}</span><span className="muted">one-time code · expires in {hms(left)}</span></div>
+            ? <div className="otp"><span className="otp-code">{initialCode.slice(0, 4)} {initialCode.slice(4)}</span><span className="muted">hides in {mmss(sLeft)} · code itself stays valid {hms(left)}</span></div>
             : <div className="keys"><CopyField label="Share this link (signs them in, then they set a PIN)" value={link(initialCode)} /></div>}
           <div className="otpbar"><i style={{ width: `${sLeft / 600}%` }} /></div>
-          <p className="muted" style={{ fontSize: '.8rem' }}>Hides in {Math.ceil(sLeft / 1000)}s. Share privately; it stops working once they set a PIN.</p>
+          <p className="muted" style={{ fontSize: '.8rem' }}>Link hides in {mmss(sLeft)}; it stays valid {hms(left)} (until they set a PIN). Tap again to re-show.</p>
         </>}
       </>}
       {!readOnly && open && <div className="row" style={{ marginTop: '.75rem' }}>
