@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { DangerAction, DangerZone } from '../components/Danger'
+import { CopyField, DangerAction, DangerZone } from '../components/Danger'
 import { useNavigate } from 'react-router-dom'
 import { Card } from '../components/ui'
 import { PinSettings } from '../components/PinLock'
@@ -17,6 +17,7 @@ export default function Family() {
   const { members, family } = useStore()
   const { me, switchFamily, moveMember, renameFamily, deleteFamily } = useAuth()
   const admin = me?.role === 'admin'
+  const [showFam, setShowFam] = useState(false)
   const [name, setName] = useState(family?.name ?? '')
   const [choice, setChoice] = useState<FamilyChoice>({ mode: 'join', key: '' })
   const [msg, setMsg] = useState('')
@@ -58,29 +59,21 @@ export default function Family() {
 
   return (
     <>
-      <Card title="Family">
-        <div className="grid-form">
-          <label>Family name
-            <input value={name} disabled={!admin} onChange={e => setName(e.target.value)} />
-          </label>
-          <label>Family key (share to let others join)
-            <input readOnly value={me?.familyKey ?? ''} onFocus={e => e.target.select()} />
-          </label>
-          <label>Your user key
-            <input readOnly value={me?.userKey ?? ''} onFocus={e => e.target.select()} />
-          </label>
-        </div>
-        <div className="row" style={{ marginTop: '.75rem' }}>
-          <button className="ghost" onClick={() => navigator.clipboard?.writeText(me?.familyKey ?? '')}>Copy family key</button>
-          {admin && <button disabled={!name.trim() || name === family?.name} onClick={() => run(async () => { await renameFamily(name.trim()); await refresh(true) }, 'Family renamed')}>Save name</button>}
-        </div>
+      <Card title="Family" actions={<button className="ghost" onClick={() => setShowFam(v => !v)}>{showFam ? 'Hide details' : admin ? 'View / edit family details' : 'View family details'}</button>}>
+        <p style={{ margin: 0 }}><b>{family?.name}</b></p>
+        {showFam && <div style={{ display: 'grid', gap: '.75rem', marginTop: '.75rem' }}>
+          {admin && <div className="row">
+            <input value={name} onChange={e => setName(e.target.value)} placeholder="Family name" />
+            <button disabled={!name.trim() || name === family?.name} onClick={() => run(async () => { await renameFamily(name.trim()); await refresh(true) }, 'Family renamed')}>Save name</button>
+          </div>}
+          <CopyField label="Family key (share to let others join)" value={me?.familyKey ?? ''} />
+          <CopyField label="Your user key" value={me?.userKey ?? ''} />
+        </div>}
         {msg && <p className="muted">{msg}</p>}
       </Card>
       <Card title="Add members">
         <div className="grid-form">
-          <label>Invite someone with a login (they still need the admin signup password)
-            <input readOnly value={invite} onFocus={e => e.target.select()} />
-          </label>
+          <CopyField label="Invite link (they still need the admin signup password)" value={invite} />
         </div>
         <div className="row" style={{ marginTop: '.75rem' }}>
           <button className="ghost" onClick={() => { navigator.clipboard?.writeText(invite); setMsg('Invite link copied') }}>Copy invite link</button>
