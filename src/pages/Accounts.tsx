@@ -160,8 +160,6 @@ export default function Accounts() {
         <div className={`t-bal ${owed ? 'bad' : b < 0 ? 'bad' : ''}`}>{x.balHidden ? '🔒 hidden' : <>{owed ? 'owes ' : ''}{inr(owed ? Math.abs(b) : b)}</>}</div>
         <div className="t-act">
           {x.type === 'loan' && <button className="link" onClick={() => setDetail(x.id)}>Open</button>}
-          {editable(x) && <button className="link" onClick={() => openForm(x)}>Edit</button>}
-          {owns(x) && <button className="link" onClick={() => { setSel(x.id); setTo('') }}>Share</button>}
         </div>
       </div>)
   }
