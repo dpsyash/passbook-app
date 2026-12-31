@@ -28,8 +28,10 @@ export default function ReportGrowth() {
   const baseDeps = useMemo(() => mine(data.deposits).filter(d => (d.status ?? 'active') === 'active' && (!kind.length || kind.includes(d.kind))), [data.deposits, who, kind])
   const inv = useMemo(() => baseInv.filter(i => !off.includes(i.id)), [baseInv, off])
   const [dSel, setDSel] = useState<string[] | null>(null)
+  const [dShape, setDShape] = useState('Stacked bars')
+  const [dKind, setDKind] = useState('')
   const deps = useMemo(() => baseDeps.filter(d => !off.includes(d.id)), [baseDeps, off])
-  const depsShown = useMemo(() => deps.filter(d => !dSel || dSel.includes(d.id)), [deps, dSel])
+  const depsShown = useMemo(() => deps.filter(d => (!dSel || dSel.includes(d.id)) && (!dKind || d.kind === dKind)), [deps, dSel, dKind])
   const tog = (id: string) => setOff(o => o.includes(id) ? o.filter(x => x !== id) : [...o, id])
   const allRows = [...baseInv.map(i => ({ id: i.id, name: i.name, type: i.instrument, val: i.current, note: `${(i.invested ? (i.current / i.invested - 1) * 100 : 0).toFixed(1)}%` })), ...baseDeps.map(d => ({ id: d.id, name: d.name, type: d.kind, val: d.maturityAmount, note: `${d.rate}%` }))]
 
@@ -146,11 +148,23 @@ export default function ReportGrowth() {
           <Area type="monotone" dataKey="Invested" name="Money put in" stroke="#64748b" fill="transparent" /></AreaChart>}</ResponsiveContainer></div>
       </Card>}
 
-      {!!deps.length && <Card title="🏛️ Deposit interest, year by year" actions={<MemberPicker noun="deposits" icon="🏛️" people={deps.map(d => ({ uid: d.id, name: `${d.name} (${d.kind})` }))} value={dSel} onChange={setDSel} />}>
+      {!!deps.length && <Card title="🏛️ Deposit interest, year by year" actions={<div className="row" style={{ gap: 8, flexWrap: 'wrap' }}><select value={dKind} onChange={e => setDKind(e.target.value)}><option value="">All categories</option>{[...new Set(deps.map(d => d.kind))].map(k => <option key={k}>{k}</option>)}</select><select value={dShape} onChange={e => setDShape(e.target.value)}>{['Stacked bars', 'Grouped bars', 'Lines', 'Stacked area', 'Cumulative', 'Donut'].map(x => <option key={x}>{x}</option>)}</select><MemberPicker noun="deposits" icon="🏛️" people={deps.map(d => ({ uid: d.id, name: `${d.name} (${d.kind})` }))} value={dSel} onChange={setDSel} /></div>}>
         <p className="muted small">Interest each deposit earns in every calendar year, stacked. Pick which deposits to include from the dropdown.</p>
-        <div className="chart"><ResponsiveContainer width="100%" height={280}><BarChart data={depGrowth}><CartesianGrid strokeDasharray="3 3" stroke="var(--line)" /><XAxis dataKey="year" fontSize={11} /><YAxis tickFormatter={sh} fontSize={11} width={44} />
-          <Tooltip formatter={(v: number, k: string) => [inr(v), depsShown.find(d => d.id === k)?.name ?? k]} contentStyle={{ borderRadius: 10, background: 'var(--tipbg, #fff)', color: 'var(--ink)' }} />
-          {depsShown.map((d, i) => <Bar key={d.id} dataKey={d.id} name={d.name} stackId="i" fill={['#4f46e5', '#10b981', '#f59e0b', '#ec4899', '#06b6d4', '#8b5cf6', '#ef4444', '#84cc16'][i % 8]} radius={i === depsShown.length - 1 ? [5, 5, 0, 0] : 0} />)}</BarChart></ResponsiveContainer></div>
+        {(() => {
+          const col = (i: number) => ['#4f46e5', '#10b981', '#f59e0b', '#ec4899', '#06b6d4', '#8b5cf6', '#ef4444', '#84cc16'][i % 8]
+          const tipd = <Tooltip formatter={(v: number, k: string) => [inr(v), depsShown.find(d => d.id === k)?.name ?? k]} contentStyle={{ borderRadius: 10, background: 'var(--tipbg, #fff)', color: 'var(--ink)' }} />
+          const axes = <><CartesianGrid strokeDasharray="3 3" stroke="var(--line)" /><XAxis dataKey="year" fontSize={11} /><YAxis tickFormatter={sh} fontSize={11} width={44} />{tipd}</>
+          if (!depsShown.length) return <p className="muted">No deposits match.</p>
+          if (dShape === 'Donut') {
+            const sl = depsShown.map((d, i) => ({ name: d.name, value: depGrowth.reduce((a, r) => a + (Number(r[d.id]) || 0), 0), fill: col(i) })).filter(x => x.value > 0)
+            return <div className="chart" key={dShape}><ResponsiveContainer width="100%" height={280}><PieChart><Pie data={sl} dataKey="value" nameKey="name" innerRadius={60} outerRadius={105} paddingAngle={2}>{sl.map(x => <Cell key={x.name} fill={x.fill} />)}</Pie><Tooltip formatter={(v: number) => inr(v)} contentStyle={{ borderRadius: 10, background: 'var(--tipbg, #fff)', color: 'var(--ink)' }} /><Legend /></PieChart></ResponsiveContainer></div>
+          }
+          const cum = dShape === 'Cumulative' ? depGrowth.map((r, i) => { const o: Record<string, number | string> = { year: r.year }; depsShown.forEach(d => { o[d.id] = depGrowth.slice(0, i + 1).reduce((a, x) => a + (Number(x[d.id]) || 0), 0) }); return o }) : depGrowth
+          return <div className="chart" key={dShape}><ResponsiveContainer width="100%" height={280}>{
+            dShape === 'Lines' ? <LineChart data={depGrowth}>{axes}<Legend />{depsShown.map((d, i) => <Line key={d.id} type="monotone" dataKey={d.id} name={d.name} stroke={col(i)} strokeWidth={2.5} dot={false} />)}</LineChart>
+            : dShape === 'Stacked area' || dShape === 'Cumulative' ? <AreaChart data={cum}>{axes}<Legend />{depsShown.map((d, i) => <Area key={d.id} type="monotone" dataKey={d.id} name={d.name} stackId="i" stroke={col(i)} fill={col(i) + '88'} />)}</AreaChart>
+            : <BarChart data={depGrowth}>{axes}<Legend />{depsShown.map((d, i) => <Bar key={d.id} dataKey={d.id} name={d.name} stackId={dShape === 'Grouped bars' ? undefined : 'i'} fill={col(i)} radius={dShape === 'Grouped bars' || i === depsShown.length - 1 ? [5, 5, 0, 0] : 0} />)}</BarChart>}</ResponsiveContainer></div>
+        })()}
         <ol className="topl">{depsShown.map(d => <li key={d.id}><span><b>{d.name}</b><small>{d.kind} · {d.rate}% · matures {d.maturityDate}</small></span><em>{inr(d.maturityAmount)}</em></li>)}</ol>
       </Card>}
     </>
