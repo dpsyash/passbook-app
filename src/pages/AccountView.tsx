@@ -27,6 +27,7 @@ export default function AccountView() {
   const [sp] = useSearchParams()
   const [tab, setTab] = useState<Tab>(() => { const t = sp.get('tab'); return TABS.some(x => x[0] === t) ? (t as Tab) : 'over' })
   const [act, setAct] = useState<Act>('')
+  const [cols, setCols] = useState<string[] | null>(null)
   const [f, setF] = useState({ amount: '', date: today(), category: '', note: '', to: '' })
   const [q, setQ] = useState(''), [dir, setDir] = useState(''), [month, setMonth] = useState(''), [limit, setLimit] = useState(30)
   const [ed, setEd] = useState<Partial<Account> | null>(null)
@@ -230,6 +231,8 @@ export default function AccountView() {
       {tab === 'share' && (() => {
         const people = members.filter(m => !m.managed && m.uid !== a.userId)
         const hide = a.hideTx ?? {}
+        const cp = people.filter(m => !cols || cols.includes(m.uid))
+        const hidCount = (u: string) => Object.values(hide).filter(l => l.includes(u)).length
         const lv = (u: string): Access => a.shared?.[u] ?? a.access ?? 'view'
         const L: Record<string, string> = { private: '🔒 Hidden', items: '🔗 Linked items only', view: '👁 View', edit: '✏️ Edit & add entries', txedit: '🧾 Edit + transactions' }
         const catsHere = [...new Set(data.txns.filter(t => t.accountId === a.id).map(t => t.category).filter(Boolean))].sort()
@@ -252,10 +255,15 @@ export default function AccountView() {
           </Card>
           <Card title="Hide specific transactions (e.g. Salary)">
             <p className="muted" style={{ marginTop: 0 }}>Even people who can open this account won't see these entries — anywhere (passbook, reports, calendar, charts). </p>
-            {!people.length ? <p className="muted">No other members.</p> : <div className="scroll"><table><thead><tr><th>Transactions</th>{people.map(m => <th key={m.uid}>Hide from {m.name}</th>)}</tr></thead>
-              <tbody>{keys.map(k => <tr key={k}><td>{nm(k)}</td>{people.map(m => <td key={m.uid}>
-                <input type="checkbox" checked={!!hide[k]?.includes(m.uid)} disabled={lv(m.uid) === 'private'} onChange={e => setRule(k, e.target.checked ? [...(hide[k] ?? []), m.uid] : (hide[k] ?? []).filter(x => x !== m.uid))} /></td>)}</tr>)}</tbody></table></div>}
-            <p className="muted">Categories listed are the ones used on this account. Changes are local until you press Update.</p>
+            {!people.length ? <p className="muted">No other members.</p> : <>
+              <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center', margin: '0 0 8px' }}>
+                <span className="muted">Show members:</span>
+                {people.map(m => <label key={m.uid} className="inline" style={{ gap: 4 }}><input type="checkbox" checked={!cols || cols.includes(m.uid)} onChange={e => { const cur = cols ?? people.map(x => x.uid); setCols(e.target.checked ? [...cur, m.uid] : cur.filter(x => x !== m.uid)) }} />{m.name}{hidCount(m.uid) > 0 && <small className="muted"> ({hidCount(m.uid)} hidden)</small>}</label>)}
+                <button className="ghost" onClick={() => setCols(null)}>All</button><button className="ghost" onClick={() => setCols([])}>None</button>
+              </div>
+              {!cp.length ? <p className="muted">Tick a member above to set what is hidden from them.</p> : <div className="scroll"><table><thead><tr><th>Transactions</th>{cp.map(m => <th key={m.uid}>Hide from {m.name}</th>)}</tr></thead>
+              <tbody>{keys.map(k => <tr key={k}><td>{nm(k)}</td>{cp.map(m => <td key={m.uid}>
+                <input type="checkbox" checked={!!hide[k]?.includes(m.uid)} disabled={lv(m.uid) === 'private'} onChange={e => setRule(k, e.target.checked ? [...(hide[k] ?? []), m.uid] : (hide[k] ?? []).filter(x => x !== m.uid))} /></td>)}</tr>)}</tbody></table></div>}</>}            <p className="muted">Categories listed are the ones used on this account. Changes are local until you press Update.</p>
           </Card>
         </>
       })()}
