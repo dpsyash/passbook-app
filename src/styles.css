@@ -625,3 +625,12 @@ details.more > summary::-webkit-details-marker { display: none }
 details.more > summary:hover { background: var(--surface2) }
 details.more[open] .more-menu { display: flex; flex-wrap: wrap; gap: .2rem .6rem; padding: .3rem 0 }
 details.more .more-menu button { text-align: left; padding: .35rem .5rem }
+
+.acc-hero .hero-kind{font-size:.7rem;letter-spacing:.12em;font-weight:700;opacity:.75;margin-top:.5rem}
+.acc-hero.hero-bank{border-left:0;border-top:5px solid #6d4aff;background:linear-gradient(135deg,rgba(109,74,255,.16),transparent 70%)}
+.acc-hero.hero-bank .hero-kind{color:#6d4aff}
+.acc-hero.hero-acc{border-left:6px solid #2f9e6e;border-top:0;background:linear-gradient(90deg,rgba(47,158,110,.14),transparent 70%)}
+.acc-hero.hero-acc.ty-loan{border-left-color:#d64545;background:linear-gradient(90deg,rgba(214,69,69,.14),transparent 70%)}
+.acc-hero.hero-acc.ty-credit_card{border-left-color:#e0a030;background:linear-gradient(90deg,rgba(224,160,48,.16),transparent 70%)}
+.acc-hero.hero-acc.ty-current{border-left-color:#3b82f6;background:linear-gradient(90deg,rgba(59,130,246,.14),transparent 70%)}
+.acc-hero.hero-acc.ty-investment{border-left-color:#8b5cf6;background:linear-gradient(90deg,rgba(139,92,246,.14),transparent 70%)}

@@ -51,10 +51,11 @@ export default function BankView() {
 
   return (
     <>
-      <div className="acc-hero">
+      <div className="acc-hero hero-bank">
         <div className="row between"><button className="link" onClick={() => nav('/accounts')}>← Banks</button>
           <select value={id} onChange={e => nav('/banks/' + e.target.value)}>{data.banks.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></div>
-        <h2>🏦 {b.name} {b.closed && <span className="chip bad">closed</span>}</h2>
+        <div className="hero-kind">🏦 BANK</div>
+        <h2>{b.name} {b.closed && <span className="chip bad">closed</span>}</h2>
         <div className="big">{inr(net(all.filter(x => !x.closedOn)) + depVal + invVal)}</div>
         <div className="muted">Total with deposits &amp; investments · {all.filter(x => !x.closedOn).length} active accounts · {members.filter(m => all.some(x => x.userId === m.uid)).map(m => m.name).join(', ') || 'no owners'}</div>
         {<div className="row" style={{ marginTop: '.6rem' }}>

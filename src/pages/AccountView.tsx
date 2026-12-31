@@ -128,11 +128,12 @@ export default function AccountView() {
 
   return (
     <>
-      <div className="acc-hero">
+      <div className={`acc-hero hero-acc ty-${a.type}`}>
         <div className="row between">
           <button className="link" onClick={() => nav('/accounts')}>← Accounts</button>
           <span className="muted">{nameOf.bank(data.banks, a.bankId)} · {nameOf.user(members, a.userId)}</span>
         </div>
+        <div className="hero-kind">💼 ACCOUNT · {a.type.replace('_', ' ').toUpperCase()}</div>
         <h2>{a.name} {a.last4 && <small>••{a.last4}</small>} <span className="chip">{a.type}</span>{a.closedOn && <span className="chip bad">closed {a.closedOn}</span>}</h2>
         <div className={`big ${owed || bal < 0 ? 'bad' : ''}`}>{a.balHidden ? '🔒 Balance hidden' : <>{owed ? 'Owes ' : ''}{inr(owed ? Math.abs(bal) : bal)}</>}</div>
         {!a.balHidden && <div className="muted">This month: <span className="good">+{inr(mIn)}</span> · <span className="bad">−{inr(mOut)}</span>{a.rate != null && <> · {a.rate}% p.a.</>}{a.type === 'credit_card' && a.limit ? <> · limit {inr(a.limit)}, available {inr(a.limit - Math.abs(bal))}</> : null}</div>}
