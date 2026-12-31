@@ -1077,3 +1077,4 @@ button, .btn { max-width: 100%; }
 .custom-line input:first-child{flex:2 1 160px}
 .custom-line select{flex:2 1 170px}
 .custom-line input[type=number]{flex:1 1 110px}
+.modal .agenda { display: flex; margin-top: 0; }
