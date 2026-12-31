@@ -72,7 +72,7 @@ export default function MemberPage() {
         <div><span className="muted">Monitored by</span> {Object.entries(mons[uid] ?? {}).map(([w, g]) => `${members.find(x => x.uid === w)?.name ?? w} (${g.level})`).join(', ') || 'nobody'}</div>
       </div>
       {m.managed ? null : <table className="tbl"><thead><tr><th>Account</th><th>Owner</th><th>Access</th></tr></thead><tbody>
-        {data.accounts.filter(a => !a.closedOn).map(a => { const pr = perm(a, uid, m.role, mons); return <tr key={a.id}><td>{a.name}</td><td>{members.find(x => x.uid === a.userId)?.name ?? '—'}{a.userId === uid ? ' (own)' : ''}</td><td>{pr === 'edit' ? '✏️ edit' : pr === 'view' ? '👁 view' : '🚫 none'}</td></tr> })}
+        {data.accounts.filter(a => !a.closedOn).map(a => { const pr = perm(a, uid, m.role, mons); return <tr key={a.id} style={{ cursor: 'pointer' }} onClick={() => nav(`/accounts/${a.id}`)}><td><b>{a.name}</b>{a.last4 ? ` ••${a.last4}` : ''}<div className="muted" style={{ fontSize: '.78rem' }}>🏦 {data.banks.find(b => b.id === a.bankId)?.name ?? '—'} · {a.type}</div></td><td>{members.find(x => x.uid === a.userId)?.name ?? '—'}{a.userId === uid ? ' (own)' : ''}</td><td>{pr === 'edit' ? '✏️ edit' : pr === 'view' ? '👁 view' : '🚫 none'}</td></tr> })}
         {!data.accounts.length && <tr><td colSpan={3} className="muted">No accounts visible.</td></tr>}
       </tbody></table>}
       <p className="muted" style={{ fontSize: '.8rem' }}>Shows what this person can do under the family rules. Per-account “hide transactions / balance” settings further restrict what they see.</p>
