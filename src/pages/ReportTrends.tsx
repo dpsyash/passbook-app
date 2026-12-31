@@ -12,18 +12,18 @@ type Pt = Record<string, number | string>
 const mlabel = (m: string) => new Date(m + '-01T00:00:00').toLocaleString('en-IN', { month: 'short', year: '2-digit' })
 const monthsFrom = (from: string, n: number) => Array.from({ length: n }, (_, i) => addMonths(from.slice(0, 7) + '-01', i).slice(0, 7))
 
-const chartEl = (shape: string, rows: Pt[], keys: string[], sel: string[], hi: string | null, tip: JSX.Element) => {
+const chartEl = (shape: string, rows: Pt[], keys: string[], sel: string[], hi: string | null, tip: JSX.Element, names: Record<string, string>) => {
   const grid = <CartesianGrid strokeDasharray="3 3" stroke="var(--line)" />
   const xa = <XAxis dataKey="label" fontSize={11} interval="preserveStartEnd" minTickGap={24} />
   const ya = <YAxis tickFormatter={sh} fontSize={11} width={46} />
   const act = keys.map((k, i) => ({ k, c: COL[i % COL.length] })).filter(x => sel.includes(x.k))
   const op = (k: string) => hi && hi !== k ? 0.25 : 1
-  if (shape.includes('bars')) return <BarChart data={rows}>{grid}{xa}{ya}{tip}{act.map(x => <Bar key={x.k} dataKey={x.k} fill={x.c} stackId={shape === 'Stacked bars' ? 's' : undefined} fillOpacity={op(x.k)} animationDuration={600} />)}</BarChart>
-  if (shape.includes('rea')) return <AreaChart data={rows}>{grid}{xa}{ya}{tip}{act.map(x => <Area key={x.k} type="monotone" dataKey={x.k} stroke={x.c} fill={x.c} fillOpacity={hi && hi !== x.k ? 0.08 : 0.3} stackId={shape === 'Stacked area' ? 's' : undefined} strokeWidth={2} animationDuration={600} />)}</AreaChart>
-  return <LineChart data={rows}>{grid}{xa}{ya}{tip}{act.map(x => <Line key={x.k} type={shape === 'Step' ? 'stepAfter' : shape === 'Straight line' ? 'linear' : 'monotone'} dataKey={x.k} stroke={x.c} strokeWidth={hi === x.k ? 4 : 2.5} strokeOpacity={op(x.k)} dot={false} connectNulls={false} animationDuration={600} />)}</LineChart>
+  if (shape.includes('bars')) return <BarChart data={rows}>{grid}{xa}{ya}{tip}{act.map(x => <Bar key={x.k} dataKey={x.k} name={names[x.k]} fill={x.c} stackId={shape === 'Stacked bars' ? 's' : undefined} fillOpacity={op(x.k)} animationDuration={600} />)}</BarChart>
+  if (shape.includes('rea')) return <AreaChart data={rows}>{grid}{xa}{ya}{tip}{act.map(x => <Area key={x.k} type="monotone" dataKey={x.k} name={names[x.k]} stroke={x.c} fill={x.c} fillOpacity={hi && hi !== x.k ? 0.08 : 0.3} stackId={shape === 'Stacked area' ? 's' : undefined} strokeWidth={2} animationDuration={600} />)}</AreaChart>
+  return <LineChart data={rows}>{grid}{xa}{ya}{tip}{act.map(x => <Line key={x.k} name={names[x.k]} type={shape === 'Step' ? 'stepAfter' : shape === 'Straight line' ? 'linear' : 'monotone'} dataKey={x.k} stroke={x.c} strokeWidth={hi === x.k ? 4 : 2.5} strokeOpacity={op(x.k)} dot={false} connectNulls={false} animationDuration={600} />)}</LineChart>
 }
 
-function SeriesChart({ rows, keys, on, tip }: { rows: Pt[]; keys: string[]; on?: number; tip: JSX.Element }) {
+function SeriesChart({ rows, keys, on, names, tip }: { rows: Pt[]; keys: string[]; on?: number; names: Record<string, string>; tip: JSX.Element }) {
   const [sel, setSel] = useState<string[]>(() => keys.slice(0, on ?? keys.length))
   const [hi, setHi] = useState<string | null>(null)
   const [shape, setShape] = useState('Smooth line')
@@ -36,7 +36,7 @@ function SeriesChart({ rows, keys, on, tip }: { rows: Pt[]; keys: string[]; on?:
   const tog = (k: string) => setSel(s => s.includes(k) ? s.filter(x => x !== k) : [...s, k])
   return (<>
     <div className="row" style={{ justifyContent: 'flex-end' }}><label className="inline">Shape<select value={shape} onChange={e => setShape(e.target.value)}>{['Smooth line', 'Straight line', 'Step', 'Area', 'Stacked area', 'Bars', 'Stacked bars'].map(x => <option key={x}>{x}</option>)}</select></label></div>
-    <div className="chart" key={shape}><ResponsiveContainer width="100%" height={340}>{chartEl(shape, rows, keys, sel, hi, tip)}</ResponsiveContainer></div>
+    <div className="chart" key={shape}><ResponsiveContainer width="100%" height={340}>{chartEl(shape, rows, keys, sel, hi, tip, names)}</ResponsiveContainer></div>
     <div className="row" style={{ margin: '8px 0' }}>
       <button className="ghost" onClick={() => setSel(keys)}>Select all</button>
       <button className="ghost" onClick={() => setSel([])}>Clear</button>
@@ -46,7 +46,7 @@ function SeriesChart({ rows, keys, on, tip }: { rows: Pt[]; keys: string[]; on?:
       {keys.map((k, i) => { const st = stat(k), on = sel.includes(k); return (
         <tr key={k} className={on ? 'on' : 'off'} onClick={() => tog(k)} onMouseEnter={() => setHi(k)} onMouseLeave={() => setHi(null)} style={{ cursor: 'pointer' }}>
           <td><label className="cb-row"><input type="checkbox" checked={on} onChange={() => tog(k)} onClick={e => e.stopPropagation()} /><i style={{ background: COL[i % COL.length] }} /></label></td>
-          <td>{k}</td><td className="num">{inr(st.last)}</td><td className="num">{inr(st.max)}</td><td className="num">{inr(st.min)}</td></tr>) })}
+          <td>{names[k] ?? k}</td><td className="num">{inr(st.last)}</td><td className="num">{inr(st.max)}</td><td className="num">{inr(st.min)}</td></tr>) })}
     </tbody></table></div>
   </>)
 }
@@ -68,17 +68,17 @@ export default function ReportTrends({ from, to }: { from?: string; to?: string 
       const tx = data.txns.filter(t => t.accountId === a.id)
       ms.forEach((m, i) => {
         const end = m + '-31'
-        rows[i][a.name] = Math.round(a.opening + tx.filter(t => t.date <= end).reduce((s, t) => s + signed(t), 0))
+        rows[i][a.id] = Math.round(a.opening + tx.filter(t => t.date <= end).reduce((s, t) => s + signed(t), 0))
       })
-      final.set(a.name, Math.abs(rows[rows.length - 1][a.name] as number))
+      final.set(a.id, Math.abs(rows[rows.length - 1][a.id] as number))
     })
     const keep = [...final].sort((a, b) => b[1] - a[1]).map(x => x[0])
-    return { rows, keys: keep, on: 8 }
+    return { rows, keys: keep, on: 8, names: Object.fromEntries(accs.map(a => [a.id, a.name])) }
   }, [data.accounts, data.txns, span, now, from, to])
 
   const fds = useMemo(() => {
     const deps = data.deposits.filter(d => (d.status ?? 'active') === 'active' && (!kind.length || kind.includes(d.kind)))
-    if (!deps.length) return { rows: [] as Pt[], keys: [] as string[] }
+    if (!deps.length) return { rows: [] as Pt[], keys: [] as string[], names: {} as Record<string, string> }
     const first = deps.map(d => d.startDate).sort()[0].slice(0, 7)
     const last = deps.map(d => d.maturityDate).sort().reverse()[0].slice(0, 7)
     const n = Math.min(240, Math.max(2, (Number(last.slice(0, 4)) - Number(first.slice(0, 4))) * 12 + Number(last.slice(5)) - Number(first.slice(5)) + 1))
@@ -91,10 +91,10 @@ export default function ReportTrends({ from, to }: { from?: string; to?: string 
         if (t < s) return
         const f = Math.min(1, (t - s) / Math.max(1, e - s))
         // compound curve between principal and maturity amount
-        rows[i][d.name] = Math.round(d.kind === 'RD' ? base * f + (d.maturityAmount - base) * f * f : base * Math.pow(d.maturityAmount / Math.max(1, base), f))
+        rows[i][d.id] = Math.round(d.kind === 'RD' ? base * f + (d.maturityAmount - base) * f * f : base * Math.pow(d.maturityAmount / Math.max(1, base), f))
       })
     })
-    return { rows, keys: deps.map(d => d.name) }
+    return { rows, keys: deps.map(d => d.id), names: Object.fromEntries(deps.map(d => [d.id, d.name])) }
   }, [data.deposits, now, kind])
 
   const interest = useMemo(() => {
@@ -118,7 +118,7 @@ export default function ReportTrends({ from, to }: { from?: string; to?: string 
 
   const emis = useMemo(() => {
     const list = data.emis.filter(e => (e.status ?? 'active') !== 'closed' && e.tenure > 0)
-    if (!list.length) return { rows: [] as Pt[], keys: [] as string[] }
+    if (!list.length) return { rows: [] as Pt[], keys: [] as string[], names: {} as Record<string, string> }
     const first = list.map(e => e.startDate).sort()[0].slice(0, 7)
     const n = Math.min(360, Math.max(...list.map(e => (Number(e.startDate.slice(0, 4)) - Number(first.slice(0, 4))) * 12 + Number(e.startDate.slice(5, 7)) - Number(first.slice(5)) + e.tenure)) + 1)
     const ms = monthsFrom(first + '-01', n)
@@ -127,16 +127,16 @@ export default function ReportTrends({ from, to }: { from?: string; to?: string 
       let bal = e.principal
       const si = ms.indexOf(e.startDate.slice(0, 7))
       for (let i = Math.max(0, si); i < ms.length && bal > 0; i++) {
-        rows[i][e.title] = Math.round(bal)
+        rows[i][e.id] = Math.round(bal)
         bal = Math.max(0, bal * (1 + e.rate / 1200) - e.monthly)
-        if (bal === 0 && i + 1 < ms.length) rows[i + 1][e.title] = 0
+        if (bal === 0 && i + 1 < ms.length) rows[i + 1][e.id] = 0
       }
     })
-    return { rows, keys: list.map(e => e.title) }
+    return { rows, keys: list.map(e => e.id), names: Object.fromEntries(list.map(e => [e.id, e.title])) }
   }, [data.emis])
 
   const tip = <Tooltip formatter={(v: number) => inr(Math.round(v))} contentStyle={{ borderRadius: 10, background: 'var(--tipbg, #fff)', color: 'var(--ink)' }} />
-  const lines = (c: { rows: Pt[]; keys: string[]; on?: number }) => <SeriesChart rows={c.rows} keys={c.keys} on={c.on} tip={tip} />
+  const lines = (c: { rows: Pt[]; keys: string[]; on?: number; names: Record<string, string> }) => <SeriesChart rows={c.rows} keys={c.keys} on={c.on} names={c.names} tip={tip} />
 
   return (
     <Card title="Trends" actions={
