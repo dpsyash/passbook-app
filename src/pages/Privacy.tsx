@@ -14,7 +14,7 @@ export default function Privacy() {
   const uid = me?.uid ?? ''
   const [picked, setPicked] = useState<string[] | null>(null)
   const people = members.filter(m => !m.managed)
-  const shown = picked ?? people.slice(0, 3).map(m => m.uid)
+  const shown = picked ?? people.slice(0, 2).map(m => m.uid)
   const cols = people.filter(m => shown.includes(m.uid))
   const togglePick = (u: string) => setPicked(shown.includes(u) ? shown.filter(x => x !== u) : [...shown, u])
   const mine = data.accounts.filter(a => (role === 'admin' || a.userId === uid) && !a.archivedOn)
@@ -49,14 +49,15 @@ export default function Privacy() {
       </Card>
 
       <Card title="Who can see which account">
-        {people.length > 0 && <div className="pfilter">
-          <b>Show members</b>
-          <button className="ghost" onClick={() => setPicked(people.map(m => m.uid))}>All</button>
-          <button className="ghost" onClick={() => setPicked([])}>None</button>
-          <button className="ghost" onClick={() => setPicked(people.filter(m => m.uid === uid).map(m => m.uid))}>Just me</button>
-          <div className="row">{people.map(m => <label key={m.uid} className="inline"><input type="checkbox" checked={shown.includes(m.uid)} onChange={() => togglePick(m.uid)} />{m.name}</label>)}</div>
-          <small className="muted">{cols.length} of {people.length} shown</small>
-        </div>}
+        {people.length > 0 && <details className="pdrop">
+          <summary>👥 Members: {cols.length === people.length ? 'All' : cols.length === 0 ? 'None' : cols.map(m => m.name).join(', ')} <small className="muted">({cols.length}/{people.length})</small></summary>
+          <div className="pdrop-m">
+            <div className="pf-b"><button className="ghost" onClick={() => setPicked(people.map(m => m.uid))}>All</button>
+              <button className="ghost" onClick={() => setPicked([])}>None</button>
+              <button className="ghost" onClick={() => setPicked(people.filter(m => m.uid === uid).map(m => m.uid))}>Me</button></div>
+            {people.map(m => <label key={m.uid} className="inline"><input type="checkbox" checked={shown.includes(m.uid)} onChange={() => togglePick(m.uid)} />{m.name}</label>)}
+          </div>
+        </details>}
         {!mine.length ? <p className="muted">No accounts yet.</p> : <div className="scroll"><table>
           <thead><tr><th>Account</th><th>Everyone</th>{cols.map(m => <th key={m.uid}>{m.name}</th>)}</tr>
             <tr><td className="muted">Set a whole column</td><td></td>{cols.map(m => <td key={m.uid}>
@@ -66,7 +67,7 @@ export default function Privacy() {
             <td><select value={a.access ?? 'view'} onChange={e => setSharing(a.id, e.target.value as Access, a.shared)}>{LEVELS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></td>
             {cols.map(m => <td key={m.uid}>{m.uid === a.userId ? <span className="muted">Owner</span> :
               <select value={a.shared?.[m.uid] ?? ''} onChange={e => setOne(a, m.uid, e.target.value)}>
-                <option value="">Default ({LEVELS.find(l => l[0] === (a.access ?? 'view'))?.[1]})</option>{LEVELS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>}</td>)}
+                <option value="">Default</option>{LEVELS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>}</td>)}
           </tr>)}</tbody></table></div>}
       </Card>
 
