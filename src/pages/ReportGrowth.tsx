@@ -14,14 +14,14 @@ const cagr = (inv: number, cur: number, y: number) => inv > 0 && cur > 0 ? (Math
 export default function ReportGrowth() {
   const { data, members } = useStore()
   const [who, setWho] = useState('')
-  const [kind, setKind] = useState('')
+  const [kind, setKind] = useState<string[]>([])
   const [rate, setRate] = useState(12)
   const [sip, setSip] = useState(0)
   const [yrs, setYrs] = useState(10)
   const mine = <T extends { userId: string }>(l: T[]) => l.filter(x => !who || x.userId === who)
 
-  const inv = useMemo(() => mine(data.investments).filter(i => (i.status ?? 'active') === 'active' && (!kind || i.instrument === kind)), [data.investments, who, kind])
-  const deps = useMemo(() => mine(data.deposits).filter(d => (d.status ?? 'active') === 'active' && (!kind || d.kind === kind)), [data.deposits, who, kind])
+  const inv = useMemo(() => mine(data.investments).filter(i => (i.status ?? 'active') === 'active' && (!kind.length || kind.includes(i.instrument))), [data.investments, who, kind])
+  const deps = useMemo(() => mine(data.deposits).filter(d => (d.status ?? 'active') === 'active' && (!kind.length || kind.includes(d.kind))), [data.deposits, who, kind])
 
   const byType = useMemo(() => {
     const m = new Map<string, { name: string; invested: number; current: number }>()

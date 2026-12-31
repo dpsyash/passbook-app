@@ -16,7 +16,7 @@ export default function ReportTrends() {
   const { data } = useStore()
   const [mode, setMode] = useState<(typeof MODES)[number]>(MODES[0])
   const [span, setSpan] = useState(12)
-  const [kind, setKind] = useState('')
+  const [kind, setKind] = useState<string[]>([])
   const now = today().slice(0, 7)
 
   const accounts = useMemo(() => {
@@ -37,7 +37,7 @@ export default function ReportTrends() {
   }, [data.accounts, data.txns, span, now])
 
   const fds = useMemo(() => {
-    const deps = data.deposits.filter(d => (d.status ?? 'active') === 'active' && (!kind || d.kind === kind))
+    const deps = data.deposits.filter(d => (d.status ?? 'active') === 'active' && (!kind.length || kind.includes(d.kind)))
     if (!deps.length) return { rows: [] as Pt[], keys: [] as string[] }
     const first = deps.map(d => d.startDate).sort()[0].slice(0, 7)
     const last = deps.map(d => d.maturityDate).sort().reverse()[0].slice(0, 7)
@@ -60,7 +60,7 @@ export default function ReportTrends() {
   const interest = useMemo(() => {
     const ms = monthsFrom(now + '-01', 24)
     const rows: Pt[] = ms.map(m => ({ label: mlabel(m), Accrual: 0, Payouts: 0, cum: 0 }))
-    data.deposits.filter(d => (d.status ?? 'active') === 'active' && (!kind || d.kind === kind)).forEach(d => {
+    data.deposits.filter(d => (d.status ?? 'active') === 'active' && (!kind.length || kind.includes(d.kind))).forEach(d => {
       const base = d.kind === 'RD' ? d.monthly * (d.tenure ?? 0) : d.principal
       const gain = Math.max(0, d.maturityAmount - base)
       const tenureM = Math.max(1, (Date.parse(d.maturityDate) - Date.parse(d.startDate)) / (30.44 * 864e5))

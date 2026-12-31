@@ -12,13 +12,14 @@ export function useAssetKinds(only?: 'deposit') {
   return [...m].sort((a, b) => b[1] - a[1])
 }
 
-export function AssetChips({ value, onChange, only }: { value: string; onChange: (v: string) => void; only?: 'deposit' }) {
+export function AssetChips({ value, onChange, only }: { value: string[]; onChange: (v: string[]) => void; only?: 'deposit' }) {
   const kinds = useAssetKinds(only)
   if (!kinds.length) return null
+  const toggle = (k: string) => onChange(value.includes(k) ? value.filter(x => x !== k) : [...value, k])
   return (
     <div className="achips" role="group" aria-label="Asset type">
-      <button className={!value ? 'on' : ''} onClick={() => onChange('')}>🧺 All</button>
-      {kinds.map(([k, n]) => <button key={k} className={value === k ? 'on' : ''} onClick={() => onChange(value === k ? '' : k)}>{assetIcon(k)} {k}<i>{n}</i></button>)}
+      <button className={!value.length ? 'on' : ''} onClick={() => onChange([])}><span className="cb">{!value.length ? '✓' : ''}</span>🧺 All</button>
+      {kinds.map(([k, n]) => <button key={k} className={value.includes(k) ? 'on' : ''} aria-pressed={value.includes(k)} onClick={() => toggle(k)}><span className="cb">{value.includes(k) ? '✓' : ''}</span>{assetIcon(k)} {k}<i>{n}</i></button>)}
     </div>
   )
 }

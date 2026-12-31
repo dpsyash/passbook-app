@@ -12,10 +12,10 @@ const tip = <Tooltip formatter={(v: number) => `${v.toFixed(2)}%`} contentStyle=
 
 export default function ReportReturns() {
   const { data } = useStore()
-  const [kind, setKind] = useState('')
+  const [kind, setKind] = useState<string[]>([])
   const a = useMemo(() => {
-    const inv = data.investments.filter(i => (i.status ?? 'active') === 'active' && i.invested > 0 && (!kind || i.instrument === kind)).map(i => ({ name: i.name, kind: i.instrument, rate: (Math.pow(Math.max(0.0001, i.current) / i.invested, 1 / years(i.date)) - 1) * 100, amt: i.current, src: 'Investment' }))
-    const dep = data.deposits.filter(d => (d.status ?? 'active') === 'active' && (!kind || d.kind === kind)).map(d => ({ name: d.name, kind: d.kind, rate: eff(d.rate), amt: d.principal || d.monthly * (d.tenure ?? 0), src: 'Deposit' }))
+    const inv = data.investments.filter(i => (i.status ?? 'active') === 'active' && i.invested > 0 && (!kind.length || kind.includes(i.instrument))).map(i => ({ name: i.name, kind: i.instrument, rate: (Math.pow(Math.max(0.0001, i.current) / i.invested, 1 / years(i.date)) - 1) * 100, amt: i.current, src: 'Investment' }))
+    const dep = data.deposits.filter(d => (d.status ?? 'active') === 'active' && (!kind.length || kind.includes(d.kind))).map(d => ({ name: d.name, kind: d.kind, rate: eff(d.rate), amt: d.principal || d.monthly * (d.tenure ?? 0), src: 'Deposit' }))
     const loans = data.emis.filter(e => (e.status ?? 'active') !== 'closed').map(e => {
       const total = e.monthly * e.tenure
       return { name: e.title, rate: e.rate, principal: e.principal, interest: Math.max(0, total - e.principal), total, ratio: e.principal ? (total - e.principal) / e.principal * 100 : 0 }
@@ -30,7 +30,7 @@ export default function ReportReturns() {
     return { earn: earn.sort((x, y) => y.rate - x.rate), loans, earnAmt, earnRate, debt, borrowRate, cash, monthlyOut: last3 }
   }, [data, kind])
 
-  const all = !kind
+  const all = !kind.length
   const real = a.earnRate - INFLATION
   const runway = a.monthlyOut > 0 ? a.cash / a.monthlyOut : 0
   const doubling = a.earnRate > 0 ? 72 / a.earnRate : 0
