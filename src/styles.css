@@ -737,3 +737,5 @@ label.autopay-toggle { flex-direction: row; align-items: center; justify-self: s
 .chev { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-right: 6px; border-radius: 50%; font-size: 1.1rem; line-height: 1; background: #ffffff1f; color: #fff; transition: transform .28s ease, background .2s; flex: none; }
 .chev:hover { background: #ffffff40; }
 details[open] > summary > .chev { transform: rotate(90deg); }
+
+.tree.bank .t-acc[style*="pointer"]:active { transform: scale(.985); transition: transform .12s ease; }

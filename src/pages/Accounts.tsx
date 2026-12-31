@@ -115,7 +115,7 @@ export default function Accounts() {
     const links = [...(x.linked ?? []), ...data.accounts.filter(y => y.linked?.includes(x.id) && !(x.linked ?? []).includes(y.id)).map(y => y.id)]
     return (
       <div className={`t-acc ty-${x.type} ${x.userId === me?.uid ? 'mine' : 'theirs'}`} style={{ '--bc': hue(x.bankId), ...(x.closedOn ? { opacity: .6 } : {}), ...(x.type !== 'loan' ? { cursor: 'pointer' } : {}) } as React.CSSProperties}
-        onClick={x.type !== 'loan' ? e => { if (!(e.target as HTMLElement).closest('button,a,summary,details,input,select')) setDetail(x.id) } : undefined}>
+        onClick={x.type !== 'loan' ? e => { const h = (e.target as HTMLElement).closest('button,a,summary,details,input,select'); if (!h || !e.currentTarget.contains(h)) setDetail(x.id) } : undefined}>
         <div className="t-main">
           <button className="link" onClick={() => setDetail(x.id)}><b>{x.name}</b></button>
           <span className={`chip ty-chip ty-${x.type}`}>{x.type}</span>{(() => { const u = unlockOf(x.id); return u ? <span className="chip unlock" title="Unlocked for this session only">🔓 unlocked{u.until ? ` until ${new Date(u.until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''} · {u.want && !(u.want.bal && u.want.book) ? (u.want.bal ? 'balance only' : 'passbook only') : 'balance + passbook'}</span> : null })()}{x.userId !== me?.uid && <span className="chip owner-chip">{nameOf.user(members, x.userId)}</span>}{x.closedOn && <span className="chip bad">closed {x.closedOn}</span>}{x.last4 && <span className="muted">••{x.last4}</span>}
