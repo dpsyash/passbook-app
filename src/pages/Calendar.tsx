@@ -38,9 +38,12 @@ export default function Calendar() {
   const blank = (date: string): CalEvent => ({ id: newId(), userId: me?.uid ?? '', title: '', date, repeat: 'none' })
   const [ev, setEv] = useState<CalEvent | null>(null)
   const [open, setOpen] = useState(false)
+  const [pick, setPick] = useState(false)
+  const [dir, setDir] = useState(0)
+  const [py, setPy] = useState(now.getFullYear())
 
   const ym = `${y}-${pad(m)}`, first = `${ym}-01`, last = `${ym}-${pad(daysIn(y, m))}`
-  const move = (d: number) => { const t = new Date(y, m - 1 + d, 1); setY(t.getFullYear()); setM(t.getMonth() + 1) }
+  const move = (d: number) => { setDir(d); const t = new Date(y, m - 1 + d, 1); setY(t.getFullYear()); setM(t.getMonth() + 1) }
 
   const items = useMemo(() => {
     const out: Item[] = []
@@ -214,7 +217,16 @@ export default function Calendar() {
       <div className="calbar">
         <div className="calnav">
           <button className="ghost" aria-label="Previous month" onClick={() => move(-1)}>‹</button>
-          <h2>{monthName} {y}</h2>
+          <div className="calpick">
+            <button type="button" className="calttl" aria-expanded={pick} onClick={() => { setPy(y); setPick(p => !p) }}>{monthName} {y} <span>▾</span></button>
+            {pick && <><div className="calpick-bg" onClick={() => setPick(false)} /><div className="calpop">
+              <div className="calpop-y"><button className="ghost" onClick={() => setPy(py - 1)} aria-label="Previous year">‹</button><b>{py}</b><button className="ghost" onClick={() => setPy(py + 1)} aria-label="Next year">›</button></div>
+              <div className="calpop-m">{Array.from({ length: 12 }, (_, i) => <button key={i} type="button" className={py === y && i + 1 === m ? 'on' : 'ghost'}
+                onClick={() => { setDir(py * 12 + i > y * 12 + m - 1 ? 1 : -1); setY(py); setM(i + 1); setPick(false) }}>{new Date(2000, i, 1).toLocaleString('en-IN', { month: 'short' })}</button>)}</div>
+              <label className="calpop-d">Jump to date<input type="date" value={sel} onChange={e => { const v = e.target.value; if (!v) return; setDir(v > sel ? 1 : -1); setSel(v); setY(Number(v.slice(0, 4))); setM(Number(v.slice(5, 7))); setPick(false); openDay(v) }} /></label>
+              <button type="button" className="ghost" onClick={() => { setDir(0); setY(now.getFullYear()); setM(now.getMonth() + 1); setSel(today()); setPick(false) }}>Today</button>
+            </div></>}
+          </div>
           <button className="ghost" aria-label="Next month" onClick={() => move(1)}>›</button>
           <button className="ghost" onClick={() => { setY(now.getFullYear()); setM(now.getMonth() + 1); setSel(today()) }}>Today</button>
         </div>
@@ -232,7 +244,7 @@ export default function Calendar() {
       </div>
 
       <Card>
-        <div className="calgrid">
+        <div key={ym} className={`calgrid ${dir > 0 ? 'sl-next' : dir < 0 ? 'sl-prev' : ''}`}>
           {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => <div key={d} className="calhead">{d}</div>)}
           {cells.map((d, k) => {
             if (d < 1 || d > daysIn(y, m)) {
