@@ -43,10 +43,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loadProfile = useCallback(async (u: User) => {
     setProfileError('')
+    const PK = `passbook:profile:${u.uid}`
     try {
       const snap = await getDoc(doc(db, 'users', u.uid))
       if (!snap.exists()) { setMe(null); return }
       const p = snap.data() as Omit<Member, 'uid'>
+      localStorage.setItem(PK, JSON.stringify(p))
       const fam = await getDoc(doc(db, 'families', p.familyKey))
       if (!fam.exists()) {
         setMe(null)
@@ -58,6 +60,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       registerSession(u.uid).then(ok => { if (!ok) { clearGrants(); signOut(auth) } }).catch(() => {})
       await init(u.uid, p.familyKey, p.role)
     } catch (e) {
+      // Offline: reuse the last known profile so the app opens from the local cache.
+      const cached = localStorage.getItem(PK)
+      if (cached && (!navigator.onLine || /offline|network|unavailable|failed to fetch/i.test((e as Error).message))) {
+        const p = JSON.parse(cached) as Omit<Member, 'uid'>
+        setMe({ uid: u.uid, ...p })
+        await init(u.uid, p.familyKey, p.role)
+        return
+      }
       setMe(null)
       setProfileError((e as Error).message)
     }

@@ -32,7 +32,7 @@ function AutoSave() {
     if (!secs) return
     const id = setInterval(() => {
       const st = getState()
-      if (!st.busy && dirtyCount(st) > 0) refresh().then(() => push())
+      if (navigator.onLine && !st.busy && dirtyCount(st) > 0) refresh().then(() => push())
     }, secs * 1000)
     return () => clearInterval(id)
   }, [secs])
@@ -116,9 +116,20 @@ function Bell({ alerts: base }: { alerts: Alert[] }) {
 import { requestsOf } from '../lib/requests'
 import { useTheme, useZoom, ZOOM_MAX, ZOOM_MIN } from '../lib/theme'
 
+export function useOnline() {
+  const [on, setOn] = useState(navigator.onLine)
+  useEffect(() => {
+    const f = () => setOn(navigator.onLine)
+    window.addEventListener('online', f); window.addEventListener('offline', f)
+    return () => { window.removeEventListener('online', f); window.removeEventListener('offline', f) }
+  }, [])
+  return on
+}
+
 export function Layout() {
   const { me, logout } = useAuth()
   const s = useStore()
+  const online = useOnline()
   const n = dirtyCount(s)
   const dueSoon = s.data.emis.filter(e => (e.status ?? 'active') === 'active' && e.paid < e.tenure && !(e.snooze && e.snooze > today()) && daysUntil(nextDueOf(e)) <= 3).length
   const alerts = computeAlerts(s.data)
@@ -172,9 +183,9 @@ export function Layout() {
           </span>
           <button className="ghost" title="Switch light / dark mode (press Update to save it)" onClick={toggleTheme}>{theme === 'dark' ? '☀️' : '🌙'}</button>
           <Bell alerts={alerts} />
-          <button className="ghost" disabled={s.busy} onClick={() => refresh()}>🔄<span className="lbl"> Refresh</span></button>
+          <button className="ghost" disabled={s.busy || !online} title={online ? undefined : 'Offline — reconnect to refresh'} onClick={() => refresh()}>🔄<span className="lbl"> Refresh</span></button>
           <AutoSave />
-          <button className={n > 0 ? 'pending' : ''} disabled={s.busy || n === 0} onClick={async () => { await refresh(); await push() }}>
+          <button className={n > 0 ? 'pending' : ''} disabled={s.busy || n === 0 || !online} title={online ? undefined : 'Offline — changes are kept on this device'} onClick={async () => { await refresh(); await push() }}>
             ☁<span className="lbl"> Update</span>{n ? ` (${n})` : ''}{n > 0 && <i className="dot" />}
           </button>
           <button className="ghost hdr-logout" onClick={logout}>🚪<span className="lbl"> Logout</span></button>
@@ -184,6 +195,7 @@ export function Layout() {
       {s.error && <div key={s.error} className="banner err alert-pop" role="alert" onClick={clearError}>🚫 {s.error}</div>}
       {dueSoon > 0 && <div className="banner"><NavLink to="/bills">⏰ {dueSoon} EMI / bill{dueSoon > 1 ? 's' : ''} due within 3 days or overdue — review</NavLink></div>}
       {s.conflicts.length > 0 && <div className="banner err"><NavLink to="/changes">⚠ {s.conflicts.length} conflict{s.conflicts.length > 1 ? 's' : ''} with changes from someone else — review</NavLink></div>}
+      {!online && <div className="banner">📴 You're offline — everything works from this device. Changes are saved locally; press Update when you're back online.</div>}
       {n > 0 && <div className="banner">You have unsynced changes stored on this device. <NavLink to="/changes">Review them</NavLink>, then press Update to save to the cloud.</div>}
       <main><Outlet /></main>
       </div>

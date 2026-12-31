@@ -2,6 +2,7 @@ import { FormEvent, useMemo, useState } from 'react'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Card, FormCard } from '../components/ui'
 import AccountPicker from '../components/AccountPicker'
+import { useAssumptions } from '../lib/assumptions'
 import { useAuth } from '../lib/auth'
 import { fyLabel, fyOf } from '../lib/analytics'
 import { isAdmin, newId, remove, upsert, upsertTxn, useStore } from '../lib/store'
@@ -25,7 +26,10 @@ export default function Salary({ uid }: { uid?: string } = {}) {
   const [who, setWho] = useState(uid ?? me?.uid ?? '')
   const [fy, setFy] = useState(fyOf(today()))
   const [open, setOpen] = useState(false)
-  const [rates, setRates] = useState({ EPF: 8.25, NPS: 10 })
+  const asm = useAssumptions()
+  const [over, setOver] = useState<{ EPF?: number; NPS?: number }>({})
+  const rates = { EPF: over.EPF ?? asm.EPF, NPS: over.NPS ?? asm.NPS }
+  const setRates = (r: { EPF: number; NPS: number }) => setOver(r)
   const blank = (): SalarySlip => ({ id: newId(), userId: who || me?.uid || '', month: today().slice(0, 7), employer: '', basic: 0, hra: 0, allowances: 0, bonus: 0, epfEmp: 0, epfEr: 0, npsEmp: 0, npsEr: 0, pt: 0, tds: 0, otherDed: 0, gross: 0, net: 0 })
   const [f, setF] = useState<SalarySlip>(blank())
 

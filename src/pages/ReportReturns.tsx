@@ -2,15 +2,16 @@ import { useMemo, useState } from 'react'
 import { AssetChips } from '../components/AssetChips'
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Card } from '../components/ui'
+import { useAssumptions } from '../lib/assumptions'
 import { useStore } from '../lib/store'
 import { inr, today } from '../lib/utils'
 
-const INFLATION = 6
 const years = (from: string) => Math.max(1 / 12, (Date.parse(today()) - Date.parse(from)) / (365.25 * 864e5))
 const eff = (r: number) => (Math.pow(1 + r / 400, 4) - 1) * 100
 const tip = <Tooltip formatter={(v: number) => `${v.toFixed(2)}%`} contentStyle={{ borderRadius: 10, background: 'var(--tipbg, #fff)', color: 'var(--ink)' }} />
 
 export default function ReportReturns() {
+  const INFLATION = useAssumptions().inflation
   const { data } = useStore()
   const [kind, setKind] = useState<string[]>([])
   const a = useMemo(() => {

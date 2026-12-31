@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Area, AreaChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Card } from './ui'
+import { useAssumptions } from '../lib/assumptions'
 import { useStore } from '../lib/store'
 import { inr, monthsDiff, today } from '../lib/utils'
 
@@ -10,6 +11,7 @@ const HORIZONS: [number, string][] = [[3, '3m'], [6, '6m'], [12, '1y'], [36, '3y
 export default function Growth() {
   const { data, members } = useStore()
   const [horizon, setHorizon] = useState(6)
+  const asm = useAssumptions()
   const [growth, setGrowth] = useState(() => Number(localStorage.getItem('passbook:growth') ?? 10))
   const [group, setGroup] = useState('')
   const [user, setUser] = useState('')
@@ -33,9 +35,9 @@ export default function Growth() {
       })
     })
     data.investments.filter(i => (i.status ?? 'active') === 'active').forEach(i =>
-      out.push({ group: i.instrument, userId: i.userId, bankId: '', at: k => i.current * Math.pow(1 + (({ EPF: 8.25, PPF: 7.1, NPS: 10 } as Record<string, number>)[i.instrument] ?? growth) / 100, k / 12), put: () => i.current }))
+      out.push({ group: i.instrument, userId: i.userId, bankId: '', at: k => i.current * Math.pow(1 + (({ EPF: asm.EPF, PPF: asm.PPF, NPS: asm.NPS } as Record<string, number>)[i.instrument] ?? growth) / 100, k / 12), put: () => i.current }))
     return out
-  }, [data, growth])
+  }, [data, growth, asm])
 
   const groups = [...new Set(items.map(i => i.group))]
   const sel = items.filter(i => (!group || i.group === group) && (!user || i.userId === user) && (!bank || i.bankId === bank))

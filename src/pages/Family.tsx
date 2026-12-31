@@ -8,6 +8,7 @@ import { PinSettings } from '../components/PinLock'
 import { isCodeLogin, syncDirectory } from '../lib/memberLogin'
 import { makeReset } from '../lib/pin'
 import { useAuth } from '../lib/auth'
+import { DEFAULT_ASSUMPTIONS, saveAssumptions, useAssumptions } from '../lib/assumptions'
 import { getState, newId, refresh, remove, upsert, useStore, wipeData } from '../lib/store'
 import { FamilyPicker } from './Auth'
 import { Member, Person, RELATIONS } from '../lib/types'
@@ -19,6 +20,7 @@ type FTab = 'family' | 'add' | 'history' | 'sessions' | 'storage' | 'advanced'
 const META: Record<FTab, [string, string]> = { family: ['🏠', 'Family details'], history: ['🕘', 'Logins & history'], sessions: ['📱', 'Active sessions'], add: ['➕', 'Add members'], storage: ['💾', 'Storage & settings'], advanced: ['🧰', 'Advanced options'] }
 
 export default function Family() {
+  const asm = useAssumptions()
   const nav = useNavigate()
   const { members, family, data } = useStore()
   const accounts = data.accounts
@@ -173,6 +175,14 @@ export default function Family() {
 
       </>}
       {tab === 'advanced' && <>
+      <Card title="📐 Assumptions">
+        <p className="muted" style={{ marginTop: 0 }}>Used for projections and real-return reports. Defaults are typical Indian rates{admin ? '.' : ' — only an admin can change them.'}</p>
+        <div className="row" style={{ flexWrap: 'wrap', gap: 12 }}>
+          {([['inflation', 'Inflation'], ['EPF', 'EPF rate'], ['NPS', 'NPS return'], ['PPF', 'PPF rate']] as const).map(([k, l]) =>
+            <label key={k}>{l} % / yr<input type="number" step="0.05" min="0" max="30" style={{ width: 100 }} disabled={!admin} value={asm[k]} onChange={e => saveAssumptions({ [k]: Number(e.target.value) })} /></label>)}
+        </div>
+        <button className="ghost" style={{ marginTop: 8 }} disabled={!admin} onClick={() => saveAssumptions(null)}>↺ Reset to defaults ({DEFAULT_ASSUMPTIONS.inflation}% / {DEFAULT_ASSUMPTIONS.EPF}% / {DEFAULT_ASSUMPTIONS.NPS}% / {DEFAULT_ASSUMPTIONS.PPF}%)</button>
+      </Card>
       {admin && <DangerZone always>
         <DangerAction strict label="Erase all transactions" word="ERASE ALL TRANSACTIONS" desc="Permanently deletes every transaction for everyone, on every device. Accounts are kept. Export CSVs first."
           onConfirm={() => run(async () => { if (!(await wipeData('transactions'))) throw new Error('Erase failed — see the error banner') }, 'All transactions erased; accounts kept')} />

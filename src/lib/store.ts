@@ -73,7 +73,7 @@ export function removeRequests(ids: string[]) {
 let state: State = empty()
 const subs = new Set<() => void>()
 
-function set(p: Partial<State>) {
+export function set(p: Partial<State>) {
   state = { ...state, ...p }
   if (state.uid) {
     const { data, members, rev, dirty, lastSync, family, base, incoming, conflicts } = state
@@ -151,7 +151,7 @@ export function useAccess() {
   return useMemo(() => (accountId: string): Perm => myPerm(s.data.accounts.find(a => a.id === accountId)), [s])
 }
 
-const deny = (msg: string) => { set({ error: msg }); return false }
+export const deny = (msg: string) => { set({ error: msg }); return false }
 export const clearError = () => set({ error: '' })
 const canWrite = () => state.role !== 'viewer' || deny('Your role is read-only.')
 
