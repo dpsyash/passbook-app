@@ -108,7 +108,7 @@ export default function Accounts() {
   const delAcc = (x: Account) => hasTxns(x) ? closeAcc(x) : window.confirm(`Delete ${x.name}? It has no transactions.`) && remove('accounts', x.id)
   const [showClosed, setShowClosed] = useState(true)
   const net = (list: Account[]) => list.reduce((t, x) => t + (x.type === 'loan' || x.type === 'credit_card' ? -Math.abs(bal.get(x.id) ?? 0) : bal.get(x.id) ?? 0), 0)
-  const PAL = ['#2563eb', '#db2777', '#059669', '#d97706', '#7c3aed', '#0891b2', '#dc2626', '#65a30d']
+  const PAL = ['#1e3a8a', '#0f766e', '#4338ca', '#0e7490', '#334155', '#1d4ed8', '#115e59', '#3730a3']
   const hue = (k: string) => PAL[[...k].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % PAL.length]
   const AccRow = ({ x }: { x: Account }) => {
     const owed = x.type === 'loan' || x.type === 'credit_card', b = bal.get(x.id) ?? 0
