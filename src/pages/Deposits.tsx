@@ -132,9 +132,14 @@ export default function Deposits() {
     }
     // every deposit is its own account, linked to the savings account it is funded from
     let sv: Account | undefined = dep.accountId ? data.accounts.find(z => z.id === dep.accountId) : data.accounts.find(z => z.userId === dep.userId && z.bankId === bankId && z.type === 'savings' && !z.closedOn)
-    if (sv && wouldOverdraw(sv.id, opening)) { alert(`${sv.name} doesn't have ₹${opening.toLocaleString('en-IN')} — add funds first, or pick another savings account.`); return }
+    if (sv && wouldOverdraw(sv.id, opening)) {
+      if (dep.accountId) { alert(`${sv.name} doesn't have ₹${opening.toLocaleString('en-IN')} — add funds first, or pick another savings account.`); return }
+      // Auto mode: assume the bank's savings account funded it, so cover the shortfall in its opening balance
+      const short = opening - (data.txns.reduce((t, x) => (x.accountId === sv!.id ? t + (x.direction === 'in' ? x.amount : -x.amount) : t), sv.opening))
+      sv = { ...sv, opening: sv.opening + short, note: `${sv.note ? sv.note + ' · ' : ''}Opening raised by ₹${short.toLocaleString('en-IN')} to fund ${dep.name}` }
+    }
     if (!sv) {
-      sv = { id: newId(), userId: dep.userId, bankId, name: 'Savings', type: 'savings', last4: '', opening, openedOn: dep.startDate, note: `Auto-created for ${dep.name}. Opening balance assumes the funds for this ${dep.kind} — edit if different.` }
+      sv = { id: newId(), userId: dep.userId, bankId, name: `${nameOf.bank(data.banks, bankId)} Savings`, type: 'savings', last4: '', opening, openedOn: dep.startDate, note: `Auto-created for ${dep.name}. Opening balance assumes the funds for this ${dep.kind} — edit if different.` }
     }
     const fdId = newId()
     const fd: Account = { id: fdId, userId: dep.userId, bankId, name: dep.name, type: 'investment', last4: '', opening: 0, openedOn: dep.startDate, rate: dep.rate, linked: [sv.id], note: `${dep.kind} · funded from ${sv.name}` }
