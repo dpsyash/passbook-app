@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Card } from './ui'
 import { useAuth } from '../lib/auth'
 import { clearGrants } from '../lib/grants'
-import { AccessReq, approve, deleteRequests, deny, purgeOld, redeem, requestsOf, revoke, sendRequest, ttlDays } from '../lib/requests'
+import { AccessReq, approve, deleteRequests, deny, purgeOld, redeem, requestsOf, revoke, savedCode, sendRequest, ttlDays } from '../lib/requests'
 import { getState, grantedIds, refresh, useStore } from '../lib/store'
 
 type Tab = 'inbox' | 'mine' | 'new' | 'history'
@@ -49,7 +49,7 @@ export function AccessRequests() {
   const Row = ({ children, actions }: { children: React.ReactNode; actions?: React.ReactNode }) =>
     <div className="row between" style={{ flexWrap: 'wrap', gap: '.5rem', padding: '.55rem .7rem', margin: '.35rem 0', border: '1px solid var(--line)', borderRadius: 10, background: 'var(--surface2)' }}><div>{children}</div><div className="row">{actions}</div></div>
   const Empty = ({ t }: { t: string }) => <p className="muted" style={{ textAlign: 'center', padding: '.8rem 0' }}>{t}</p>
-  const code = (r: AccessReq) => codes[r.id]
+  const code = (r: AccessReq) => codes[r.id] ?? savedCode(r)
 
   return (
     <Card title={`🔐 Access requests${urgent ? ` · ${urgent} need attention` : ''}`} actions={<button className="ghost" onClick={() => setTab(cur ? ('' as Tab) : 'inbox')}>{cur ? 'Hide' : 'Open'}</button>}>
@@ -59,10 +59,10 @@ export function AccessRequests() {
         {cur === 'inbox' && (inbox.length === 0 ? <Empty t="No requests for your accounts." /> : inbox.map(r => (
           <Row key={r.id} actions={r.status === 'pending' ? <>
             <button onClick={() => run(async () => { const c = await approve(r); setCodes(x => ({ ...x, [r.id]: c })) })}>Approve</button>
-            <button className="ghost bad" onClick={() => deny(r)}>Deny</button></> : <button className="ghost bad" onClick={() => revoke(r)}>Cancel</button>}>
+            <button className="ghost bad" onClick={() => deny(r)}>Deny</button></> : <><button className="ghost" onClick={() => run(async () => { const c = await approve(r); setCodes(x => ({ ...x, [r.id]: c })) })}>↻ New code</button><button className="ghost bad" onClick={() => revoke(r)}>Cancel</button></>}>
             <b>{name(r.requester)}</b> → {accName(r.accountId)}
             <div className="muted">“{r.reason || 'no reason'}” · {when(r.at)}</div>
-            {r.status === 'approved' && <div>Code <b className="otp-code">{code(r) ?? '• • • • • •'}</b> <span className="muted">· valid {left(r.exp)} · press Update, then tell {name(r.requester)}</span></div>}
+            {r.status === 'approved' && <div>Code <b className="otp-code">{code(r) ?? '(not on this device — use ↻ New code)'}</b> <span className="muted">· {(r.exp ?? 0) >= now ? `valid ${left(r.exp)}` : 'expired — use ↻ New code'} · press Update, then tell {name(r.requester)}</span></div>}
           </Row>)))}
 
         {cur === 'mine' && (mine.length === 0 ? <Empty t="You have no open requests." /> : mine.map(r => (

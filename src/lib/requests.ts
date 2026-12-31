@@ -14,6 +14,7 @@ export function sendRequest(accountId: string, owner: string, requester: string,
 }
 export async function approve(r: AccessReq): Promise<string> {
   const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, '0')
+  localStorage.setItem('passbook:otp:' + r.id, code)
   save({ ...r, status: 'approved', hash: await otpHash(r.id, code), exp: Date.now() + OTP_TTL })
   return code
 }
@@ -32,3 +33,5 @@ export function purgeOld(d: Data, uid: string, admin: boolean) {
   removeRequests(requestsOf(d).filter(r => r.at < cutoff && r.status !== 'pending' && (admin || r.owner === uid || r.requester === uid)).map(r => r.id))
 }
 export const deleteRequests = (rs: AccessReq[]) => removeRequests(rs.map(r => r.id))
+/** The code is kept on the approver's device only (the DB stores just its hash), so it can be shown again. */
+export const savedCode = (r: AccessReq) => (r.status === 'approved' && (r.exp ?? 0) > Date.now() ? localStorage.getItem('passbook:otp:' + r.id) : null)
