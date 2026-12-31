@@ -46,7 +46,7 @@ export default function BankView() {
       <div className="row between"><span className="pb-type">{x.type.replace('_', ' ')}</span>{x.closedOn && <span className="chip bad">closed</span>}</div>
       <div className="pb-name">{x.name}</div>
       <div className="muted pb-sub">{x.last4 ? '•••• ' + x.last4 + ' · ' : ''}{nameOf.user(members, x.userId)}</div>
-      <div className={`pb-bal ${debt(x.type) ? 'bad' : ''}`}>{x.balHidden ? '🔒 hidden' : <>{debt(x.type) ? 'owes ' : ''}{inr(Math.abs(val(x)))}</>}</div>
+      <div className={`pb-bal ${debt(x.type) || val(x) < 0 ? 'bad' : ''}`}>{x.balHidden ? '🔒 hidden' : <>{debt(x.type) ? 'owes ' : ''}{inr(debt(x.type) ? Math.abs(val(x)) : val(x))}</>}</div>
       {lns.length > 0 && <div className="pb-loans" onClick={e => e.stopPropagation()}>{lns.map(l => <button key={l.id} className="chip bad" onClick={() => open(l.id)}>🏛 {l.name} · owes {l.balHidden ? '🔒' : inr(Math.abs(bal.get(l.id) ?? 0))}</button>)}</div>}
       {ds.length > 0 && <div className="pb-loans" onClick={e => e.stopPropagation()}>{ds.map(d => <button key={d.id} className="chip" onClick={() => nav(d.fdAccountId ? '/accounts/' + d.fdAccountId : '/deposits')}>🏦 {d.kind} · {inr(d.kind === 'RD' ? d.monthly : d.principal)}{d.kind === 'RD' ? '/mo' : ''} · {d.maturityDate}</button>)}</div>}
       <div className="muted pb-sub">{last ? `${tx.length} entries · last ${last.date}` : 'No entries'}</div>
