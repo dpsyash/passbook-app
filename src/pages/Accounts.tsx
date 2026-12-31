@@ -108,6 +108,13 @@ export default function Accounts() {
   const delAcc = (x: Account) => hasTxns(x) ? closeAcc(x) : window.confirm(`Delete ${x.name}? It has no transactions.`) && remove('accounts', x.id)
   const [showClosed, setShowClosed] = useState(true)
   const net = (list: Account[]) => list.reduce((t, x) => t + (x.type === 'loan' || x.type === 'credit_card' ? -Math.abs(bal.get(x.id) ?? 0) : bal.get(x.id) ?? 0), 0)
+  const [openSet, setOpenSet] = useState<Set<string>>(() => { try { return new Set(JSON.parse(localStorage.getItem('tree-open') || '[]')) } catch { return new Set() } })
+  const tog = (k: string) => (e: React.SyntheticEvent<HTMLDetailsElement>) => {
+    const on = e.currentTarget.open
+    if (openSet.has(k) === on) return
+    const n = new Set(openSet); on ? n.add(k) : n.delete(k)
+    setOpenSet(n); localStorage.setItem('tree-open', JSON.stringify([...n]))
+  }
   const PAL = ['#d4af37', '#2dd4bf', '#7aa2ff', '#e8b4a0', '#a78bfa', '#c9a66b']
   const hue = (k: string) => PAL[[...k].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % PAL.length]
   const AccRow = ({ x }: { x: Account }) => {
@@ -196,13 +203,13 @@ export default function Accounts() {
             const mine = data.accounts.filter(x => x.userId === m.uid && x.type !== 'credit_card' && !loanHasParent(data, x) && !depAccIds.has(x.id) && (showClosed || !x.closedOn))
             if (!mine.length) return null
             return (
-              <details key={m.uid} className="tree person" style={{ '--pc': hue(m.uid) } as React.CSSProperties}>
+              <details key={m.uid} open={openSet.has('p' + m.uid)} onToggle={tog('p' + m.uid)} className="tree person" style={{ '--pc': hue(m.uid) } as React.CSSProperties}>
                 <summary><span className="chev">›</span><span className="avatar">{(m.name || '?').trim().charAt(0).toUpperCase()}</span><b>{m.name}</b> <span className="muted">{mine.length} accounts</span> <span className="t-sum">{inr(net(mine))}</span></summary>
                 {bankList.map(b => {
                   const accs = mine.filter(x => x.bankId === b.id)
                   if (!accs.length) return null
                   return (
-                    <details key={b.id} className="tree sub bank" style={{ '--bc': hue(b.id) } as React.CSSProperties}>
+                    <details key={b.id} open={openSet.has('b' + m.uid + b.id)} onToggle={tog('b' + m.uid + b.id)} className="tree sub bank" style={{ '--bc': hue(b.id) } as React.CSSProperties}>
                       <summary style={{ cursor: 'pointer' }} onClick={e => { if ((e.target as HTMLElement).closest('.chev')) return; if ((e.target as HTMLElement).closest('button,a')) return; e.preventDefault(); setBankSel(b.id) }}><span className="chev" title="Expand / collapse">›</span><span className="bank-badge">{b.name.trim().slice(0, 2).toUpperCase()}</span> <button className="link" onClick={e => { e.preventDefault(); setBankSel(b.id) }}><b>{b.name}</b></button> <span className="muted">{accs.length}</span> <span className="t-sum">{inr(net(accs))}</span>
                         <button className="link" onClick={e => { e.preventDefault(); openForm(undefined, { userId: m.uid, bankId: b.id }) }}>＋ add here</button></summary>
                       {accs.map(x => <AccRow key={x.id} x={x} />)}
