@@ -72,12 +72,12 @@ export default function WealthMap() {
                   return <circle key={c.c} cx={100} cy={100} r={R} fill="none" stroke={COLORS[c.c]} strokeWidth={sel === c.c ? 36 : 28} strokeDasharray={`${len} ${C - len}`} strokeDashoffset={off} style={{ cursor: 'pointer', opacity: sel && sel !== c.c ? .35 : 1, transition: '.2s' }} onClick={() => setSel(sel === c.c ? '' : c.c)} />
                 })}
               </g>
-              <text x={100} y={96} textAnchor="middle" fontSize={11} fill="#64748b">Total</text>
-              <text x={100} y={116} textAnchor="middle" fontSize={15} fontWeight={700}>{inr(total)}</text>
+              <text x={100} y={96} textAnchor="middle" fontSize={11} fill="var(--muted)">Total</text>
+              <text x={100} y={116} textAnchor="middle" fontSize={15} fontWeight={700} fill="var(--ink)">{inr(total)}</text>
             </svg>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '.4rem' }}>
               {cats.map(c => (
-                <button key={c.c} className="btn" style={{ textAlign: 'left', borderColor: sel === c.c ? COLORS[c.c] : undefined, background: sel === c.c ? '#eef2ff' : undefined }} onClick={() => setSel(sel === c.c ? '' : c.c)}>
+                <button key={c.c} className="btn" style={{ textAlign: 'left', borderColor: sel === c.c ? COLORS[c.c] : undefined, background: sel === c.c ? `color-mix(in srgb, ${COLORS[c.c]} 18%, transparent)` : undefined, color: 'var(--ink)' }} onClick={() => setSel(sel === c.c ? '' : c.c)}>
                   <span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 3, background: COLORS[c.c], marginRight: 8 }} />{c.c} · <b>{inr(c.v)}</b> {total ? `(${Math.round((c.v / total) * 100)}%)` : ''}
                 </button>
               ))}
@@ -90,7 +90,7 @@ export default function WealthMap() {
           {people.map(p => (
             <div key={p.m.uid} style={{ marginBottom: '.7rem', cursor: 'pointer' }} onClick={() => setWho(who === p.m.uid ? '' : p.m.uid)}>
               <div className="row between"><span>{p.m.name}</span><b>{inr(p.v)}</b></div>
-              <div style={{ background: '#eef2ff', borderRadius: 6, height: 12 }}>
+              <div style={{ background: 'color-mix(in srgb, var(--ink) 10%, transparent)', borderRadius: 6, height: 12 }}>
                 <div style={{ display: 'flex', width: `${(p.v / maxP) * 100}%`, height: 12, borderRadius: 6, overflow: 'hidden' }}>
                   {cats.map(c => { const v = items.filter(i => i.user === p.m.uid && i.cat === c.c).reduce((s, i) => s + i.amount, 0); return v > 0 ? <div key={c.c} title={`${c.c}: ${inr(v)}`} style={{ width: `${(v / p.v) * 100}%`, background: COLORS[c.c] }} /> : null })}
                 </div>
