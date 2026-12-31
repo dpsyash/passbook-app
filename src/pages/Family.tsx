@@ -91,7 +91,7 @@ export default function Family() {
                 <span className={`badge role-${m.managed ? 'none' : m.role}`}>{m.managed ? 'no login' : m.role}</span></div>
               <div className="muted">{[m.details?.relation, m.details?.dob ? age(m.details.dob) : ''].filter(Boolean).join(' · ') || '—'}</div>
               <div className="muted" style={{ fontSize: '.85rem', overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.email || m.details?.phone || ''}</div>
-              <div className="mstats"><span>🏦 {accounts.filter(x => x.owner === m.uid).length} accounts</span><span className="link">Open profile →</span></div>
+              <div className="mstats"><span>🏦 {accounts.filter(x => x.userId === m.uid).length} accounts</span><span className="link">Open profile →</span></div>
             </div>
           </div>))}</div>
         <p className="muted">Everyone in a family shares its accounts, transactions, investments and reports. Role and membership changes save immediately; personal details save with Update.</p>
