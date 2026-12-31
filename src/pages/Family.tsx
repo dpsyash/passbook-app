@@ -14,7 +14,8 @@ import { deleteDoc, doc, updateDoc } from 'firebase/firestore/lite'
 
 export default function Family() {
   const nav = useNavigate()
-  const { members, family } = useStore()
+  const { members, family, data } = useStore()
+  const accounts = data.accounts
   const { me, switchFamily, moveMember, renameFamily, deleteFamily } = useAuth()
   const admin = me?.role === 'admin'
   const [showFam, setShowFam] = useState(false)
@@ -86,28 +87,25 @@ export default function Family() {
           <div key={m.uid} className="member" role="button" tabIndex={0} style={{ cursor: 'pointer' }} onClick={() => nav('/family/' + m.uid)} onKeyDown={e => e.key === 'Enter' && nav('/family/' + m.uid)}>
             <div className={`avatar ${m.details?.gender === 'Female' ? 'f' : m.details?.gender === 'Male' ? 'm' : ''}`}>{initials(m.name)}</div>
             <div className="who">
-              <b>{m.name}{m.uid === me?.uid && <span className="muted"> (you)</span>}</b>
-              <div className="chips" style={{ margin: '.25rem 0' }}>
-                {m.details?.relation && <span className="chip">{m.details.relation}</span>}
-                <span className="chip">{m.managed ? 'no login' : m.role}</span>
-              </div>
-              <div className="muted" style={{ fontSize: '.85rem' }}>{m.email || m.details?.phone || ''}{m.details?.dob ? ` · ${age(m.details.dob)}` : ''}</div>
-              <div className="muted" style={{ marginTop: '.4rem' }}>View profile, history &amp; PIN →</div>
+              <div className="row between"><b style={{ fontSize: '1.1rem' }}>{m.name}{m.uid === me?.uid && <span className="muted"> (you)</span>}</b>
+                <span className={`badge role-${m.managed ? 'none' : m.role}`}>{m.managed ? 'no login' : m.role}</span></div>
+              <div className="muted">{[m.details?.relation, m.details?.dob ? age(m.details.dob) : ''].filter(Boolean).join(' · ') || '—'}</div>
+              <div className="muted" style={{ fontSize: '.85rem', overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.email || m.details?.phone || ''}</div>
+              <div className="mstats"><span>🏦 {accounts.filter(x => x.owner === m.uid).length} accounts</span><span className="link">Open profile →</span></div>
             </div>
           </div>))}</div>
         <p className="muted">Everyone in a family shares its accounts, transactions, investments and reports. Role and membership changes save immediately; personal details save with Update.</p>
       </Card>
 
-      <div className="two-col">
-      <Card title="Family" actions={<button className="ghost" onClick={() => setShowFam(v => !v)}>{showFam ? 'Hide details' : admin ? 'View / edit family details' : 'View family details'}</button>}>
-        <p style={{ margin: 0 }}><b>{family?.name}</b></p>
-        {showFam && <div style={{ display: 'grid', gap: '.75rem', marginTop: '.75rem' }}>
-          {admin && <div className="row">
-            <input value={name} onChange={e => setName(e.target.value)} placeholder="Family name" />
-            <button disabled={!name.trim() || name === family?.name} onClick={() => run(async () => { await renameFamily(name.trim()); await refresh(true) }, 'Family renamed')}>Save name</button>
-          </div>}
-          <CopyField label="Family key (share to let others join)" value={me?.familyKey ?? ''} />
+      <Card title="Family" actions={admin && <button className="ghost" onClick={() => setShowFam(v => !v)}>{showFam ? 'Done' : '✎ Rename'}</button>}>
+        <div className="keys">
+          <div><div className="muted klabel">Family</div><b>{family?.name}</b></div>
+          <CopyField label="Family key (share to join)" value={me?.familyKey ?? ''} />
           <CopyField label="Your user key" value={me?.userKey ?? ''} />
+        </div>
+        {admin && showFam && <div className="row" style={{ marginTop: '.75rem' }}>
+          <input value={name} onChange={e => setName(e.target.value)} placeholder="Family name" />
+          <button disabled={!name.trim() || name === family?.name} onClick={() => run(async () => { await renameFamily(name.trim()); await refresh(true) }, 'Family renamed')}>Save name</button>
         </div>}
         {msg && <p className="muted">{msg}</p>}
       </Card>
@@ -124,7 +122,6 @@ export default function Family() {
         <p className="muted">Members without a login can own accounts, investments and EMIs but can't sign in.</p>
       </Card>
 
-      </div>
       {admin && <DangerZone>
         <DangerAction label="Erase all transactions" word="ERASE" desc="Permanently deletes every transaction for everyone, on every device. Accounts are kept. Export CSVs first."
           onConfirm={() => run(async () => { if (!(await wipeData('transactions'))) throw new Error('Erase failed — see the error banner') }, 'All transactions erased; accounts kept')} />

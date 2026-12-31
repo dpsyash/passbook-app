@@ -569,3 +569,17 @@ tr.clickable.sel td { background: #eef2ff; }
 .members { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
 .member { align-items: flex-start; cursor: pointer; }
 .member .who { min-width: 0; flex: 1; }
+.keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; }
+.klabel { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; }
+.keys code { background: #f1f5f9; padding: .3rem .5rem; border-radius: 8px; font-size: .9rem; }
+.members { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+.member { padding: 1.2rem; gap: 1.1rem; }
+.avatar { width: 64px; height: 64px; font-size: 1.3rem; }
+.badge { padding: .15rem .6rem; border-radius: 999px; font-size: .75rem; font-weight: 600; background: #e2e8f0; color: #334155; }
+.badge.role-admin { background: #ede9fe; color: #6d28d9; }
+.badge.role-member { background: #dcfce7; color: #166534; }
+.badge.role-viewer { background: #fef3c7; color: #92400e; }
+.mstats { display: flex; justify-content: space-between; margin-top: .6rem; padding-top: .6rem; border-top: 1px solid var(--line); font-size: .9rem; }
+.mstats .link { color: var(--brand); font-weight: 500; }
+.card .row > button, .card .actions button { min-height: 38px; }
+button.bad, button.ghost.bad { border-color: var(--bad); color: var(--bad); background: #fff1f2; }
