@@ -12,6 +12,7 @@ export default function Income() {
   const { data, members } = useStore()
   const SOURCES = useCategories().list('income')
   const [formKey, setFormKey] = useState(0)
+  const [adding, setAdding] = useState(false)
   const [source, setSource] = useState('Salary')
   const [year, setYear] = useState(today().slice(0, 4))
   const [user, setUser] = useState('')
@@ -37,12 +38,15 @@ export default function Income() {
 
   return (
     <>
-      <Card title="Add income (salary, interest, rent…)">
+      <Card title="Add income" actions={<button className="btn primary" onClick={() => setAdding(!adding)}>{adding ? '✕ Close' : '＋ Add income'}</button>}>
+        {!adding && <p className="muted" style={{ margin: 0 }}>Salary, interest, rent and more — tap “Add income”.</p>}
+        {adding && <>
         <div className="row" style={{ marginBottom: '.5rem' }}>
           {SOURCES.map(s => <button key={s} type="button" className={source === s ? '' : 'link'} onClick={() => { setSource(s); setFormKey(k => k + 1) }}>{s}</button>)}
         </div>
-        <TxnForm key={formKey + source} preset={{ direction: 'in', type: 'income', category: source }} onDone={() => setFormKey(k => k + 1)} />
+        <TxnForm key={formKey + source} preset={{ direction: 'in', type: 'income', category: source }} onDone={() => { setFormKey(k => k + 1); setAdding(false) }} />
         <p className="muted">Choose the account that receives the money. It is added to Transactions, the Passbook, Net worth and Reports.</p>
+        </>}
       </Card>
       <RecurringPlans direction="in" type="income" categories={SOURCES} title="Recurring income (salary / CTC changes)" />
       <Card title="Income" actions={

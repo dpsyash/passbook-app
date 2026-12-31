@@ -88,6 +88,7 @@ export default function RecurringPlans({ direction, type, categories, title }: {
             <details><summary>Amount history ({x.revisions.length})</summary>
               <table><tbody>{[...x.revisions].reverse().map(o => <tr key={o.from}><td>from {o.from}</td><td className="num">{inr(o.amount)}</td><td className="muted">{o.note}</td></tr>)}</tbody></table>
             </details>
+            <details><summary>✏️ Change amount / manage</summary>
             <div className="row">
               <input type="number" placeholder="New amount" value={v.amount} style={{ width: '8rem' }} onChange={e => setRev({ ...rev, [x.id]: { ...v, amount: e.target.value } })} />
               <DateInput  title="Effective from" value={v.from} onChange={e => setRev({ ...rev, [x.id]: { ...v, from: e.target.value } })} />
@@ -98,6 +99,7 @@ export default function RecurringPlans({ direction, type, categories, title }: {
               <button className="link" onClick={() => upsert('recurring', { ...x, active: !x.active })}>{x.active ? 'Pause' : 'Resume'}</button>
               {isAdmin() && <button className="link" onClick={() => window.confirm('Delete this recurring entry? Posted transactions stay.') && remove('recurring', x.id)}>Delete</button>}
             </div>
+            </details>
           </div>)
       })}</div>}
     </Card>

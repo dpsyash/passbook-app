@@ -13,6 +13,7 @@ export default function Expenses() {
   const { data, members } = useStore()
   const catStore = useCategories()
   const [formKey, setFormKey] = useState(0)
+  const [adding, setAdding] = useState(false)
   const [mode, setMode] = useState<'daily' | 'monthly'>('daily')
   const [month, setMonth] = useState(today().slice(0, 7))
   const [user, setUser] = useState('')
@@ -35,9 +36,12 @@ export default function Expenses() {
 
   return (
     <>
-      <Card title="Add a daily expense">
-        <TxnForm key={formKey} onDone={() => setFormKey(k => k + 1)} />
+      <Card title="Add expense" actions={<button className="btn primary" onClick={() => setAdding(!adding)}>{adding ? '✕ Close' : '＋ Add expense'}</button>}>
+        {!adding && <p className="muted" style={{ margin: 0 }}>Groceries, fuel, bills… — tap “Add expense”.</p>}
+        {adding && <>
+        <TxnForm key={formKey} onDone={() => { setFormKey(k => k + 1); setAdding(false) }} />
         <p className="muted">Pick the account, amount and category (Groceries, Fuel…). It appears in Transactions, the Passbook and these charts. For regular bills or EMIs use the EMIs &amp; Bills tab.</p>
+        </>}
       </Card>
       <RecurringPlans direction="out" type="expense" categories={catStore.list('expense')} title="Recurring expenses / auto-renewals" />
       <Card title="Expenses" actions={
