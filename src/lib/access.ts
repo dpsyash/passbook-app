@@ -28,9 +28,15 @@ export function perm(a: Account, uid: string, role: Member['role'], monitors?: M
   else {
     const explicit = a.shared?.[uid]
     const mon = monitorLevel(monitors, a.userId, uid)
-    if (explicit) p = explicit === 'private' ? 'none' : explicit
+    if (explicit) p = explicit === 'private' ? 'none' : explicit === 'items' ? 'view' : explicit
     else if (mon !== 'none') p = mon
-    else { const level = a.access ?? 'view'; p = level === 'private' ? 'none' : level }
+    else { const level = a.access ?? 'view'; p = level === 'private' ? 'none' : level === 'items' ? 'view' : level }
   }
   return role === 'viewer' && p === 'edit' ? 'view' : p
+}
+
+/** True when `uid` only gets the account's linked items: no balance, no passbook. Owners, admins and monitors are never limited. */
+export function itemsOnly(a: Account, uid: string, role: Member['role'], monitors?: Monitors): boolean {
+  if (role === 'admin' || a.userId === uid || monitorLevel(monitors, a.userId, uid) !== 'none') return false
+  return (a.shared?.[uid] ?? a.access) === 'items'
 }

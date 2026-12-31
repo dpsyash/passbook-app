@@ -158,7 +158,7 @@ export default function AccountView() {
         const people = members.filter(m => !m.managed && m.uid !== a.userId)
         const hide = a.hideTx ?? {}
         const lv = (u: string): Access => a.shared?.[u] ?? a.access ?? 'view'
-        const L: Record<string, string> = { private: '🔒 Hidden', view: '👁 View', edit: '✏️ Edit' }
+        const L: Record<string, string> = { private: '🔒 Hidden', items: '🔗 Linked items only', view: '👁 View', edit: '✏️ Edit' }
         const catsHere = [...new Set(data.txns.filter(t => t.accountId === a.id).map(t => t.category).filter(Boolean))].sort()
         const setRule = (key: string, uids: string[]) => { const n = { ...hide }; if (uids.length) n[key] = uids; else delete n[key]; setHideTx(a.id, n) }
         const keys = ['@in', '@out', ...catsHere, ...Object.keys(hide).filter(k => !['@in', '@out', ...catsHere].includes(k))]
@@ -172,7 +172,7 @@ export default function AccountView() {
               <td><select value={a.shared?.[m.uid] ?? ''} onChange={e => { const n = { ...(a.shared ?? {}) }; if (e.target.value) n[m.uid] = e.target.value as Access; else delete n[m.uid]; setSharing(a.id, a.access, n) }}>
                 <option value="">Default</option>{Object.entries(L).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></td>
               <td>{L[lv(m.uid)]}</td>
-              <td><input type="checkbox" checked={!!a.hideBal?.includes(m.uid)} disabled={lv(m.uid) === 'private'} onChange={e => setHideBal(a.id, e.target.checked ? [...(a.hideBal ?? []), m.uid] : (a.hideBal ?? []).filter(x => x !== m.uid))} /></td>
+              <td><input type="checkbox" checked={!!a.hideBal?.includes(m.uid)} disabled={lv(m.uid) === 'private' || lv(m.uid) === 'items'} onChange={e => setHideBal(a.id, e.target.checked ? [...(a.hideBal ?? []), m.uid] : (a.hideBal ?? []).filter(x => x !== m.uid))} /></td>
               <td><button className="ghost" onClick={() => setSharing(a.id, a.access, { ...(a.shared ?? {}), [m.uid]: 'private' })}>Remove</button></td></tr>)}</tbody></table></div>
             {people.some(m => lv(m.uid) === 'private') && <label style={{ marginTop: '.6rem' }}>＋ Add person <select value="" onChange={e => { if (e.target.value) setSharing(a.id, a.access, { ...(a.shared ?? {}), [e.target.value]: 'view' }) }}><option value="">Choose…</option>{people.filter(m => lv(m.uid) === 'private').map(m => <option key={m.uid} value={m.uid}>{m.name}</option>)}</select></label>}
             <p className="muted">Remove = Hidden for that person. Someone new must first join the family via Family → invite link; then they appear here. Access: View (read only) or Edit; the transaction table below narrows what each person sees.</p>

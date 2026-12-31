@@ -1,7 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react'
 import { collection, deleteDoc, doc, getDoc, getDocs, query, runTransaction, where } from 'firebase/firestore/lite'
 import { db } from './firebase'
-import { monitorLevel, Monitors, perm, Perm } from './access'
+import { itemsOnly, monitorLevel, Monitors, perm, Perm } from './access'
 import type { Access, Activity, Account, Bank, Data, Emi, EmiRevision, Family, Investment, Member, Txn } from './types'
 
 import { checkIntegrity } from './integrity'
@@ -110,11 +110,12 @@ export function useStore(): State {
       const src = l.kind === 'emi' ? s.data.emis.find(x => x.id === l.id) : l.kind === 'recurring' ? s.data.recurring.find(x => x.id === l.id) : s.data.deposits.find(x => x.id === l.id)
       return !src || (!!(src as { accountId?: string }).accountId ? visible.has((src as { accountId: string }).accountId) : seesOwner(src.userId))
     }
-    const balOnly = (a?: Account) => !!a && !admin && a.userId !== s.uid && !monitoring(a.userId) && !!grantOf(a.id) && !grantBook(a.id)
+    const itemsOnlyOf = (a?: Account) => !!a && !grantOf(a.id) && itemsOnly(a, s.uid ?? '', s.role, mons)
+    const balOnly = (a?: Account) => itemsOnlyOf(a) || !!a && !admin && a.userId !== s.uid && !monitoring(a.userId) && !!grantOf(a.id) && !grantBook(a.id)
     const rawBal = (a: Account) => s.data.txns.reduce((t, x) => (x.accountId === a.id ? t + (x.direction === 'in' ? x.amount : -x.amount) : t), a.opening)
     const data: Data = {
       ...s.data,
-      accounts: s.data.accounts.filter(a => visible.has(a.id)).map(a => (!admin && !grantBal(a.id) && a.userId !== s.uid && !monitoring(a.userId) && a.hideBal?.includes(s.uid ?? '') ? { ...a, opening: 0, balHidden: true, log: undefined, limit: undefined } : a)).map(a => (balOnly(a) ? { ...a, opening: rawBal(a), log: undefined } : a)).sort((a, b) =>
+      accounts: s.data.accounts.filter(a => visible.has(a.id)).map(a => (!admin && !grantBal(a.id) && a.userId !== s.uid && !monitoring(a.userId) && (a.hideBal?.includes(s.uid ?? '') || itemsOnlyOf(a)) ? { ...a, opening: 0, balHidden: true, log: undefined, limit: undefined } : a)).map(a => (balOnly(a) && !itemsOnlyOf(a) ? { ...a, opening: rawBal(a), log: undefined } : a)).sort((a, b) =>
         (s.members.find(m => m.uid === a.userId)?.name ?? '').localeCompare(s.members.find(m => m.uid === b.userId)?.name ?? '') ||
         (s.data.banks.find(x => x.id === a.bankId)?.name ?? '').localeCompare(s.data.banks.find(x => x.id === b.bankId)?.name ?? '') ||
         a.name.localeCompare(b.name)),

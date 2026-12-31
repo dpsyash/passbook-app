@@ -39,7 +39,8 @@ export interface Account {
   /** Debit cards attached to a savings/current account. */
   debitCards?: { id: string; label: string; last4: string; expiry?: string; blocked?: boolean }[]
 }
-export type Access = 'private' | 'view' | 'edit'
+/** 'items': the account and what's linked to it (FD / RD, EMI, investments, cards) are visible, but not its balance or passbook. */
+export type Access = 'private' | 'items' | 'view' | 'edit'
 export interface Txn {
   id: string; accountId: string; userId: string; date: string; amount: number
   direction: 'in' | 'out'; type: TxnType; category: string; note: string; tags: string[]
