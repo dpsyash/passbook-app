@@ -1,4 +1,5 @@
 import MemberPicker from '../components/MemberPicker'
+import { useFieldCatalog } from '../lib/fieldCatalog'
 import { useMemo, useState } from 'react'
 import { Area, AreaChart, Line, LineChart, Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Card } from '../components/ui'
@@ -30,6 +31,7 @@ export default function ReportGrowth() {
   const [dSel, setDSel] = useState<string[] | null>(null)
   const [dShape, setDShape] = useState('Stacked bars')
   const [dKind, setDKind] = useState('')
+  const fieldCat = useFieldCatalog()
   const [dCols, setDCols] = useState<string[] | null>(['name', 'kind', 'rate', 'maturity', 'amount'])
   const deps = useMemo(() => baseDeps.filter(d => !off.includes(d.id)), [baseDeps, off])
   const depsShown = useMemo(() => deps.filter(d => (!dSel || dSel.includes(d.id)) && (!dKind || d.kind === dKind)), [deps, dSel, dKind])
@@ -181,7 +183,11 @@ export default function ReportGrowth() {
             { id: 'put', label: 'Money put in', num: true, sum: true, get: d => Math.round(base(d)) },
             { id: 'int', label: 'Total interest', num: true, sum: true, get: d => Math.max(0, Math.round(d.maturityAmount - base(d))) },
             { id: 'amount', label: 'At maturity', num: true, sum: true, get: d => Math.round(d.maturityAmount) },
-            ...yrs.slice(0, 5).map((y, i) => ({ id: 'y' + i, label: `Interest ${y}`, num: true, sum: true, get: (d: (typeof depsShown)[number]) => Number(depGrowth[i][d.id]) || 0 })),
+            { id: 'auto', label: 'Auto-pay', get: d => d.autoPay ? 'Yes' : 'No' },
+            { id: 'note', label: 'Note', get: d => d.note ?? '' },
+            { id: 'next', label: 'Next payout', get: d => (d.payouts ?? []).filter(p => !p.paid).sort((a, b) => a.date.localeCompare(b.date))[0]?.date ?? '—' },
+            ...[...new Set(deps.flatMap(d => Object.entries(d.extras ?? {}).filter(([, v]) => v).map(([k]) => k)))].map(k => ({ id: 'x:' + k, label: fieldCat.get(k)?.label ?? k, get: (d: (typeof depsShown)[number]) => d.extras?.[k] ?? '—' })),
+            ...yrs.map((y, i) => ({ id: 'y' + i, label: `Interest ${y}`, num: true, sum: true, get: (d: (typeof depsShown)[number]) => Number(depGrowth[i][d.id]) || 0 })).filter((_, i) => depsShown.some(d => Number(depGrowth[i][d.id]) > 0)),
           ]
           const on = dCols ?? COLS.map(c => c.id)
           const cs = COLS.filter(c => on.includes(c.id))
