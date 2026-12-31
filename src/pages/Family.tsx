@@ -59,31 +59,6 @@ export default function Family() {
 
   return (
     <>
-      <Card title="Family" actions={<button className="ghost" onClick={() => setShowFam(v => !v)}>{showFam ? 'Hide details' : admin ? 'View / edit family details' : 'View family details'}</button>}>
-        <p style={{ margin: 0 }}><b>{family?.name}</b></p>
-        {showFam && <div style={{ display: 'grid', gap: '.75rem', marginTop: '.75rem' }}>
-          {admin && <div className="row">
-            <input value={name} onChange={e => setName(e.target.value)} placeholder="Family name" />
-            <button disabled={!name.trim() || name === family?.name} onClick={() => run(async () => { await renameFamily(name.trim()); await refresh(true) }, 'Family renamed')}>Save name</button>
-          </div>}
-          <CopyField label="Family key (share to let others join)" value={me?.familyKey ?? ''} />
-          <CopyField label="Your user key" value={me?.userKey ?? ''} />
-        </div>}
-        {msg && <p className="muted">{msg}</p>}
-      </Card>
-      <Card title="Add members">
-        <div className="grid-form">
-          <CopyField label="Invite link (they still need the admin signup password)" value={invite} />
-        </div>
-        <div className="row" style={{ marginTop: '.75rem' }}>
-          <button className="ghost" onClick={() => { navigator.clipboard?.writeText(invite); setMsg('Invite link copied') }}>Copy invite link</button>
-        </div>
-        <div className="row" style={{ marginTop: '1rem' }}>
-          <button onClick={() => setEdit({ id: newId(), name: '' })}>＋ Add member without login</button>
-        </div>
-        <p className="muted">Members without a login can own accounts, investments and EMIs but can't sign in.</p>
-      </Card>
-
       {edit && (
         <Card title={isNew ? 'Add member' : `Edit details — ${edit.name}`} actions={<button className="ghost" onClick={() => setEdit(null)}>Cancel</button>}>
           <form className="grid-form" onSubmit={savePerson}>
@@ -123,6 +98,33 @@ export default function Family() {
         <p className="muted">Everyone in a family shares its accounts, transactions, investments and reports. Role and membership changes save immediately; personal details save with Update.</p>
       </Card>
 
+      <div className="two-col">
+      <Card title="Family" actions={<button className="ghost" onClick={() => setShowFam(v => !v)}>{showFam ? 'Hide details' : admin ? 'View / edit family details' : 'View family details'}</button>}>
+        <p style={{ margin: 0 }}><b>{family?.name}</b></p>
+        {showFam && <div style={{ display: 'grid', gap: '.75rem', marginTop: '.75rem' }}>
+          {admin && <div className="row">
+            <input value={name} onChange={e => setName(e.target.value)} placeholder="Family name" />
+            <button disabled={!name.trim() || name === family?.name} onClick={() => run(async () => { await renameFamily(name.trim()); await refresh(true) }, 'Family renamed')}>Save name</button>
+          </div>}
+          <CopyField label="Family key (share to let others join)" value={me?.familyKey ?? ''} />
+          <CopyField label="Your user key" value={me?.userKey ?? ''} />
+        </div>}
+        {msg && <p className="muted">{msg}</p>}
+      </Card>
+      <Card title="Add members">
+        <div className="grid-form">
+          <CopyField label="Invite link (they still need the admin signup password)" value={invite} />
+        </div>
+        <div className="row" style={{ marginTop: '.75rem' }}>
+          <button className="ghost" onClick={() => { navigator.clipboard?.writeText(invite); setMsg('Invite link copied') }}>Copy invite link</button>
+        </div>
+        <div className="row" style={{ marginTop: '1rem' }}>
+          <button onClick={() => setEdit({ id: newId(), name: '' })}>＋ Add member without login</button>
+        </div>
+        <p className="muted">Members without a login can own accounts, investments and EMIs but can't sign in.</p>
+      </Card>
+
+      </div>
       {admin && <DangerZone>
         <DangerAction label="Erase all transactions" word="ERASE" desc="Permanently deletes every transaction for everyone, on every device. Accounts are kept. Export CSVs first."
           onConfirm={() => run(async () => { if (!(await wipeData('transactions'))) throw new Error('Erase failed — see the error banner') }, 'All transactions erased; accounts kept')} />
