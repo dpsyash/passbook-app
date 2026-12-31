@@ -23,6 +23,10 @@ export function LoginAccess({ m, familyKey, familyName, initialCode: fresh, read
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [])
   useEffect(() => { if (has) getResetRequest(m.email).then(setReq) }, [has, m.email])
   const left = (m.otpUntil ?? 0) - now
+  const [shown, setShown] = useState<'otp' | 'link' | null>(null)
+  const [until, setUntil] = useState(0)
+  const sLeft = until - now
+  const reveal = (k: 'otp' | 'link') => { setShown(k); setUntil(Date.now() + 60_000); setNow(Date.now()) }
   const stored = (() => { try { return m.inv ? fromB64(m.inv) : undefined } catch { return undefined } })()
   const initialCode = left > 0 ? (fresh ?? stored) : undefined
   const link = (code: string) => `${location.origin}${location.pathname}#/login?i=${encodeInvite({ f: familyName, m: m.email, c: code, e: m.otpUntil ?? 0 })}`
@@ -58,10 +62,17 @@ export function LoginAccess({ m, familyKey, familyName, initialCode: fresh, read
           </>
         : <p className="muted">PIN is set. No active one-time code.</p>)}
       {initialCode && <>
-        <div className="otp"><span className="otp-code">{initialCode.slice(0, 4)} {initialCode.slice(4)}</span><span className="muted">one-time code · {left > 0 ? `expires in ${hms(left)}` : 'expired'}</span></div>
-        <div className="keys"><CopyField label="Share this link (signs them in, then they set a PIN)" value={link(initialCode)} /></div>
-        <div className="otpbar"><i style={{ width: `${Math.max(0, Math.min(100, left / (has ? RESET_TTL : FIRST_TTL) * 100))}%` }} /></div>
-        <p className="muted" style={{ fontSize: '.8rem' }}>Share it privately; the link carries an encoded expiry and stops working once they set a PIN.</p>
+        <div className="row">
+          <button className="ghost" onClick={() => reveal('otp')}>🔢 Get OTP</button>
+          <button className="ghost" onClick={() => reveal('link')}>🔗 Get link</button>
+        </div>
+        {shown && sLeft > 0 && <>
+          {shown === 'otp'
+            ? <div className="otp"><span className="otp-code">{initialCode.slice(0, 4)} {initialCode.slice(4)}</span><span className="muted">one-time code · expires in {hms(left)}</span></div>
+            : <div className="keys"><CopyField label="Share this link (signs them in, then they set a PIN)" value={link(initialCode)} /></div>}
+          <div className="otpbar"><i style={{ width: `${sLeft / 600}%` }} /></div>
+          <p className="muted" style={{ fontSize: '.8rem' }}>Hides in {Math.ceil(sLeft / 1000)}s. Share privately; it stops working once they set a PIN.</p>
+        </>}
       </>}
       {!readOnly && open && <div className="row" style={{ marginTop: '.75rem' }}>
         <input type="password" placeholder="Admin signup password" value={pw} onChange={e => setPw(e.target.value)} />
