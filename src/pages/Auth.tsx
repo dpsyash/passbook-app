@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { FamilyChoice, useAuth } from '../lib/auth'
 import { configured } from '../lib/firebase'
-import { Directory, findFamily, requestReset } from '../lib/memberLogin'
+import { Directory, decodeInvite, findFamily, requestReset } from '../lib/memberLogin'
 import { clearFails, fmtWait, lockLeft, recordFail, triesLeft } from '../lib/pin'
 
 function Setup() {
@@ -57,7 +57,21 @@ export function Login() {
     if (!dir || !email) return
     try { await requestReset(dir.familyKey, email, dir.members.find(m => m.email === email)?.name ?? ''); setNote('Request sent. Your admin will give you a one-time code.') } catch { setError('Could not send the request.') }
   }
-  useEffect(() => { if (params.get('family')) lookup(params.get('family')!) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const tok = params.get('i')
+    if (tok) {
+      const t = decodeInvite(tok)
+      if (!t) return setError('This link is invalid. Ask your admin for a new one.')
+      if (Date.now() > t.e) return setError('This link has expired. Ask your admin for a new one.')
+      setMode('family'); setFamName(t.f)
+      findFamily(t.f).then(async d => {
+        setDir(d); setLooked(true)
+        if (!d) return
+        setEmail(t.m); setPassword(t.c)
+        try { await login(t.m, t.c); nav('/') } catch { setError('This link is invalid or expired. Ask your admin for a new one.') }
+      })
+    } else if (params.get('family')) lookup(params.get('family')!)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   async function submit(e: FormEvent) {
     e.preventDefault()
     const id = 'login:' + email.trim()

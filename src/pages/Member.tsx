@@ -95,7 +95,7 @@ export default function MemberPage() {
 
     {tab === 'auth' && <>
 
-    {admin && !mine && (m.managed || isCodeLogin(m)) && <LoginAccess m={m} familyKey={me?.familyKey ?? ''} familyName={family?.name ?? ''} initialCode={fresh} />}
+    {((admin && !mine && (m.managed || isCodeLogin(m))) || (mine && m.inv)) && <LoginAccess m={m} familyKey={me?.familyKey ?? ''} familyName={family?.name ?? ''} initialCode={fresh} readOnly={mine} />}
 
     <Card title="🛂 Session, permissions & access">
       <div className="kv">

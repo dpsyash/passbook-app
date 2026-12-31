@@ -47,7 +47,7 @@ export async function createMemberLogin(name: string, familyKey: string, signupC
       await cred.user.delete().catch(() => undefined)
       throw new Error('Could not create the login — wrong admin signup password, or Firestore rules not published')
     }
-    await updateDoc(ref, { code: deleteField(), otpUntil: Date.now() + ttlMs })
+    await updateDoc(ref, { code: deleteField(), otpUntil: Date.now() + ttlMs, inv: toB64(code) })
     await signOut(a2)
     return { uid: cred.user.uid, email, code }
   } finally {
@@ -68,3 +68,17 @@ export async function getResetRequest(email: string): Promise<number | null> {
   return s?.exists() ? (s.data().at as number) : null
 }
 export const clearResetRequest = (email: string) => deleteDoc(doc(db, 'resetRequests', reqId(email))).catch(() => undefined)
+
+/** Base64 is obfuscation only (keeps values unreadable at a glance), not encryption. */
+export const toB64 = (s: string) => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+export const fromB64 = (s: string) => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))))
+
+export interface InviteToken { f: string; m: string; c: string; e: number }
+/** Opaque login-link token: family name, member email, one-time code and expiry. */
+export const encodeInvite = (t: InviteToken) => toB64(JSON.stringify(t))
+export function decodeInvite(tok: string): InviteToken | null {
+  try {
+    const t = JSON.parse(fromB64(tok))
+    return t && typeof t.f === 'string' && typeof t.m === 'string' && typeof t.c === 'string' && typeof t.e === 'number' ? t : null
+  } catch { return null }
+}

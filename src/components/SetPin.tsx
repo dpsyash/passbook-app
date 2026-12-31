@@ -23,7 +23,7 @@ export function SetPin({ otpUntil }: { otpUntil: number }) {
     setBusy(true); setErr('')
     try {
       await updatePassword(user!, pin)
-      await updateDoc(doc(db, 'users', user!.uid), { otpUntil: deleteField() })
+      await updateDoc(doc(db, 'users', user!.uid), { otpUntil: deleteField(), inv: deleteField() })
       location.reload()
     } catch (e2) { setErr((e2 as Error).message); setBusy(false) }
   }

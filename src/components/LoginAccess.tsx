@@ -4,14 +4,14 @@ import { deleteDoc, doc } from 'firebase/firestore/lite'
 import { Card } from './ui'
 import { CopyField } from './Danger'
 import { db } from '../lib/firebase'
-import { clearResetRequest, createMemberLogin, FIRST_TTL, getResetRequest, isCodeLogin, RESET_TTL, syncDirectory } from '../lib/memberLogin'
+import { clearResetRequest, createMemberLogin, encodeInvite, fromB64, FIRST_TTL, getResetRequest, isCodeLogin, RESET_TTL, syncDirectory } from '../lib/memberLogin'
 import { getState, push, refresh, rekeyPerson } from '../lib/store'
 import type { Member } from '../lib/types'
 
 const mmss = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`
 
 /** Admin card: issue a one-time code/link; the member then sets their own PIN. Resets work the same way. */
-export function LoginAccess({ m, familyKey, familyName, initialCode }: { m: Member; familyKey: string; familyName: string; initialCode?: string }) {
+export function LoginAccess({ m, familyKey, familyName, initialCode: fresh, readOnly }: { m: Member; familyKey: string; familyName: string; initialCode?: string; readOnly?: boolean }) {
   const nav = useNavigate()
   const [pw, setPw] = useState('')
   const [open, setOpen] = useState(false)
@@ -23,7 +23,10 @@ export function LoginAccess({ m, familyKey, familyName, initialCode }: { m: Memb
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [])
   useEffect(() => { if (has) getResetRequest(m.email).then(setReq) }, [has, m.email])
   const left = (m.otpUntil ?? 0) - now
-  const link = (code?: string) => `${location.origin}${location.pathname}#/login?family=${encodeURIComponent(familyName)}&member=${encodeURIComponent(m.email)}${code ? `&code=${code}` : ''}`
+  const stored = (() => { try { return m.inv ? fromB64(m.inv) : undefined } catch { return undefined } })()
+  const initialCode = left > 0 ? (fresh ?? stored) : undefined
+  const link = (code: string) => `${location.origin}${location.pathname}#/login?i=${encodeInvite({ f: familyName, m: m.email, c: code, e: m.otpUntil ?? 0 })}`
+  const hms = (ms: number) => ms >= 3600_000 ? `${Math.floor(ms / 3600_000)}h ${String(Math.floor(ms / 60_000) % 60).padStart(2, '0')}m` : mmss(ms)
 
   async function go() {
     setBusy(true); setMsg('')
@@ -42,25 +45,26 @@ export function LoginAccess({ m, familyKey, familyName, initialCode }: { m: Memb
   }
 
   return (
-    <Card title="🔐 Family-name login" actions={<button className="ghost" onClick={() => setOpen(o => !o)}>{open ? 'Cancel' : has ? (req ? 'Approve reset' : 'Reset PIN') : 'Enable'}</button>}>
+    <Card title="🔐 Family-name login" actions={readOnly ? undefined : <button className="ghost" onClick={() => setOpen(o => !o)}>{open ? 'Cancel' : has ? (req ? 'Approve reset' : 'Reset PIN') : 'Enable'}</button>}>
       <p className="muted" style={{ marginTop: 0 }}>
         {has ? `${m.name} signs in by family "${familyName}", their name and their PIN.`
           : `${m.name} has no login. Create a one-time code/link — they open it, choose their own PIN, and that's it. No email needed.`}
       </p>
       {req && <p className="err">🔔 {m.name} requested a PIN reset ({new Date(req).toLocaleString()}). Approve to generate a one-time code.</p>}
       {has && !initialCode && (left > 0
-        ? <p>One-time code active — <b>{mmss(left)}</b> left. {m.name} hasn't set a PIN yet.</p>
+        ? <p>One-time code active — <b>{hms(left)}</b> left. {m.name} hasn't set a PIN yet.</p>
         : <p className="muted">PIN is set. No active one-time code.</p>)}
       {initialCode && <>
-        <div className="otp"><span className="otp-code">{initialCode.slice(0, 4)} {initialCode.slice(4)}</span><span className="muted">one-time code · {left > 0 ? `expires in ${mmss(left)}` : 'expired'}</span></div>
+        <div className="otp"><span className="otp-code">{initialCode.slice(0, 4)} {initialCode.slice(4)}</span><span className="muted">one-time code · {left > 0 ? `expires in ${hms(left)}` : 'expired'}</span></div>
         <div className="keys"><CopyField label="Share this link (signs them in, then they set a PIN)" value={link(initialCode)} /></div>
-        <p className="muted" style={{ fontSize: '.8rem' }}>Shown only now. Share it privately; once they set a PIN it stops working.</p>
+        <div className="otpbar"><i style={{ width: `${Math.max(0, Math.min(100, left / (has ? RESET_TTL : FIRST_TTL) * 100))}%` }} /></div>
+        <p className="muted" style={{ fontSize: '.8rem' }}>Share it privately; the link carries an encoded expiry and stops working once they set a PIN.</p>
       </>}
-      {open && <div className="row" style={{ marginTop: '.75rem' }}>
+      {!readOnly && open && <div className="row" style={{ marginTop: '.75rem' }}>
         <input type="password" placeholder="Admin signup password" value={pw} onChange={e => setPw(e.target.value)} />
         <button disabled={busy || !pw} onClick={go}>{busy ? 'Working…' : has ? 'Generate one-time code' : 'Create login'}</button>
       </div>}
-      {open && has && <p className="muted">Replaces any earlier code or PIN. Valid {RESET_TTL / 60000} minutes. Their data and history stay with them.</p>}
+      {!readOnly && open && has && <p className="muted">Replaces any earlier code or PIN. Valid {RESET_TTL / 60000} minutes. Their data and history stay with them.</p>}
       {msg && <p className="err">{msg}</p>}
     </Card>
   )

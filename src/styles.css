@@ -922,3 +922,6 @@ button, .btn { max-width: 100%; }
 .dact-form input { width: 100% !important; }
 .dact-form .btns { display: flex; gap: .5rem; flex-wrap: wrap; }
 .dact > button { justify-self: start; }
+
+.otpbar { height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; margin: .5rem 0; }
+.otpbar i { display: block; height: 100%; background: linear-gradient(90deg, var(--brand), var(--brand2)); transition: width 1s linear; }
