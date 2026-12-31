@@ -6,12 +6,12 @@ import { dueOf, occAmount, occDate, postRecurringOcc } from '../components/Recur
 import { useCategories, type CatGroup } from '../lib/categories'
 import { useAuth } from '../lib/auth'
 import { newId, useAccess, postEmi, postTransfer, remove, upsert, upsertTxn, useStore, isAdmin } from '../lib/store'
-import type { CalEvent, Emi, Recurring } from '../lib/types'
+import type { CalEvent, Emi, Recurring, SalarySlip } from '../lib/types'
 import { loanLedger, accLabel, addDays, dueAt, inr, isFlow, nextDueOf, premiumDates, today } from '../lib/utils'
 
 type Kind = 'income' | 'spend' | 'emi' | 'due' | 'event'
 interface NewItem { kind: 'bill' | 'income' | 'emi' | 'entry' | 'event'; flow: CatGroup; title: string; amount: number; category: string; freq: Recurring['freq']; date: string; accountId: string; tenure: number }
-interface Item { lines?: [string, string][]; split?: { p: number; i: number; est?: boolean }; key: string; date: string; kind: Kind; title: string; amount: number; to?: string; sub?: string; ev?: CalEvent; done?: boolean; pay?: { d: string; p: string }; src?: { t: 'emi' | 'rec' | 'card' | 'txn'; id: string; k: number } }
+interface Item { sal?: { slip: SalarySlip; ym: string }; lines?: [string, string][]; split?: { p: number; i: number; est?: boolean }; key: string; date: string; kind: Kind; title: string; amount: number; to?: string; sub?: string; ev?: CalEvent; done?: boolean; pay?: { d: string; p: string }; src?: { t: 'emi' | 'rec' | 'card' | 'txn'; id: string; k: number } }
 
 const LINK_TO: Record<NonNullable<CalEvent['link']>['kind'], string> = { emi: '/bills', recurring: '/bills', account: '/accounts', deposit: '/wealth', txn: '/passbook' }
 const KIND_ICON: Record<Kind, string> = { income: '⬇', spend: '⬆', emi: '📅', due: '⏳', event: '🔔' }
@@ -90,7 +90,7 @@ export default function Calendar() {
       const acc = data.accounts.find(a => a.id === x.accountId)
       const lines: [string, string][] = [['Gross pay', inr(x.gross)], ['EPF (you)', inr(x.epfEmp)], ['NPS (you)', inr(x.npsEmp)], ['Income tax (TDS)', inr(x.tds)], ['Prof. tax & other', inr(x.pt + x.otherDed)], ...(x.custom ?? []).map(c => [`${c.kind === 'cut' ? '−' : c.kind === 'employer' ? '🏢' : '+'} ${c.label}`, inr(c.amount)] as [string, string])].filter(l => !/₹0(\.00)?$/.test(l[1])) as [string, string][]
       lines.push(['Credited to', acc ? acc.name : 'not set'], ['From slip', x.month])
-      out.push({ lines, key: `sal${x.userId}`, date: `${ym}-${day}`, kind: 'income', title: `Salary${x.employer ? ' · ' + x.employer : ''}`, amount: x.net, to: '/family/' + x.userId, sub: 'Expected salary (from latest slip)' })
+      out.push({ sal: { slip: x, ym }, lines, key: `sal${x.userId}`, date: `${ym}-${day}`, kind: 'income', title: `Salary${x.employer ? ' · ' + x.employer : ''}`, amount: x.net, to: '/family/' + x.userId, sub: 'Expected salary (from latest slip)' })
     })
     data.accounts.filter(a => a.type === 'credit_card' && a.dueDay && !a.closedOn).forEach(a => {
       const d = `${ym}-${pad(Math.min(28, a.dueDay!))}`
@@ -164,6 +164,14 @@ export default function Calendar() {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); setEv(null) } }
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
   }, [open])
+  const salaryReceived = (x: SalarySlip, mon: string, date: string) => {
+    if (!isAdmin() && x.userId !== me?.uid) return
+    if (!x.accountId) { window.alert('This salary has no credit account. Open the member page → Income & wages, edit the slip and pick one.'); return }
+    if (!window.confirm(`Mark ${mon} salary of ${inr(x.net)} as received on ${date}?`)) return
+    const id = newId()
+    if (!upsertTxn({ id, accountId: x.accountId, userId: x.userId, date, amount: Math.round(x.net), direction: 'in', type: 'income', category: 'Salary', note: `Salary ${mon}${x.employer ? ' · ' + x.employer : ''}`, tags: ['salary'] })) return
+    upsert('salary', { ...x, id: newId(), month: mon, txnId: id, custom: (x.custom ?? []).map(c => ({ ...c, id: newId() })) })
+  }
   const payEmi = (id: string) => {
     const x = data.emis.find(e => e.id === id); if (!x) return
     if ((x.accountId || x.loanAccountId) && !postEmi(x, x.paid + 1, today(), false)) return
@@ -379,6 +387,7 @@ export default function Calendar() {
                         {i.split && i.split.i + i.split.p > 0 && <SplitBar principal={i.split.p} interest={i.split.i} est={i.split.est} />}</div>
                       <span className="amt">{i.amount ? inr(i.amount) : ''}</span>
                       <div className="acts">
+                        {i.sal && (isAdmin() || i.sal.slip.userId === me?.uid) && <button className="ghost" onClick={() => salaryReceived(i.sal!.slip, i.sal!.ym, i.date)}>✓ Received</button>}
                         {i.src?.t === 'emi' && (() => { const x = data.emis.find(e => e.id === i.src!.id); return x && (x.paid !== i.src!.k ? <small className="muted">Pay earlier instalments first</small> : <>
                           <button className="ghost" onClick={() => payEmi(x.id)}>✓ Paid</button>
                           <button className="ghost" onClick={() => snoozeEmi(x.id, 3)}>Snooze 3d</button>
