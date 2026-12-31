@@ -250,9 +250,18 @@ export default function Calendar() {
                 {list.slice(0, 3).map(i => <span key={i.key} className={`evchip ${i.kind} ${i.done ? 'done' : ''}`} title={movable(i) ? `${i.title} — drag to another day to reschedule` : i.title}
                   draggable={movable(i) && !i.done} onDragStart={e => { setDrag(i.key); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', i.key) }} onDragEnd={() => { setDrag(null); setOver(null) }}>{i.title}</span>)}
                 {list.length > 3 && <span className="more">+{list.length - 3} more</span>}
-                <span className="evdots">{list.slice(0, 6).map(i => <i key={i.key} className={i.kind} />)}</span>
+                {list.length > 0 && <span className="evbars">{list.slice(0, 3).map(i => <b key={i.key} className={`${i.kind} ${i.done ? 'done' : ''}`} />)}{list.length > 3 && <em>+{list.length - 3}</em>}</span>}
               </div>)
           })}
+        </div>
+        <div className="agenda">
+          <h3>This month</h3>
+          {[...items].sort((x, y) => x.date.localeCompare(y.date)).map(i => <button key={i.key} type="button" className={`ag-row ${i.kind} ${i.done ? 'done' : ''}`} onClick={() => openDay(i.date)}>
+            <span className="ag-date"><b>{Number(i.date.slice(8, 10))}</b><small>{new Date(i.date + 'T00:00').toLocaleDateString([], { weekday: 'short' })}</small></span>
+            <span className="ag-title">{i.title}<small>{KIND_NAME[i.kind]}{i.done ? ' · done' : ''}</small></span>
+            {i.amount > 0 && <span className="ag-amt">{inr(i.amount)}</span>}
+          </button>)}
+          {!items.length && <p className="muted">Nothing scheduled this month.</p>}
         </div>
         {ask && <div className="card" role="dialog" style={{ position: 'fixed', left: '50%', bottom: '1.2rem', transform: 'translateX(-50%)', zIndex: 200, padding: '.8rem 1rem', boxShadow: '0 8px 30px rgba(0,0,0,.35)', maxWidth: '92vw' }}>
           <b>Move “{ask.i.title}” from {ask.i.date} to {ask.date}?</b>

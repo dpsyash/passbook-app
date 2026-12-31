@@ -139,6 +139,15 @@ export function Layout() {
           <div key={g} className="navgroup"><div className="navhead">{g}</div>
             {items.map(([to, icon, label]) => <NavLink key={to} to={to} end={to === '/'}><span className="ico">{icon}</span><span className="nl">{label}</span>{to === '/bills' && billCount > 0 && <span className="badge hot">{billCount}</span>}{to === '/accounts' && reqCount > 0 && <span className="badge hot">{reqCount}</span>}</NavLink>)}
           </div>))}</nav>
+        <div className="side-tools">
+          <span className="muted">Text size</span>
+          <span className="row" style={{ gap: 4, flexWrap: 'nowrap' }}>
+            <button className="ghost" disabled={zoom <= ZOOM_MIN} onClick={() => setZoom(-10)}>A−</button>
+            <button className="ghost" onClick={() => setZoom('reset')}>{zoom}%</button>
+            <button className="ghost" disabled={zoom >= ZOOM_MAX} onClick={() => setZoom(10)}>A+</button>
+            <button className="ghost" onClick={logout}>🚪 Logout</button>
+          </span>
+        </div>
         <NavLink to={me ? `/family/${me.uid}` : '/family'} className="side-foot" title="My profile"><span className="avatar-sm">{(me?.name ?? '?').slice(0, 1).toUpperCase()}</span><span className="nl"><b>{me?.name}</b><small>{me?.role}</small></span></NavLink>
       </aside>
       {open && <div className="scrim" onClick={() => setOpen(false)} />}
@@ -150,7 +159,7 @@ export function Layout() {
           <span className="muted lbl">
             {s.lastSync ? `Synced ${new Date(s.lastSync).toLocaleTimeString()}` : 'Not synced'}
           </span>
-          <span className="row" style={{ gap: 2 }}>
+          <span className="row zoomgrp" style={{ gap: 2 }}>
             <button className="ghost" title="Smaller text" disabled={zoom <= ZOOM_MIN} onClick={() => setZoom(-10)}>A−</button>
             <button className="ghost" title="Reset text size" onClick={() => setZoom('reset')}>{zoom}%</button>
             <button className="ghost" title="Bigger text" disabled={zoom >= ZOOM_MAX} onClick={() => setZoom(10)}>A+</button>
@@ -162,7 +171,7 @@ export function Layout() {
           <button className={n > 0 ? 'pending' : ''} disabled={s.busy || n === 0} onClick={async () => { await refresh(); await push() }}>
             ☁<span className="lbl"> Update</span>{n ? ` (${n})` : ''}{n > 0 && <i className="dot" />}
           </button>
-          <button className="ghost" onClick={logout}>🚪<span className="lbl"> Logout</span></button>
+          <button className="ghost hdr-logout" onClick={logout}>🚪<span className="lbl"> Logout</span></button>
         </div>
       </header>
       {toast.length > 0 && <div className="toast" onClick={dismiss}>{toast.slice(0, 4).map(a => <div key={a.id}>{a.icon} <b>{a.title}</b> — {whenText(a.days)}{a.amount ? ` · ${inr(a.amount)}` : ''}</div>)}{toast.length > 4 && <div>+{toast.length - 4} more…</div>}</div>}
