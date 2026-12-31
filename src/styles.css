@@ -719,3 +719,20 @@ label.autopay-toggle { flex-direction: row; align-items: center; justify-self: s
 [data-theme='dark'] .tree.bank .t-acc { background: #0a0a0a; border-color: #2a2a2a; border-left-color: #fafafa; }
 [data-theme='dark'] .tree.bank .t-acc:hover { border-color: #fafafa; box-shadow: 0 8px 18px #000000cc; }
 [data-theme='dark'] .tree.bank .t-acc .chip { background: #fafafa; color: #0a0a0a; border-color: #fafafa; }
+/* monochrome gradients */
+.tree.person { background: linear-gradient(160deg, #ffffff 0%, #f1f1f1 100%); }
+.tree.person > summary { background: linear-gradient(135deg, #0a0a0a 0%, #3a3a3a 100%); }
+.tree.person > summary:hover { background: linear-gradient(135deg, #1a1a1a 0%, #4a4a4a 100%); }
+.avatar { background: linear-gradient(145deg, #ffffff, #bdbdbd); }
+.tree.sub.bank { background: linear-gradient(135deg, #ffffff 0%, #ececec 100%); border-left-color: #1f1f1f; }
+.bank-badge { background: linear-gradient(145deg, #111, #555); }
+.tree.bank .t-acc { background: linear-gradient(135deg, #ffffff 0%, #f4f4f4 100%); border-left: 3px solid transparent; border-image: linear-gradient(180deg, #0a0a0a, #8a8a8a) 1; border-image-slice: 0 0 0 1; }
+.tree.bank .t-acc .chip { background: linear-gradient(135deg, #0a0a0a, #4a4a4a); }
+[data-theme='dark'] .tree.person { background: linear-gradient(160deg, #1a1a1a 0%, #0a0a0a 100%); }
+[data-theme='dark'] .tree.person > summary { background: linear-gradient(135deg, #fafafa 0%, #b5b5b5 100%); }
+[data-theme='dark'] .tree.person > summary:hover { background: linear-gradient(135deg, #ffffff 0%, #cfcfcf 100%); }
+[data-theme='dark'] .avatar { background: linear-gradient(145deg, #1f1f1f, #000); }
+[data-theme='dark'] .tree.sub.bank { background: linear-gradient(135deg, #1c1c1c 0%, #0f0f0f 100%); }
+[data-theme='dark'] .bank-badge { background: linear-gradient(145deg, #fafafa, #a3a3a3); }
+[data-theme='dark'] .tree.bank .t-acc { background: linear-gradient(135deg, #171717 0%, #0a0a0a 100%); border-image: linear-gradient(180deg, #fafafa, #737373) 1; border-image-slice: 0 0 0 1; }
+[data-theme='dark'] .tree.bank .t-acc .chip { background: linear-gradient(135deg, #fafafa, #a3a3a3); }
