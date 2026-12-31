@@ -11,9 +11,13 @@ import type { Member } from '../lib/types'
 const mmss = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`
 
 /** Admin card: issue a one-time code/link; the member then sets their own PIN. Resets work the same way. */
+const has0 = (m: Member) => isCodeLogin(m)
+const TTLS: [number, string][] = [[15 * 60_000, '15 minutes'], [3600_000, '1 hour'], [6 * 3600_000, '6 hours'], [24 * 3600_000, '24 hours'], [3 * 24 * 3600_000, '3 days'], [7 * 24 * 3600_000, '7 days']]
+
 export function LoginAccess({ m, familyKey, familyName, initialCode: fresh, readOnly }: { m: Member; familyKey: string; familyName: string; initialCode?: string; readOnly?: boolean }) {
   const nav = useNavigate()
   const [pw, setPw] = useState('')
+  const [ttl, setTtl] = useState(has0(m) ? RESET_TTL : FIRST_TTL)
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
@@ -37,7 +41,7 @@ export function LoginAccess({ m, familyKey, familyName, initialCode: fresh, read
     setBusy(true); setMsg('')
     try {
       await refresh(true)
-      const r = await createMemberLogin(m.name, familyKey, pw, has ? RESET_TTL : FIRST_TTL)
+      const r = await createMemberLogin(m.name, familyKey, pw, ttl)
       rekeyPerson(m.uid, r.uid)
       if (has) { await deleteDoc(doc(db, 'users', m.uid)); await clearResetRequest(m.email) }
       await push()
@@ -80,9 +84,12 @@ export function LoginAccess({ m, familyKey, familyName, initialCode: fresh, read
       </>}
       {!readOnly && open && <div className="row" style={{ marginTop: '.75rem' }}>
         <input type="password" placeholder="Admin signup password" value={pw} onChange={e => setPw(e.target.value)} />
+        <select value={ttl} onChange={e => setTtl(Number(e.target.value))} aria-label="Link and code expiry">
+          {TTLS.map(([v, l]) => <option key={v} value={v}>Expires in {l}</option>)}
+        </select>
         <button disabled={busy || !pw} onClick={go}>{busy ? 'Working…' : has ? 'Generate one-time code' : 'Create login'}</button>
       </div>}
-      {!readOnly && open && has && <p className="muted">Replaces any earlier code or PIN. Valid {RESET_TTL / 60000} minutes. Their data and history stay with them.</p>}
+      {!readOnly && open && has && <p className="muted">Replaces any earlier code or PIN. Link and code expire after the time you choose. Their data and history stay with them.</p>}
       {msg && <p className="err">{msg}</p>}
     </Card>
   )
