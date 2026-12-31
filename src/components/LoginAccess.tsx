@@ -17,7 +17,10 @@ const TTLS: [number, string][] = [[15 * 60_000, '15 minutes'], [3600_000, '1 hou
 export function LoginAccess({ m, familyKey, familyName, initialCode: fresh, readOnly }: { m: Member; familyKey: string; familyName: string; initialCode?: string; readOnly?: boolean }) {
   const nav = useNavigate()
   const [pw, setPw] = useState('')
-  const [ttl, setTtl] = useState(has0(m) ? RESET_TTL : FIRST_TTL)
+  const [sel, setSel] = useState(has0(m) ? RESET_TTL : FIRST_TTL)
+  const [amt, setAmt] = useState(2)
+  const [unit, setUnit] = useState(3600_000)
+  const ttl = sel === 0 ? Math.max(60_000, Math.round(amt * unit)) : sel
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
@@ -84,9 +87,16 @@ export function LoginAccess({ m, familyKey, familyName, initialCode: fresh, read
       </>}
       {!readOnly && open && <div className="row" style={{ marginTop: '.75rem' }}>
         <input type="password" placeholder="Admin signup password" value={pw} onChange={e => setPw(e.target.value)} />
-        <select value={ttl} onChange={e => setTtl(Number(e.target.value))} aria-label="Link and code expiry">
+        <select value={sel} onChange={e => setSel(Number(e.target.value))} aria-label="Link and code expiry">
           {TTLS.map(([v, l]) => <option key={v} value={v}>Expires in {l}</option>)}
+          <option value={0}>Custom…</option>
         </select>
+        {sel === 0 && <>
+          <input type="number" min={1} value={amt} onChange={e => setAmt(Number(e.target.value))} aria-label="Custom expiry amount" />
+          <select value={unit} onChange={e => setUnit(Number(e.target.value))} aria-label="Custom expiry unit">
+            <option value={60_000}>minutes</option><option value={3600_000}>hours</option><option value={86_400_000}>days</option>
+          </select>
+        </>}
         <button disabled={busy || !pw} onClick={go}>{busy ? 'Working…' : has ? 'Generate one-time code' : 'Create login'}</button>
       </div>}
       {!readOnly && open && has && <p className="muted">Replaces any earlier code or PIN. Link and code expire after the time you choose. Their data and history stay with them.</p>}
