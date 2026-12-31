@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Card } from './ui'
 import { useAuth } from '../lib/auth'
 import { clearGrants } from '../lib/grants'
-import { AccessReq, approve, deleteRequests, deny, purgeOld, redeem, requestsOf, revoke, savedCode, sendRequest, ttlDays, DEFAULT_MINS, OTP_TTL, Want } from '../lib/requests'
+import { AccessReq, approve, deleteRequests, deny, purgeOld, redeem, requestsOf, revoke, savedCode, sendRequest, ttlDays, DEFAULT_MINS, OTP_TTL, Want, isLive, activeMs, fmtDur } from '../lib/requests'
 import { getState, grantedIds, refresh, useStore } from '../lib/store'
 
 type Tab = 'inbox' | 'mine' | 'new' | 'history'
@@ -107,15 +107,16 @@ export function AccessRequests() {
         </div>}
 
         {cur === 'history' && (hist.length === 0 ? <Empty t="No past requests." /> : <>
+          <div className="row" style={{ gap: '.5rem', flexWrap: 'wrap', marginBottom: '.5rem' }}>{(() => { const u = hist.filter(r => r.usedAt); const tot = u.reduce((t, r) => t + activeMs(r, now), 0); return <><span className="chip">🔓 {u.length} unlock{u.length === 1 ? '' : 's'}</span><span className="chip">⏱ {fmtDur(tot)} open in total</span>{u.length > 0 && <span className="chip">⌀ {fmtDur(tot / u.length)} each</span>}<span className="chip">⛔ {hist.filter(r => r.status === 'denied').length} denied</span></> })()}</div>
           {hist.map(r => (
             <Row key={r.id} actions={<>
               {(admin || r.owner === uid) && (r.status === 'used' || r.status === 'approved') && <button className="ghost bad" onClick={() => { if (confirm('Revoke this access? It locks again for them after their next Refresh.')) revoke(r) }}>Revoke</button>}
-              <button className="ghost" onClick={() => deleteRequests([r])}>Delete</button></>}>
+              {isLive(r, now) ? <span className="muted">live — can't delete yet</span> : <button className="ghost" onClick={() => deleteRequests([r])}>Delete</button>}</>}>
               <b>{name(r.requester)}</b> → {accName(r.accountId)} <span className="muted">({name(r.owner)})</span>
-              <div className="muted">{STATUS[r.status]} · {wantText(r.want, r.mins)} · “{r.reason}” · {when(r.at)}</div>
+              <div className="muted">{STATUS[r.status]} · {wantText(r.want, r.mins)}{r.usedAt ? ` · open ${fmtDur(activeMs(r, now))} (${new Date(r.usedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}→${new Date(Math.min(r.endedAt ?? Infinity, r.until ?? now)).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})${isLive(r, now) ? ' · still open' : ''}` : ''} · “{r.reason}” · {when(r.at)}</div>
             </Row>))}
           <div className="row between"><span className="muted">Auto-deleted after {ttlDays(data)} days</span>
-            <button className="ghost bad" onClick={() => { if (confirm(`Delete ${hist.length} request(s) from history?`)) deleteRequests(hist) }}>🧹 Clear history</button></div></>)}
+            <button className="ghost bad" onClick={() => { const gone = hist.filter(r => !isLive(r, now)); if (confirm(`Delete ${gone.length} request(s) from history? (live ones are kept)`)) deleteRequests(gone) }}>🧹 Clear history</button></div></>)}
 
         {unlocked.length > 0 && <p><button className="ghost" onClick={() => { clearGrants(); refresh(true) }}>🔒 Lock {unlocked.length} unlocked account(s) again</button></p>}
         {msg && <p className="muted">{msg}</p>}
