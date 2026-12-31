@@ -94,17 +94,17 @@ export default function History() {
           <button className="ghost bad" disabled={!shown.length} onClick={delShown}>{kind || who || from || to || q ? `🗑 Delete all ${shown.length} shown` : '🗑 Clear all history'}</button>
           {sel.length > 0 && <button className="ghost" onClick={() => setSel([])}>Unselect</button>}
         </div>}
-        <div className="scroll"><table>
+        <div className="scroll"><table className="hist">
           <thead><tr>{isAdmin && <th style={{ width: 32 }}><input type="checkbox" checked={allPicked} onChange={togglePage} title="Select all on this page" /></th>}<th>When</th><th>Who</th><th>Event</th><th>Details</th><th>Device</th></tr></thead>
           <tbody>
             {shown.slice(0, limit).map(a => (
               <Fragment key={a.id}>
                 <tr className={a.details?.length ? 'clickable' : ''} onClick={() => a.details?.length && setOpen(open === a.id ? '' : a.id)}>
                   {isAdmin && <td onClick={e => e.stopPropagation()}><input type="checkbox" checked={sel.includes(a.id)} onChange={() => setSel(sel.includes(a.id) ? sel.filter(x => x !== a.id) : [...sel, a.id])} /></td>}
-                  <td>{when(a.at)}</td><td>{nameOf(a.uid, a.name)}</td>
+                  <td className="h-when">{when(a.at)}</td><td className="h-who"><b>{nameOf(a.uid, a.name)}</b></td>
                   <td><span className={`chip ${a.kind === 'login' ? '' : 'good'}`}>{a.kind === 'login' ? '🔑 Sign-in' : '💾 Update'}</span></td>
-                  <td>{a.summary}{a.details?.length ? <span className="muted"> · {open === a.id ? 'hide' : 'view'} ▾</span> : null}</td>
-                  <td className="muted">{a.device ?? '—'}</td>
+                  <td className="h-sum">{a.summary}{a.details?.length ? <span className="muted"> · {open === a.id ? 'hide' : 'view'} ▾</span> : null}</td>
+                  <td className="muted h-dev">{a.device ?? '—'}</td>
                 </tr>
                 {open === a.id && a.details && (
                   <tr><td colSpan={6}><div className="scroll"><table>

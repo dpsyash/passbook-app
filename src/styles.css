@@ -842,3 +842,22 @@ body { transition: background-color .25s var(--ease), color .25s var(--ease); }
   .shell .side { overflow: visible !important; }
   .shell .side nav { overflow-y: auto; }
 }
+
+/* mobile: history rows become stacked cards so who / when / what are all visible without sideways scrolling */
+@media (max-width: 600px) {
+  .scroll table.hist { min-width: 0; }
+  table.hist thead { display: none; }
+  table.hist, table.hist tbody { display: block; }
+  table.hist tbody tr { display: grid; grid-template-columns: auto 1fr auto; gap: .1rem .6rem; align-items: center; padding: .6rem .3rem; border-bottom: 1px solid var(--line); }
+  table.hist td { display: block; padding: 0; border: 0; }
+  table.hist td:has(input[type=checkbox]) { grid-row: 1 / span 3; grid-column: 1; }
+  table.hist .h-who { grid-column: 2; grid-row: 1; font-size: 1rem; }
+  table.hist .chip { justify-self: end; }
+  table.hist td:has(.chip) { grid-column: 3; grid-row: 1; }
+  table.hist td:has(input[type=checkbox]) { grid-row: 1 / span 4; }
+  table.hist .h-when { grid-column: 2 / 4; grid-row: 2; font-size: .78rem; color: var(--muted); }
+  table.hist .h-sum { grid-column: 2 / 4; grid-row: 3; font-size: .88rem; }
+  table.hist .h-dev { grid-column: 2 / 4; grid-row: 4; font-size: .75rem; }
+  table.hist tbody tr:not(:has(.h-who)) { display: block; }
+  table.hist tbody tr:not(:has(.h-who)) td { display: block; }
+}
