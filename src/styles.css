@@ -1099,3 +1099,7 @@ td.num, .num { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .npop dl dt:nth-of-type(even), .npop dl dt:nth-of-type(even) + dd { background: color-mix(in srgb, var(--brand) 7%, transparent); }
 .members .who dl dt:hover, .members .who dl dt:hover + dd, .members .who dl dt:has(+ dd:hover), .members .who dl dd:hover,
 .npop dl dt:hover, .npop dl dt:hover + dd, .npop dl dt:has(+ dd:hover), .npop dl dd:hover { background: color-mix(in srgb, var(--brand) 16%, transparent); }
+.members .who dl, .npop dl { display: grid; grid-template-columns: minmax(0, 1fr) max-content; column-gap: 0; row-gap: 2px; font-size: .9rem; }
+.members .who dd, .npop dd { text-align: right; white-space: nowrap; overflow-wrap: normal; font-variant-numeric: tabular-nums; font-weight: 600; }
+.members .who dt, .npop dt { border-radius: 8px 0 0 8px; } .members .who dd, .npop dd { border-radius: 0 8px 8px 0; }
+.members .who dl > *, .npop dl > * { padding: .5rem .7rem; }
