@@ -6,7 +6,7 @@ import { PinSettings } from '../components/PinLock'
 import { isCodeLogin, syncDirectory } from '../lib/memberLogin'
 import { makeReset } from '../lib/pin'
 import { useAuth } from '../lib/auth'
-import { newId, refresh, remove, upsert, useStore, wipeData } from '../lib/store'
+import { getState, newId, refresh, remove, upsert, useStore, wipeData } from '../lib/store'
 import { FamilyPicker } from './Auth'
 import { Member, Person, RELATIONS } from '../lib/types'
 import type { FamilyChoice } from '../lib/auth'
@@ -95,6 +95,7 @@ export default function Family() {
               <div className="mstats"><span>🏦 {accounts.filter(x => x.userId === m.uid).length} accounts</span><span className="link">Open profile →</span></div>
             </div>
           </div>))}</div>
+        <p className="muted" style={{ fontSize: '.8rem' }}>Diagnostics: family key <code>{me?.familyKey}</code> · {members.filter(m => !m.managed).length} logins · {members.filter(m => m.managed).length} no-login · last refresh {getState().lastSync ? new Date(getState().lastSync!).toLocaleTimeString() : 'never'} · {Object.keys(getState().dirty).length} unsynced local change(s)</p>
         <p className="muted">Everyone in a family shares its accounts, transactions, investments and reports. Role and membership changes save immediately; personal details save with Update.</p>
       </Card>
 
