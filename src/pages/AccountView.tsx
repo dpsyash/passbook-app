@@ -172,8 +172,11 @@ export default function AccountView() {
           <button className="link" onClick={() => (window.history.state?.idx > 0 ? nav(-1) : nav('/accounts'))}>← Accounts</button>
           {(() => {
             const main = data.accounts.find(z => z.id !== a.id && ((a.linked ?? []).includes(z.id) || z.linked?.includes(a.id)) && (z.type === 'savings' || z.type === 'current') && a.type !== z.type)
-            const txt = `${nameOf.bank(data.banks, a.bankId)} · ${nameOf.user(members, a.userId)}`
-            return main ? <button className="chip link hero-main" title={`Open linked account: ${main.name}`} onClick={() => nav('/accounts/' + main.id)}>🔗 {txt} ›</button> : <span className="muted">{txt}</span>
+            const who = nameOf.user(members, a.userId)
+            return <span className="row" style={{ gap: '.4rem' }}>
+              <button className="chip link hero-main" title="Open bank" onClick={() => nav('/banks/' + a.bankId)}>🏦 {nameOf.bank(data.banks, a.bankId)} ›</button>
+              {main ? <button className="chip link hero-main" title={`Open linked account: ${main.name}`} onClick={() => nav('/accounts/' + main.id)}>🔗 {who} · {main.name} ›</button> : <span className="muted">{who}</span>}
+            </span>
           })()}
         </div>
         <div className="hero-kind">💼 ACCOUNT · {a.type.replace('_', ' ').toUpperCase()}</div>
