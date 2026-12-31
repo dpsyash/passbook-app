@@ -31,7 +31,7 @@ function AutoSave() {
     if (!secs) return
     const id = setInterval(() => {
       const st = getState()
-      if (!st.busy && dirtyCount(st) > 0) push()
+      if (!st.busy && dirtyCount(st) > 0) refresh().then(() => push())
     }, secs * 1000)
     return () => clearInterval(id)
   }, [secs])
@@ -159,7 +159,7 @@ export function Layout() {
           <Bell alerts={alerts} />
           <button className="ghost" disabled={s.busy} onClick={() => refresh()}>🔄<span className="lbl"> Refresh</span></button>
           <AutoSave />
-          <button className={n > 0 ? 'pending' : ''} disabled={s.busy || n === 0} onClick={() => push()}>
+          <button className={n > 0 ? 'pending' : ''} disabled={s.busy || n === 0} onClick={async () => { await refresh(); await push() }}>
             ☁<span className="lbl"> Update</span>{n ? ` (${n})` : ''}{n > 0 && <i className="dot" />}
           </button>
           <button className="ghost" onClick={logout}>🚪<span className="lbl"> Logout</span></button>
