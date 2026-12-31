@@ -216,6 +216,16 @@ export function clearActivity(date: string): number {
   return n
 }
 
+/** Admin: delete specific history entries by id (empty list = nothing). */
+export function removeActivity(ids: string[]): number {
+  if (state.role !== 'admin') { deny('Only a family admin can delete history.'); return 0 }
+  const gone = new Set(ids)
+  const keep = state.data.activity.filter(a => !gone.has(a.id))
+  const n = state.data.activity.length - keep.length
+  if (n) set({ data: { ...state.data, activity: keep }, dirty: { ...state.dirty, activity: true } })
+  return n
+}
+
 /** Admin: keep history for this many days (0 = forever); older entries are dropped now and on every new entry. */
 export function setActivityTtl(days: number) {
   if (state.role !== 'admin') { deny('Only a family admin can change the history retention.'); return }

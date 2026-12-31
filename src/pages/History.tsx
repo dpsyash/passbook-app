@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react'
 import { Card, Stat, DateInput } from '../components/ui'
 import { downloadCsv } from '../lib/utils'
-import { activityTtl, clearActivity, getState, setActivityTtl, useStore } from '../lib/store'
+import { activityTtl, clearActivity, getState, removeActivity, setActivityTtl, useStore } from '../lib/store'
 
 const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 const tone = { added: 'good', changed: 'warn', removed: 'bad' } as const
@@ -19,10 +19,17 @@ export default function History() {
   const [q, setQ] = useState('')
   const [open, setOpen] = useState('')
   const [limit, setLimit] = useState(50)
+  const [sel, setSel] = useState<string[]>([])
 
   const all = [...data.activity].sort((a, b) => b.at.localeCompare(a.at))
   const shown = all.filter(a => (!kind || a.kind === kind) && (!who || a.uid === who) && (!from || a.at.slice(0, 10) >= from) && (!to || a.at.slice(0, 10) <= to) &&
     (!q || (a.summary + a.name + (a.device ?? '') + (a.details ?? []).map(d => d.label).join(' ')).toLowerCase().includes(q.toLowerCase())))
+  const isAdmin = role === 'admin'
+  const visibleIds = shown.slice(0, limit).map(a => a.id)
+  const allPicked = visibleIds.length > 0 && visibleIds.every(id => sel.includes(id))
+  const togglePage = () => setSel(allPicked ? sel.filter(id => !visibleIds.includes(id)) : [...new Set([...sel, ...visibleIds])])
+  const delSel = () => { if (confirm(`Delete ${sel.length} selected entr${sel.length > 1 ? 'ies' : 'y'}? Saved with the next Update.`)) { removeActivity(sel); setSel([]) } }
+  const delShown = () => { const f = !!(kind || who || from || to || q); if (confirm(f ? `Delete all ${shown.length} entries matching the current filters?` : `Clear ALL ${shown.length} history entries?`)) { removeActivity(shown.map(a => a.id)); setSel([]) } }
   const nameOf = (uid: string, fallback: string) => members.find(m => m.uid === uid)?.name ?? (fallback || 'Unknown')
   const last = (uid: string, k: 'login' | 'update') => all.find(a => a.uid === uid && a.kind === k)?.at
 
@@ -82,24 +89,30 @@ export default function History() {
           <input placeholder="Search…" value={q} onChange={e => setQ(e.target.value)} />
           {(kind || who || from || to || q) && <button className="ghost" onClick={() => { setKind(''); setWho(''); setFrom(''); setTo(''); setQ('') }}>Reset</button>}
         </div>
+        {isAdmin && <div className="row" style={{ flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+          <button className="ghost bad" disabled={!sel.length} onClick={delSel}>🗑 Delete selected ({sel.length})</button>
+          <button className="ghost bad" disabled={!shown.length} onClick={delShown}>{kind || who || from || to || q ? `🗑 Delete all ${shown.length} shown` : '🗑 Clear all history'}</button>
+          {sel.length > 0 && <button className="ghost" onClick={() => setSel([])}>Unselect</button>}
+        </div>}
         <div className="scroll"><table>
-          <thead><tr><th>When</th><th>Who</th><th>Event</th><th>Details</th><th>Device</th></tr></thead>
+          <thead><tr>{isAdmin && <th style={{ width: 32 }}><input type="checkbox" checked={allPicked} onChange={togglePage} title="Select all on this page" /></th>}<th>When</th><th>Who</th><th>Event</th><th>Details</th><th>Device</th></tr></thead>
           <tbody>
             {shown.slice(0, limit).map(a => (
               <Fragment key={a.id}>
                 <tr className={a.details?.length ? 'clickable' : ''} onClick={() => a.details?.length && setOpen(open === a.id ? '' : a.id)}>
+                  {isAdmin && <td onClick={e => e.stopPropagation()}><input type="checkbox" checked={sel.includes(a.id)} onChange={() => setSel(sel.includes(a.id) ? sel.filter(x => x !== a.id) : [...sel, a.id])} /></td>}
                   <td>{when(a.at)}</td><td>{nameOf(a.uid, a.name)}</td>
                   <td><span className={`chip ${a.kind === 'login' ? '' : 'good'}`}>{a.kind === 'login' ? '🔑 Sign-in' : '💾 Update'}</span></td>
                   <td>{a.summary}{a.details?.length ? <span className="muted"> · {open === a.id ? 'hide' : 'view'} ▾</span> : null}</td>
                   <td className="muted">{a.device ?? '—'}</td>
                 </tr>
                 {open === a.id && a.details && (
-                  <tr><td colSpan={5}><div className="scroll"><table>
+                  <tr><td colSpan={6}><div className="scroll"><table>
                     <thead><tr><th>Change</th><th>Area</th><th>Item</th></tr></thead>
                     <tbody>{a.details.map((d, i) => <tr key={i}><td className={tone[d.kind]}>{d.kind}</td><td>{d.coll}</td><td>{d.label}</td></tr>)}</tbody>
                   </table></div></td></tr>)}
               </Fragment>))}
-            {!shown.length && <tr><td colSpan={5} className="muted">No history yet. Sign-ins and updates are recorded and saved with your next Update.</td></tr>}
+            {!shown.length && <tr><td colSpan={6} className="muted">No history yet. Sign-ins and updates are recorded and saved with your next Update.</td></tr>}
           </tbody>
         </table></div>
         {shown.length > limit && <button className="ghost" onClick={() => setLimit(limit + 50)}>Show more</button>}
