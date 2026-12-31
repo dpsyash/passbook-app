@@ -11,7 +11,7 @@ import { loanLedger, accLabel, addDays, dueAt, inr, isFlow, nextDueOf, premiumDa
 
 type Kind = 'income' | 'spend' | 'emi' | 'due' | 'event'
 interface NewItem { kind: 'bill' | 'income' | 'emi' | 'entry' | 'event'; flow: CatGroup; title: string; amount: number; category: string; freq: Recurring['freq']; date: string; accountId: string; tenure: number }
-interface Item { split?: { p: number; i: number; est?: boolean }; key: string; date: string; kind: Kind; title: string; amount: number; to?: string; sub?: string; ev?: CalEvent; done?: boolean; pay?: { d: string; p: string }; src?: { t: 'emi' | 'rec' | 'card' | 'txn'; id: string; k: number } }
+interface Item { lines?: [string, string][]; split?: { p: number; i: number; est?: boolean }; key: string; date: string; kind: Kind; title: string; amount: number; to?: string; sub?: string; ev?: CalEvent; done?: boolean; pay?: { d: string; p: string }; src?: { t: 'emi' | 'rec' | 'card' | 'txn'; id: string; k: number } }
 
 const LINK_TO: Record<NonNullable<CalEvent['link']>['kind'], string> = { emi: '/bills', recurring: '/bills', account: '/accounts', deposit: '/wealth', txn: '/passbook' }
 const KIND_ICON: Record<Kind, string> = { income: '⬇', spend: '⬆', emi: '📅', due: '⏳', event: '🔔' }
@@ -87,7 +87,10 @@ export default function Calendar() {
     latestSlip.forEach(x => {
       if (ym < nowYm || data.salary.some(y => y.userId === x.userId && y.month === ym)) return
       const day = data.txns.find(t => t.id === x.txnId)?.date.slice(8, 10) ?? '28'
-      out.push({ key: `sal${x.userId}`, date: `${ym}-${day}`, kind: 'income', title: `Salary${x.employer ? ' · ' + x.employer : ''}`, amount: x.net, to: '/family/' + x.userId, sub: 'Expected salary (from latest slip)' })
+      const acc = data.accounts.find(a => a.id === x.accountId)
+      const lines: [string, string][] = [['Gross pay', inr(x.gross)], ['EPF (you)', inr(x.epfEmp)], ['NPS (you)', inr(x.npsEmp)], ['Income tax (TDS)', inr(x.tds)], ['Prof. tax & other', inr(x.pt + x.otherDed)], ...(x.custom ?? []).map(c => [`${c.kind === 'cut' ? '−' : c.kind === 'employer' ? '🏢' : '+'} ${c.label}`, inr(c.amount)] as [string, string])].filter(l => !/₹0(\.00)?$/.test(l[1])) as [string, string][]
+      lines.push(['Credited to', acc ? acc.name : 'not set'], ['From slip', x.month])
+      out.push({ lines, key: `sal${x.userId}`, date: `${ym}-${day}`, kind: 'income', title: `Salary${x.employer ? ' · ' + x.employer : ''}`, amount: x.net, to: '/family/' + x.userId, sub: 'Expected salary (from latest slip)' })
     })
     data.accounts.filter(a => a.type === 'credit_card' && a.dueDay && !a.closedOn).forEach(a => {
       const d = `${ym}-${pad(Math.min(28, a.dueDay!))}`
@@ -372,6 +375,7 @@ export default function Calendar() {
                       <div className="grow" role="button" tabIndex={0} style={{ cursor: 'pointer' }} title="Open full details"
                         onClick={() => { const d: DetailRef | null = i.ev ? { t: 'event', id: i.ev.id } : i.src ? { t: i.src.t, id: i.src.id } : null; if (d) setDet(d) }}><b>{i.title}{i.ev?.time ? ` · ${i.ev.time}` : ''}{i.ev?.repeat && i.ev.repeat !== 'none' ? ' 🔁' : ''}</b>
                         <small>{KIND_NAME[i.kind]}{i.sub ? ` · ${i.sub}` : ''}{i.ev && who(i.ev.userId) ? ` · ${who(i.ev.userId)}` : ''}</small>
+                        {i.lines && <div className="small muted" style={{ marginTop: 4, display: 'grid', gridTemplateColumns: 'auto auto', gap: '0 12px', justifyContent: 'start' }}>{i.lines.map(l => [<span key={l[0]}>{l[0]}</span>, <b key={l[0] + 'v'}>{l[1]}</b>])}</div>}
                         {i.split && i.split.i + i.split.p > 0 && <SplitBar principal={i.split.p} interest={i.split.i} est={i.split.est} />}</div>
                       <span className="amt">{i.amount ? inr(i.amount) : ''}</span>
                       <div className="acts">
