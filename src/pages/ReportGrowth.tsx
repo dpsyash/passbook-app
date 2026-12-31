@@ -30,6 +30,7 @@ export default function ReportGrowth() {
   const [dSel, setDSel] = useState<string[] | null>(null)
   const [dShape, setDShape] = useState('Stacked bars')
   const [dKind, setDKind] = useState('')
+  const [dCols, setDCols] = useState<string[] | null>(['name', 'kind', 'rate', 'maturity', 'amount'])
   const deps = useMemo(() => baseDeps.filter(d => !off.includes(d.id)), [baseDeps, off])
   const depsShown = useMemo(() => deps.filter(d => (!dSel || dSel.includes(d.id)) && (!dKind || d.kind === dKind)), [deps, dSel, dKind])
   const tog = (id: string) => setOff(o => o.includes(id) ? o.filter(x => x !== id) : [...o, id])
@@ -165,7 +166,32 @@ export default function ReportGrowth() {
             : dShape === 'Stacked area' || dShape === 'Cumulative' ? <AreaChart data={cum}>{axes}<Legend />{depsShown.map((d, i) => <Area key={d.id} type="monotone" dataKey={d.id} name={d.name} stackId="i" stroke={col(i)} fill={col(i) + '88'} />)}</AreaChart>
             : <BarChart data={depGrowth}>{axes}<Legend />{depsShown.map((d, i) => <Bar key={d.id} dataKey={d.id} name={d.name} stackId={dShape === 'Grouped bars' ? undefined : 'i'} fill={col(i)} radius={dShape === 'Grouped bars' || i === depsShown.length - 1 ? [5, 5, 0, 0] : 0} />)}</BarChart>}</ResponsiveContainer></div>
         })()}
-        <ol className="topl">{depsShown.map(d => <li key={d.id}><span><b>{d.name}</b><small>{d.kind} · {d.rate}% · matures {d.maturityDate}</small></span><em>{inr(d.maturityAmount)}</em></li>)}</ol>
+        {(() => {
+          const yrs = depGrowth.map(r => String(r.year))
+          const base = (d: (typeof depsShown)[number]) => d.kind === 'RD' ? d.monthly * (d.tenure ?? 0) : d.principal
+          const COLS: { id: string; label: string; num?: boolean; get: (d: (typeof depsShown)[number]) => string | number; sum?: boolean }[] = [
+            { id: 'name', label: 'Deposit', get: d => d.name },
+            { id: 'kind', label: 'Type', get: d => d.kind },
+            { id: 'bank', label: 'Bank', get: d => data.banks.find(b => b.id === d.bankId)?.name ?? '—' },
+            { id: 'owner', label: 'Owner', get: d => members.find(m => m.uid === d.userId)?.name ?? '—' },
+            { id: 'rate', label: 'Rate %', num: true, get: d => d.rate },
+            { id: 'start', label: 'Start', get: d => d.startDate },
+            { id: 'maturity', label: 'Matures', get: d => d.maturityDate },
+            { id: 'left', label: 'Days left', num: true, get: d => Math.max(0, Math.round((Date.parse(d.maturityDate) - Date.parse(today())) / 864e5)) },
+            { id: 'put', label: 'Money put in', num: true, sum: true, get: d => Math.round(base(d)) },
+            { id: 'int', label: 'Total interest', num: true, sum: true, get: d => Math.max(0, Math.round(d.maturityAmount - base(d))) },
+            { id: 'amount', label: 'At maturity', num: true, sum: true, get: d => Math.round(d.maturityAmount) },
+            ...yrs.slice(0, 5).map((y, i) => ({ id: 'y' + i, label: `Interest ${y}`, num: true, sum: true, get: (d: (typeof depsShown)[number]) => Number(depGrowth[i][d.id]) || 0 })),
+          ]
+          const on = dCols ?? COLS.map(c => c.id)
+          const cs = COLS.filter(c => on.includes(c.id))
+          return <>
+            <div className="row between" style={{ marginTop: 10 }}><b>Table</b><MemberPicker noun="columns" icon="🧱" people={COLS.map(c => ({ uid: c.id, name: c.label }))} value={dCols} onChange={setDCols} /></div>
+            <div className="tablewrap"><table className="stbl"><thead><tr>{cs.map(c => <th key={c.id} className={c.num ? 'num' : ''}>{c.label}</th>)}</tr></thead>
+              <tbody>{depsShown.map(d => <tr key={d.id}>{cs.map(c => <td key={c.id} className={c.num ? 'num' : ''}>{c.sum ? inr(Number(c.get(d))) : c.get(d)}</td>)}</tr>)}</tbody>
+              {cs.some(c => c.sum) && <tfoot><tr>{cs.map((c, i) => <td key={c.id} className={c.num ? 'num' : ''}><b>{c.sum ? inr(depsShown.reduce((a, d) => a + Number(c.get(d)), 0)) : i === 0 ? 'Total' : ''}</b></td>)}</tr></tfoot>}
+            </table></div></>
+        })()}
       </Card>}
     </>
   )
