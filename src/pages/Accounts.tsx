@@ -114,7 +114,8 @@ export default function Accounts() {
     const owed = x.type === 'loan' || x.type === 'credit_card', b = bal.get(x.id) ?? 0
     const links = [...(x.linked ?? []), ...data.accounts.filter(y => y.linked?.includes(x.id) && !(x.linked ?? []).includes(y.id)).map(y => y.id)]
     return (
-      <div className={`t-acc ty-${x.type} ${x.userId === me?.uid ? 'mine' : 'theirs'}`} style={{ '--bc': hue(x.bankId), ...(x.closedOn ? { opacity: .6 } : {}) } as React.CSSProperties}>
+      <div className={`t-acc ty-${x.type} ${x.userId === me?.uid ? 'mine' : 'theirs'}`} style={{ '--bc': hue(x.bankId), ...(x.closedOn ? { opacity: .6 } : {}), ...(x.type !== 'loan' ? { cursor: 'pointer' } : {}) } as React.CSSProperties}
+        onClick={x.type !== 'loan' ? e => { if (!(e.target as HTMLElement).closest('button,a,summary,details,input,select')) setDetail(x.id) } : undefined}>
         <div className="t-main">
           <button className="link" onClick={() => setDetail(x.id)}><b>{x.name}</b></button>
           <span className={`chip ty-chip ty-${x.type}`}>{x.type}</span>{(() => { const u = unlockOf(x.id); return u ? <span className="chip unlock" title="Unlocked for this session only">🔓 unlocked{u.until ? ` until ${new Date(u.until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''} · {u.want && !(u.want.bal && u.want.book) ? (u.want.bal ? 'balance only' : 'passbook only') : 'balance + passbook'}</span> : null })()}{x.userId !== me?.uid && <span className="chip owner-chip">{nameOf.user(members, x.userId)}</span>}{x.closedOn && <span className="chip bad">closed {x.closedOn}</span>}{x.last4 && <span className="muted">••{x.last4}</span>}
@@ -148,7 +149,7 @@ export default function Accounts() {
         })()}
         <div className={`t-bal ${owed ? 'bad' : b < 0 ? 'bad' : ''}`}>{x.balHidden ? '🔒 hidden' : <>{owed ? 'owes ' : ''}{inr(owed ? Math.abs(b) : b)}</>}</div>
         <div className="t-act">
-          <button className="link" onClick={() => setDetail(x.id)}>Open</button>
+          {x.type === 'loan' && <button className="link" onClick={() => setDetail(x.id)}>Open</button>}
           {editable(x) && <button className="link" onClick={() => openForm(x)}>Edit</button>}
           {owns(x) && <button className="link" onClick={() => { setSel(x.id); setTo('') }}>Share</button>}
         </div>
@@ -302,7 +303,7 @@ export default function Accounts() {
                   <td>{nameOf.user(members, x.userId)}</td><td>{x.type}</td>
                   <td className="num">{x.balHidden ? '🔒' : inr(bal.get(x.id) ?? 0)}</td>
                   <td className="row" onClick={e => e.stopPropagation()}>
-                    <button className="link" onClick={() => setDetail(x.id)}>Open</button>
+                    {x.type === 'loan' && <button className="link" onClick={() => setDetail(x.id)}>Open</button>}
                     {editable(x) && <button className="link" onClick={() => openForm(x)}>Edit</button>}
                   </td>
                 </tr>))}
