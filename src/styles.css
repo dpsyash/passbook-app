@@ -826,3 +826,16 @@ body { transition: background-color .25s var(--ease), color .25s var(--ease); }
 .banner.alert-pop { position: fixed; top: 4.2rem; left: 50%; transform: translateX(-50%); z-index: 200; max-width: min(92vw, 520px); cursor: pointer; box-shadow: 0 12px 32px #0006; border-radius: 12px; animation: alertInOut 3.5s var(--ease, ease) forwards; }
 @keyframes alertInOut { 0% { opacity: 0; transform: translate(-50%, -24px); } 8% { opacity: 1; transform: translate(-50%, 0); } 12%, 18% { transform: translate(-50%, 0) translateX(-4px); } 15% { transform: translate(-50%, 0) translateX(4px); } 88% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, -24px); } }
 @media (prefers-reduced-motion: reduce) { .banner.alert-pop { animation: none; } }
+
+/* mobile: transaction dialog and sharing tables */
+@media (max-width: 600px) {
+  .modal .modal-body { padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
+  .modal .modal-body > .row { position: sticky; bottom: 0; background: var(--surface); padding: .6rem 0; margin: 0; border-top: 1px solid var(--line); flex-wrap: nowrap; }
+  .modal .modal-body > .row button { flex: 1; min-height: 44px; padding-inline: .4rem; }
+  .modal input, .modal select { min-height: 44px; font-size: 16px; }
+  .modal-head h3 { font-size: 1rem; }
+  .modal-head .ghost { min-width: 44px; min-height: 44px; }
+  .tabs button { min-height: 40px; }
+  .scroll table { min-width: 460px; }
+  .scroll td select { min-width: 8.5rem; }
+}
