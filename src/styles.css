@@ -721,3 +721,15 @@ label.autopay-toggle { flex-direction: row; align-items: center; justify-self: s
 .tree.person .good { color: #86efac; } .tree.person .bad { color: #fca5a5; }
 .tree.person button:not(.link):not(.chip) { background: #ffffff1f; color: #fff; border: 1px solid #ffffff33; }
 @media (prefers-reduced-motion: reduce) { .tree.person, .tree.sub.bank, .tree.bank .t-acc { animation: none; transition: none; } .tree.bank .t-acc:hover::after { animation: none; } }
+
+/* luxury accents: champagne gold, emerald, sapphire, rose gold */
+.tree.person { border-color: color-mix(in srgb, var(--pc) 45%, #ffffff1f); box-shadow: 0 14px 34px #0000004d, 0 0 0 1px color-mix(in srgb, var(--pc) 12%, transparent), inset 0 1px 0 color-mix(in srgb, var(--pc) 45%, #ffffff26); }
+.tree.person::before { content: ''; position: absolute; left: 14%; right: 14%; top: 0; height: 2px; background: linear-gradient(90deg, transparent, var(--pc), transparent); opacity: .9; }
+.tree.person > summary { border-color: color-mix(in srgb, var(--pc) 35%, #ffffff26); background: linear-gradient(135deg, color-mix(in srgb, var(--pc) 22%, #ffffff10), #ffffff0a); }
+.avatar { background: linear-gradient(145deg, #ffffff, var(--pc)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--pc) 55%, transparent), 0 4px 12px #0007; }
+.tree.sub.bank { border-color: color-mix(in srgb, var(--bc) 28%, #ffffff1a); }
+.bank-badge { background: linear-gradient(145deg, #fafafa, var(--bc)); }
+.tree.bank .t-acc { border-left: 3px solid var(--bc); }
+.tree.bank .t-acc:hover { border-color: color-mix(in srgb, var(--bc) 70%, #ffffff59); box-shadow: inset 0 1px 0 #ffffff33, 0 14px 28px #00000066, 0 0 22px color-mix(in srgb, var(--bc) 22%, transparent); }
+.tree.bank .t-acc .chip { background: color-mix(in srgb, var(--bc) 16%, #ffffff10); border-color: color-mix(in srgb, var(--bc) 45%, transparent); color: color-mix(in srgb, var(--bc) 40%, #fff); }
+.tree.person .t-sum { color: color-mix(in srgb, var(--pc) 55%, #fff); letter-spacing: .01em; }
