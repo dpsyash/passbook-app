@@ -1,4 +1,5 @@
 import Salary from './Salary'
+import AccountAccessMatrix from '../components/AccountAccessMatrix'
 import PayrollCard from '../components/PayrollCard'
 import { useMemo, useState } from 'react'
 import { useTheme, useZoom, ZOOM_MAX, ZOOM_MIN } from '../lib/theme'
@@ -144,6 +145,7 @@ export default function MemberPage() {
 
     {tab === 'privacy' && <>
     <Card title="Privacy & sharing"><p className="muted" style={{ marginTop: 0 }}>Choose who can see each account — balance, passbook and entries.</p><button className="ghost" onClick={() => nav('/privacy')}>🔒 Open Privacy & access →</button></Card>
+    <AccountAccessMatrix ownerUid={uid} />
     {!m.managed || true ? <Card title="👁 Who can monitor this person">
       {(() => {
         const grants = mons[uid] ?? {}
