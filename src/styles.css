@@ -662,3 +662,9 @@ details.more .more-menu button { text-align: left; padding: .35rem .5rem }
 .ccard details.more[open]>:not(summary){background:rgba(0,0,0,.35);border-radius:6px;padding:.2rem .5rem;margin:.2rem .3rem 0 0;display:inline-block}
 
 .pb-loans{display:flex;flex-wrap:wrap;gap:.3rem;margin:.2rem 0}
+
+.split{margin-top:.35rem;min-width:220px}
+.split-bar{display:flex;height:8px;border-radius:5px;overflow:hidden;background:rgba(128,128,128,.2)}
+.split-bar .sp-p{background:#2f9e6e}.split-bar .sp-i{background:#e0a030}
+.split-lbl{display:flex;flex-wrap:wrap;gap:.2rem .7rem;font-size:.75rem;margin-top:.25rem}
+.sp-chip em{font-style:normal;opacity:.6}.sp-chip.p{color:#2f9e6e}.sp-chip.i{color:#c58a10}

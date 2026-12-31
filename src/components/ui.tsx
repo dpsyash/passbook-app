@@ -242,3 +242,13 @@ export const LIMITS: [string, string][] = [['10', 'Last 10'], ['25', 'Last 25'],
 export function LimitSelect({ value, set }: { value: string; set: (v: string) => void }) {
   return <select value={value} onChange={e => set(e.target.value)} title="How many rows to show">{LIMITS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
 }
+
+/** Instalment broken into principal and interest: a stacked bar with two labelled chips. */
+export function SplitBar({ principal, interest, est }: { principal: number; interest: number; est?: boolean }) {
+  const t = principal + interest, pp = t ? Math.round(principal / t * 100) : 0
+  const f = (n: number) => '₹' + Math.round(n).toLocaleString('en-IN')
+  return <div className="split">
+    <div className="split-bar"><i className="sp-p" style={{ width: pp + '%' }} /><i className="sp-i" style={{ width: 100 - pp + '%' }} /></div>
+    <div className="split-lbl"><span className="sp-chip p">● Principal {f(principal)} <em>{pp}%</em></span><span className="sp-chip i">● Interest {f(interest)} <em>{100 - pp}%</em></span>{est && <span className="muted">estimated</span>}</div>
+  </div>
+}

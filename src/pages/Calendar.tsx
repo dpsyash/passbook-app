@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react'
 import { NavLink } from 'react-router-dom'
-import { Card, Stat } from '../components/ui'
+import { Card, SplitBar, Stat } from '../components/ui'
 import ItemDetail, { type DetailRef } from '../components/ItemDetail'
 import { dueOf, occAmount, occDate } from '../components/Recurring'
 import { useCategories, type CatGroup } from '../lib/categories'
@@ -11,7 +11,7 @@ import { accLabel, addDays, dueAt, inr, isFlow, nextDueOf, premiumDates, today }
 
 type Kind = 'income' | 'spend' | 'emi' | 'due' | 'event'
 interface NewItem { kind: 'bill' | 'income' | 'emi' | 'entry' | 'event'; flow: CatGroup; title: string; amount: number; category: string; freq: Recurring['freq']; date: string; accountId: string; tenure: number }
-interface Item { key: string; date: string; kind: Kind; title: string; amount: number; to?: string; sub?: string; ev?: CalEvent; done?: boolean; pay?: { d: string; p: string }; src?: { t: 'emi' | 'rec' | 'card' | 'txn'; id: string; k: number } }
+interface Item { split?: { p: number; i: number; est?: boolean }; key: string; date: string; kind: Kind; title: string; amount: number; to?: string; sub?: string; ev?: CalEvent; done?: boolean; pay?: { d: string; p: string }; src?: { t: 'emi' | 'rec' | 'card' | 'txn'; id: string; k: number } }
 
 const LINK_TO: Record<NonNullable<CalEvent['link']>['kind'], string> = { emi: '/bills', recurring: '/bills', account: '/accounts', deposit: '/wealth', txn: '/passbook' }
 const KIND_ICON: Record<Kind, string> = { income: '⬇', spend: '⬆', emi: '📅', due: '⏳', event: '🔔' }
@@ -52,13 +52,21 @@ export default function Calendar() {
     // EMIs and part-payments recorded on the loan side only (back-filled history, or paid outside the app) are transfers, so they are not in the flow list above
     data.txns.filter(t => t.date >= first && t.date <= last && !t.reversedBy && !t.reversalOf && (t.id.startsWith('emih-') || (t.id.startsWith('emip-') && !t.transferId))).forEach(t => out.push({
       key: 'l' + t.id, date: t.date, kind: 'emi', amount: t.emiSplit ? t.emiSplit.principal + t.emiSplit.interest : t.amount, to: '/accounts/' + t.accountId, title: t.category || 'EMI',
-      sub: `${acc(t.accountId)} · ${t.id.startsWith('emip-') ? 'part-payment' : 'EMI paid'}${t.emiSplit && t.emiSplit.interest ? ` · principal ${inr(t.emiSplit.principal)} + interest ${inr(t.emiSplit.interest)}` : ''}`, src: { t: 'txn', id: t.id, k: 0 },
+      sub: `${acc(t.accountId)} · ${t.id.startsWith('emip-') ? 'part-payment' : 'EMI paid'}`,
+      split: t.emiSplit && !t.id.startsWith('emip-') ? { p: t.emiSplit.principal, i: t.emiSplit.interest } : undefined, src: { t: 'txn', id: t.id, k: 0 },
     }))
+    const estSplit = (x: Emi) => {
+      if (!x.loanAccountId || !x.rate) return undefined
+      const la = data.accounts.find(a => a.id === x.loanAccountId); if (!la || la.balHidden) return undefined
+      const out = Math.abs(la.opening + data.txns.filter(t => t.accountId === la.id).reduce((s2, t) => s2 + (t.direction === 'in' ? t.amount : -t.amount), 0))
+      const i = Math.min(x.monthly, Math.round(out * x.rate / 1200))
+      return { p: x.monthly - i, i, est: true }
+    }
     data.emis.filter(x => (x.status ?? 'active') === 'active').forEach(x => {
       for (let k = x.paid; k < x.tenure && k < x.paid + 600; k++) {
         const d = k === x.paid ? nextDueOf(x) : dueAt(x, k)
         if (d > last) break
-        if (d >= first) out.push({ key: `e${x.id}${k}`, date: d, kind: 'due', title: x.title, amount: x.monthly, to: '/bills', sub: `EMI / bill · ${k + 1}/${x.tenure}`, src: { t: 'emi', id: x.id, k } })
+        if (d >= first) out.push({ key: `e${x.id}${k}`, date: d, kind: 'due', title: x.title, amount: x.monthly, to: '/bills', sub: `EMI / bill · ${k + 1}/${x.tenure}`, src: { t: 'emi', id: x.id, k }, split: estSplit(x) })
       }
     })
     data.recurring.filter(r => r.active).forEach(r => {
@@ -332,7 +340,8 @@ export default function Calendar() {
                       <span>{KIND_ICON[i.kind]}</span>
                       <div className="grow" role="button" tabIndex={0} style={{ cursor: 'pointer' }} title="Open full details"
                         onClick={() => { const d: DetailRef | null = i.ev ? { t: 'event', id: i.ev.id } : i.src ? { t: i.src.t, id: i.src.id } : null; if (d) setDet(d) }}><b>{i.title}{i.ev?.time ? ` · ${i.ev.time}` : ''}{i.ev?.repeat && i.ev.repeat !== 'none' ? ' 🔁' : ''}</b>
-                        <small>{KIND_NAME[i.kind]}{i.sub ? ` · ${i.sub}` : ''}{i.ev && who(i.ev.userId) ? ` · ${who(i.ev.userId)}` : ''}</small></div>
+                        <small>{KIND_NAME[i.kind]}{i.sub ? ` · ${i.sub}` : ''}{i.ev && who(i.ev.userId) ? ` · ${who(i.ev.userId)}` : ''}</small>
+                        {i.split && i.split.i + i.split.p > 0 && <SplitBar principal={i.split.p} interest={i.split.i} est={i.split.est} />}</div>
                       <span className="amt">{i.amount ? inr(i.amount) : ''}</span>
                       <div className="acts">
                         {i.src?.t === 'emi' && (() => { const x = data.emis.find(e => e.id === i.src!.id); return x && (x.paid !== i.src!.k ? <small className="muted">Pay earlier instalments first</small> : <>

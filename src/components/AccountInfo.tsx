@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { SplitBar } from './ui'
 import { backfillEmi, withRevision, loanOutstanding, newId, prepayLoan, upsert, useAccess, useStore } from '../lib/store'
 import type { Account, Emi } from '../lib/types'
 import { accLabel, addMonths, byTxnDate, daysUntil, dueAt, emiFor, inr, monthInterest, monthsToClear, nextDueOf, today } from '../lib/utils'
@@ -52,6 +53,7 @@ export function LoanPanel({ loan }: { loan: Account }) {
         <div className="stat int"><span>Interest paid so far</span><b>{inr(interestPaid)}</b></div>
       </div>
       {!emi && <p className="bad" style={{ margin: '.3rem 0' }}>⚠ Principal repaid and interest paid show ₹0 because no EMI schedule is attached yet. Fill the form below (check the first EMI date and tenure) and press <b>Create EMI schedule</b> — paid instalments will then reduce the amount owed.</p>}
+      {principalPaid + interestPaid > 0 && <div style={{ margin: '.4rem 0' }}><b>Paid so far</b> <span className="muted">{inr(principalPaid + interestPaid)}</span><SplitBar principal={principalPaid} interest={interestPaid} /></div>}
       <p className="muted">
         Sanctioned {inr(sanctioned)} · {sanctioned ? Math.round((principalPaid / sanctioned) * 100) : 0}% repaid
         {emi && <> · EMI {inr(emi.monthly)} · {emi.paid}/{emi.tenure} paid{nextEmi && <> · next <b>{nextEmi}</b> ({daysUntil(nextEmi)}d)</>}
