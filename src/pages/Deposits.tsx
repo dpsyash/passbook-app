@@ -1,5 +1,5 @@
-import { Link } from 'react-router-dom'
-import { FormEvent, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { FormEvent, useEffect, useState } from 'react'
 import { useFieldCatalog } from '../lib/fieldCatalog'
 import ExtraFields from '../components/ExtraFields'
 import AccountPicker, { payable } from '../components/AccountPicker'
@@ -16,6 +16,9 @@ export default function Deposits() {
   const { data, members } = useStore()
   const { me } = useAuth()
   const cat = useFieldCatalog()
+  const [sp, setSp] = useSearchParams()
+  const accFilter = sp.get('account') ?? ''
+  const accF = data.accounts.find(a => a.id === accFilter)
   const blank = (): Deposit => ({
     id: newId(), userId: me?.uid ?? '', bankId: data.banks[0]?.id ?? '', kind: 'FD', name: '',
     principal: 0, monthly: 0, rate: 7, tenure: 12, startDate: today(), maturityDate: today(), maturityAmount: 0, autoPay: false,
@@ -25,7 +28,7 @@ export default function Deposits() {
   const [tracker, setTracker] = useState(false)
   const [user, setUser] = useState('')
   const [status, setStatus] = useState<string>('active')
-  const list = data.deposits.filter(x => (!kind || x.kind === kind) && (!user || x.userId === user) && (!status || (x.status ?? 'active') === status))
+  const list = data.deposits.filter(x => (!accFilter || x.accountId === accFilter) && (!kind || x.kind === kind) && (!user || x.userId === user) && (!status || (x.status ?? 'active') === status))
     .sort((a, b) => a.maturityDate.localeCompare(b.maturityDate))
   const invested = (x: Deposit) => (x.kind === 'RD' ? x.monthly * Math.max(0, monthsDiff(x.startDate, today()) + 1) : x.principal)
   const total = list.reduce((a, x) => a + invested(x), 0)
@@ -92,6 +95,13 @@ export default function Deposits() {
   const monthsLeft = monthsDiff(today(), d.maturityDate)
   const editing = data.deposits.some(x => x.id === d.id)
   const [showForm, setShowForm] = useState(false)
+  useEffect(() => {
+    if (sp.get('new') && accF) {
+      setD(v => ({ ...blank(), userId: accF.userId, bankId: accF.bankId, accountId: accF.id, id: v.id }))
+      setShowForm(true)
+      setSp({ account: accF.id }, { replace: true })
+    }
+  }, [])
   const openForm = () => { setShowForm(true); setTimeout(() => document.getElementById('dep-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50) }
   const isRD = d.kind === 'RD'
   const auto = d.kind === 'FD' || d.kind === 'RD'
@@ -158,6 +168,7 @@ export default function Deposits() {
         <Stat label="Maturity value" value={inr(maturity)} tone="good" />
         <Stat label="Interest expected" value={inr(maturity - total)} tone="good" />
       </div>
+      {accF && <div className="row between card" style={{ marginBottom: 8 }}><span>🏦 Deposits under <b>{accF.name}</b> · {list.filter(z => z.kind === 'FD').length} FD · {list.filter(z => z.kind === 'RD').length} RD · {list.length} total</span><span><Link className="link" to={'/accounts/' + accF.id}>Open account ↗</Link> <button className="ghost" onClick={() => setSp({})}>Show all</button></span></div>}
       <div className="row" style={{ marginBottom: 8, gap: '.5rem' }}><button onClick={openForm}>＋ Add deposit</button><button className={tracker ? '' : 'ghost'} onClick={() => setTracker(!tracker)}>📈 Returns tracker</button></div>
       {tracker && <DepositTracker list={list} />}
       <Card title="FD / RD / bonds / policies / schemes" actions={
