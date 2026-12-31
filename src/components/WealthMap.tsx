@@ -4,7 +4,9 @@ import { Card } from './ui'
 import { useStore } from '../lib/store'
 import { addMonths, inr, monthsDiff, nameOf, today } from '../lib/utils'
 
-const COLORS: Record<string, string> = { FD: '#4f46e5', RD: '#06b6d4', 'PPF / schemes': '#f59e0b', Bond: '#ec4899', Policy: '#8b5cf6', Investments: '#10b981' }
+const COLORS: Record<string, string> = { FD: '#4f46e5', RD: '#06b6d4', 'PPF / schemes': '#f59e0b', Bond: '#ec4899', Policy: '#8b5cf6', EPF: '#0ea5e9', NPS: '#14b8a6', PPF: '#f97316', 'Mutual fund': '#10b981', SIP: '#22c55e', Stock: '#ef4444', Gold: '#eab308' }
+const EXTRA = ['#84cc16', '#d946ef', '#64748b', '#a855f7', '#0891b2', '#e11d48']
+const colorOf = (c: string) => COLORS[c] ?? EXTRA[[...c].reduce((a, ch) => a + ch.charCodeAt(0), 0) % EXTRA.length]
 const daysTo = (iso: string) => Math.round((Date.parse(iso) - Date.parse(today())) / 864e5)
 
 /** Clickable picture of FD / RD / scheme / investment wealth: allocation donut, per-person bars and a maturity timeline. */
@@ -14,15 +16,15 @@ export default function WealthMap() {
   const [sel, setSel] = useState('')
   const [who, setWho] = useState('')
   const t0 = today()
-  type It = { accId?: string; cat: string; name: string; user: string; bank: string; amount: number; rate?: number; matures?: string; maturity?: number; contrib: (date: string) => number }
+  type It = { inv?: boolean; accId?: string; cat: string; name: string; user: string; bank: string; amount: number; rate?: number; matures?: string; maturity?: number; contrib: (date: string) => number }
   const items: It[] = [
     ...data.deposits.filter(d => (d.status ?? 'active') === 'active').map(d => ({
       accId: d.fdAccountId || d.accountId, cat: d.kind === 'FD' ? 'FD' : d.kind === 'RD' ? 'RD' : d.kind === 'Bond' ? 'Bond' : d.kind === 'Policy' ? 'Policy' : 'PPF / schemes', name: d.name, user: d.userId, bank: nameOf.bank(data.banks, d.bankId),
       amount: d.kind === 'RD' ? d.monthly * (monthsDiff(d.startDate, t0) + 1) : d.principal, rate: d.rate, matures: d.maturityDate, maturity: d.maturityAmount || undefined,
       contrib: (date: string) => d.kind === 'RD' ? d.monthly * Math.min(d.tenure ?? 9999, Math.max(0, monthsDiff(d.startDate, date) + 1)) : d.principal })),
-    ...data.investments.filter(i => (i.status ?? 'active') === 'active').map(i => ({ accId: (i as { accountId?: string }).accountId, cat: 'Investments', name: i.name, user: i.userId, bank: i.instrument, amount: i.current, contrib: () => i.invested })),
+    ...data.investments.filter(i => (i.status ?? 'active') === 'active').map(i => ({ accId: (i as { accountId?: string }).accountId, inv: true, cat: i.instrument || 'Other', name: i.name, user: i.userId, bank: i.instrument, amount: i.current, contrib: () => i.invested })),
   ].filter(i => !who || i.user === who)
-  const cats = Object.keys(COLORS).map(c => ({ c, v: items.filter(i => i.cat === c).reduce((s, i) => s + i.amount, 0) }))
+  const cats = [...new Set(items.map(i => i.cat))].map(c => ({ c, v: items.filter(i => i.cat === c).reduce((s, i) => s + i.amount, 0) })).filter(c => c.v > 0).sort((a, b) => b.v - a.v)
   const total = cats.reduce((s, c) => s + c.v, 0)
   let acc = 0
   const R = 70, C = 2 * Math.PI * R
@@ -39,7 +41,7 @@ export default function WealthMap() {
       if (i.matures && i.maturity) { const span = Math.max(1, monthsDiff(t0, i.matures)); v = i.amount + (i.maturity - i.amount) * Math.min(1, Math.max(0, monthsDiff(t0, d) / span)) }
       const p = Math.min(v, i.contrib(d))
       by.Principal += p
-      if (i.cat === 'Investments') by['Market gain'] += v - p; else by.Interest += v - p
+      if (i.inv) by['Market gain'] += v - p; else by.Interest += v - p
     })
     return { d, by, tot: by.Principal + by.Interest + by['Market gain'] }
   })
@@ -69,7 +71,7 @@ export default function WealthMap() {
               <g transform="rotate(-90 100 100)">
                 {total > 0 && cats.filter(c => c.v > 0).map(c => {
                   const len = (c.v / total) * C, off = -acc; acc += len
-                  return <circle key={c.c} cx={100} cy={100} r={R} fill="none" stroke={COLORS[c.c]} strokeWidth={sel === c.c ? 36 : 28} strokeDasharray={`${len} ${C - len}`} strokeDashoffset={off} style={{ cursor: 'pointer', opacity: sel && sel !== c.c ? .35 : 1, transition: '.2s' }} onClick={() => setSel(sel === c.c ? '' : c.c)} />
+                  return <circle key={c.c} cx={100} cy={100} r={R} fill="none" stroke={colorOf(c.c)} strokeWidth={sel === c.c ? 36 : 28} strokeDasharray={`${len} ${C - len}`} strokeDashoffset={off} style={{ cursor: 'pointer', opacity: sel && sel !== c.c ? .35 : 1, transition: '.2s' }} onClick={() => setSel(sel === c.c ? '' : c.c)} />
                 })}
               </g>
               <text x={100} y={96} textAnchor="middle" fontSize={11} fill="var(--muted)">Total</text>
@@ -77,8 +79,8 @@ export default function WealthMap() {
             </svg>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '.4rem' }}>
               {cats.map(c => (
-                <button key={c.c} className="btn" style={{ textAlign: 'left', borderColor: sel === c.c ? COLORS[c.c] : undefined, background: sel === c.c ? `color-mix(in srgb, ${COLORS[c.c]} 18%, transparent)` : undefined, color: 'var(--ink)' }} onClick={() => setSel(sel === c.c ? '' : c.c)}>
-                  <span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 3, background: COLORS[c.c], marginRight: 8 }} />{c.c} · <b>{inr(c.v)}</b> {total ? `(${Math.round((c.v / total) * 100)}%)` : ''}
+                <button key={c.c} className="btn" style={{ textAlign: 'left', borderColor: sel === c.c ? colorOf(c.c) : undefined, background: sel === c.c ? `color-mix(in srgb, ${colorOf(c.c)} 18%, transparent)` : undefined, color: 'var(--ink)' }} onClick={() => setSel(sel === c.c ? '' : c.c)}>
+                  <span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 3, background: colorOf(c.c), marginRight: 8 }} />{c.c} · <b>{inr(c.v)}</b> {`(${Math.max(1, Math.round((c.v / total) * 100))}%)`}
                 </button>
               ))}
             </div>
@@ -92,7 +94,7 @@ export default function WealthMap() {
               <div className="row between"><span>{p.m.name}</span><b>{inr(p.v)}</b></div>
               <div style={{ background: 'color-mix(in srgb, var(--ink) 10%, transparent)', borderRadius: 6, height: 12 }}>
                 <div style={{ display: 'flex', width: `${(p.v / maxP) * 100}%`, height: 12, borderRadius: 6, overflow: 'hidden' }}>
-                  {cats.map(c => { const v = items.filter(i => i.user === p.m.uid && i.cat === c.c).reduce((s, i) => s + i.amount, 0); return v > 0 ? <div key={c.c} title={`${c.c}: ${inr(v)}`} style={{ width: `${(v / p.v) * 100}%`, background: COLORS[c.c] }} /> : null })}
+                  {cats.map(c => { const v = items.filter(i => i.user === p.m.uid && i.cat === c.c).reduce((s, i) => s + i.amount, 0); return v > 0 ? <div key={c.c} title={`${c.c}: ${inr(v)}`} style={{ width: `${(v / p.v) * 100}%`, background: colorOf(c.c) }} /> : null })}
                 </div>
               </div>
             </div>
