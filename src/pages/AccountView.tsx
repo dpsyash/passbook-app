@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import type React from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { FlowPanel, LoanPanel, LoanOverview } from '../components/AccountInfo'
-import { Card, Stat, DateInput } from '../components/ui'
+import { Card, Stat, DateInput, MonthInput } from '../components/ui'
 import { withRevision, backfillEmi, setHideBal, setHideTx, setSharing, accountFootprint, archiveAccount, eraseAccount, restoreAccount, adjustBalance, newId, postTransfer, remove, editTxn, removeTxn, reverseTxn, upsert, upsertTxn, useAccess, useStore } from '../lib/store'
 import { useCategories } from '../lib/categories'
 import { amountOn } from '../components/Recurring'
@@ -91,8 +91,8 @@ export default function AccountView() {
   const rowsBal = (cid: string) => data.txns.filter(t => t.accountId === cid).reduce((b, t) => b + signed(t), data.accounts.find(x => x.id === cid)?.opening ?? 0)
   const hasTxns = rows.length > 0
 
-  const [auto, setAuto] = useState({ on: false, freq: 'monthly' as Recurring['freq'], end: '' })
-  const reset = () => { setAuto({ on: false, freq: 'monthly', end: '' }); setAct(''); setF({ amount: '', date: today(), category: '', note: '', to: '' }) }
+  const [auto, setAuto] = useState({ on: false, freq: 'monthly' as Recurring['freq'], day: String(new Date().getDate()), start: today().slice(0, 7), end: '' })
+  const reset = () => { setAuto({ on: false, freq: 'monthly', day: String(new Date().getDate()), start: today().slice(0, 7), end: '' }); setAct(''); setF({ amount: '', date: today(), category: '', note: '', to: '' }) }
   const submit = () => {
     const v = Number(f.amount)
     if (act === 'adj') {
@@ -105,7 +105,12 @@ export default function AccountView() {
       if (!f.to) { alert('Choose the other account.'); return }
       if (auto.on) {
         const to = data.accounts.find(x => x.id === f.to)
-        upsert('recurring', { id: newId(), userId: a.userId, accountId: a.id, toAccountId: f.to, title: f.note.trim() || `Auto-pay to ${to?.name ?? 'account'}`, category: 'Auto-pay', direction: 'out', type: 'transfer', freq: auto.freq, startDate: f.date, endDate: auto.end || undefined, active: true, posted: 0, revisions: [{ from: f.date, amount: v }] })
+        const weekly = auto.freq === 'weekly'
+        const [sy, sm] = auto.start.split('-').map(Number)
+        const dim = (y: number, m: number) => new Date(y, m, 0).getDate()
+        const startDate = weekly ? f.date : `${auto.start}-${String(Math.min(Number(auto.day), dim(sy, sm))).padStart(2, '0')}`
+        const endDate = auto.end ? `${auto.end}-${String(dim(Number(auto.end.slice(0, 4)), Number(auto.end.slice(5, 7)))).padStart(2, '0')}` : undefined
+        upsert('recurring', { id: newId(), userId: a.userId, accountId: a.id, toAccountId: f.to, title: f.note.trim() || `Auto-pay to ${to?.name ?? 'account'}`, category: 'Auto-pay', direction: 'out', type: 'transfer', freq: auto.freq, startDate, endDate, active: true, posted: 0, revisions: [{ from: startDate, amount: v }] })
         reset(); return
       }
       if (postTransfer(a.id, f.to, v, f.date, f.note)) reset()
@@ -179,13 +184,17 @@ export default function AccountView() {
         <Card title={{ in: 'Add credit', out: 'Add debit', xfer: 'Transfer to / from another account', adj: 'Adjust balance to match bank' }[act]} actions={<button className="ghost" onClick={reset}>Cancel</button>}>
           <div className="grid-form">
             <label>{act === 'adj' ? 'Actual balance ₹' : 'Amount ₹'}<input type="number" value={f.amount} onChange={e => setF({ ...f, amount: e.target.value })} autoFocus /></label>
-            <label>Date<DateInput  value={f.date} onChange={e => setF({ ...f, date: e.target.value })} /></label>
+            {!(act === 'xfer' && auto.on && auto.freq !== 'weekly') && <label>{act === 'xfer' && auto.on ? 'First date' : 'Date'}<DateInput  value={f.date} onChange={e => setF({ ...f, date: e.target.value })} /></label>}
             {(act === 'in' || act === 'out') && <label>Category<input list="acc-cats" value={f.category} onChange={e => setF({ ...f, category: e.target.value })} /><datalist id="acc-cats">{cats.list(act === 'in' ? 'income' : 'expense').map(c => <option key={c} value={c} />)}</datalist></label>}
             {act === 'xfer' && <label>Other account (money goes there)<select value={f.to} onChange={e => setF({ ...f, to: e.target.value })}><option value="">Select…</option>{others.map(x => <option key={x.id} value={x.id}>{x.name} · {nameOf.bank(data.banks, x.bankId)}</option>)}</select></label>}
-            {act === 'xfer' && <label className="check" style={{ gridColumn: '1/-1' }}><input type="checkbox" checked={auto.on} onChange={e => setAuto({ ...auto, on: e.target.checked })} /> 🔁 Make this an auto-pay (repeats automatically{f.date < today() ? '; instalments since the date are added now' : ''})</label>}
+            {act === 'xfer' && <label className="autopay-toggle" style={{ gridColumn: '1/-1' }}><input type="checkbox" checked={auto.on} onChange={e => setAuto({ ...auto, on: e.target.checked })} /><span className="sw" /><span><b>🔁 Make this an auto-pay</b><small>Repeats automatically; instalments already due since the start are added now.</small></span></label>}
             {act === 'xfer' && auto.on && <>
               <label>Repeats<select value={auto.freq} onChange={e => setAuto({ ...auto, freq: e.target.value as Recurring['freq'] })}>{FREQS.filter(x => x[0] !== 'custom').map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-              <label>Until (blank = no end)<DateInput value={auto.end} onChange={e => setAuto({ ...auto, end: e.target.value })} /></label></>}
+              {auto.freq !== 'weekly' && <>
+                <label>Day of the month<select value={auto.day} onChange={e => setAuto({ ...auto, day: e.target.value })}>{Array.from({ length: 31 }, (_, i) => <option key={i} value={i + 1}>{i + 1}{auto.freq === 'monthly' ? ' of every month' : ''}</option>)}</select></label>
+                <label>Starting from<MonthInput value={auto.start} onChange={v => setAuto({ ...auto, start: v || today().slice(0, 7) })} /></label></>}
+              <label>Until (blank = no end)<MonthInput value={auto.end} onChange={v => setAuto({ ...auto, end: v })} /></label>
+              {auto.end && <button type="button" className="link" onClick={() => setAuto({ ...auto, end: '' })}>Clear end</button>}</>}
             <label>{act === 'adj' ? 'Reason (required)' : 'Note'}<input value={f.note} onChange={e => setF({ ...f, note: e.target.value })} /></label>
             <div className="row"><button onClick={submit}>{act === 'xfer' && auto.on ? 'Start auto-pay' : 'Save'}</button></div>
           </div>

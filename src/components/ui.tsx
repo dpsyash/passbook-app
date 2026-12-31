@@ -273,10 +273,23 @@ export function DateInput({ value, onChange, min, max, disabled, required, title
       onChange({ target: { value: `${n.y}-${n.m}-${dd}` } })
     }
   }
-  const sel: React.CSSProperties = { minWidth: 0, flex: '1 1 auto', width: 'auto' }
-  return <span className={className} title={title} style={{ display: 'inline-flex', gap: '.25rem', ...style }}>
-    <select style={{ ...sel, maxWidth: 62 }} disabled={disabled} required={required} value={p.d} onChange={e => upd('d', e.target.value)}><option value="">Day</option>{Array.from({ length: 31 }, (_, i) => <option key={i} value={String(i + 1).padStart(2, '0')}>{i + 1}</option>)}</select>
-    <select style={{ ...sel, maxWidth: 80 }} disabled={disabled} required={required} value={p.m} onChange={e => upd('m', e.target.value)}><option value="">Month</option>{MONTHS.map((m, i) => <option key={m} value={String(i + 1).padStart(2, '0')}>{m}</option>)}</select>
-    <select style={{ ...sel, maxWidth: 82 }} disabled={disabled} required={required} value={p.y} onChange={e => upd('y', e.target.value)}><option value="">Year</option>{years.map(y => <option key={y} value={y}>{y}</option>)}</select>
+  const sel: React.CSSProperties = { width: 'auto', flex: '1 1 auto', padding: '.55rem 1.5rem .55rem .55rem', backgroundPosition: 'right .45rem center' }
+  return <span className={className} title={title} style={{ display: 'flex', flexWrap: 'wrap', gap: '.25rem', width: '100%', ...style }}>
+    <select style={{ ...sel, minWidth: '4.3rem' }} disabled={disabled} required={required} value={p.d} onChange={e => upd('d', e.target.value)}><option value="">Day</option>{Array.from({ length: 31 }, (_, i) => <option key={i} value={String(i + 1).padStart(2, '0')}>{i + 1}</option>)}</select>
+    <select style={{ ...sel, minWidth: '5.6rem' }} disabled={disabled} required={required} value={p.m} onChange={e => upd('m', e.target.value)}><option value="">Month</option>{MONTHS.map((m, i) => <option key={m} value={String(i + 1).padStart(2, '0')}>{m}</option>)}</select>
+    <select style={{ ...sel, minWidth: '5.8rem' }} disabled={disabled} required={required} value={p.y} onChange={e => upd('y', e.target.value)}><option value="">Year</option>{years.map(y => <option key={y} value={y}>{y}</option>)}</select>
+  </span>
+}
+
+/** Month + year picker; value is YYYY-MM. */
+export function MonthInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [y, m] = (value || '').split('-')
+  const now = new Date().getFullYear(), years: number[] = []
+  for (let k = now + 30; k >= now - 40; k--) years.push(k)
+  const st: React.CSSProperties = { width: 'auto', flex: '1 1 auto', padding: '.55rem 1.5rem .55rem .55rem', backgroundPosition: 'right .45rem center' }
+  const set = (yy: string, mm: string) => onChange(yy && mm ? `${yy}-${mm}` : '')
+  return <span style={{ display: 'flex', gap: '.25rem', width: '100%' }}>
+    <select style={{ ...st, minWidth: '5.6rem' }} value={m || ''} onChange={e => set(y || String(now), e.target.value)}><option value="">Month</option>{MONTHS.map((n, i) => <option key={n} value={String(i + 1).padStart(2, '0')}>{n}</option>)}</select>
+    <select style={{ ...st, minWidth: '5.8rem' }} value={y || ''} onChange={e => set(e.target.value, m || '01')}><option value="">Year</option>{years.map(k => <option key={k} value={k}>{k}</option>)}</select>
   </span>
 }
