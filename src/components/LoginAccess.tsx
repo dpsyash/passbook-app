@@ -61,7 +61,10 @@ export function LoginAccess({ m, familyKey, familyName, initialCode: fresh, read
             <p>One-time code active — <b>{hms(left)}</b> left. {m.name} hasn't set a PIN yet.</p>
             <p className="muted">This code was issued before codes were stored, so it can't be shown. {readOnly ? 'Ask your admin to generate a new one.' : <>Tap <b>Reset PIN</b> and enter the admin signup password to generate a new code and link — it will then stay visible here until it expires.</>}</p>
           </>
-        : <p className="muted">PIN is set. No active one-time code.</p>)}
+        : <>
+            <p className="muted">PIN is set, so there's no active one-time code. Their PIN is private and can't be shown — issuing a link and OTP replaces it with a fresh one-time code (they then choose a new PIN).</p>
+            {!readOnly && <button onClick={() => setOpen(true)}>🔗 Get new link &amp; OTP</button>}
+          </>)}
       {initialCode && <>
         <div className="row">
           <button className="ghost" onClick={() => reveal('otp')}>🔢 Get OTP</button>
