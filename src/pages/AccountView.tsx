@@ -181,7 +181,7 @@ export default function AccountView() {
           </div>
         </Card>)}
 
-      <div className="tabs">{TABS.filter(([k]) => (k !== 'share' || a.userId === uid || role === 'admin') && (k !== 'lns' || ((a.type === 'savings' || a.type === 'current') && !a.closedOn) || myLoans.length || paying.length) && (k !== 'deps' || ((a.type === 'savings' || a.type === 'current') && !a.closedOn) || myDeps.length) && (k !== 'loan' || a.type === 'loan' || emisPaid.length || emisOf.length)).map(([k, l]) => <button key={k} className={tab === k ? 'on' : 'ghost'} onClick={() => setTab(k)}>{l}</button>)}</div>
+      <div className="tabs">{TABS.filter(([k]) => !(a.type === 'loan' && (k === 'cards' || k === 'lns' || k === 'deps')) && (k !== 'share' || a.userId === uid || role === 'admin') && (k !== 'lns' || ((a.type === 'savings' || a.type === 'current') && !a.closedOn) || myLoans.length || paying.length) && (k !== 'deps' || ((a.type === 'savings' || a.type === 'current') && !a.closedOn) || myDeps.length) && (k !== 'loan' || a.type === 'loan' || emisPaid.length || emisOf.length)).map(([k, l]) => <button key={k} className={tab === k ? 'on' : 'ghost'} onClick={() => setTab(k)}>{l}</button>)}</div>
 
       {tab === 'share' && (() => {
         const people = members.filter(m => !m.managed && m.uid !== a.userId)

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { SplitBar } from './ui'
-import { backfillEmi, withRevision, loanOutstanding, newId, prepayLoan, upsert, useAccess, useStore } from '../lib/store'
+import { backfillEmi, withRevision, loanOutstanding, newId, prepayLoan, editTxn, reverseTxn, upsert, useAccess, useStore } from '../lib/store'
 import type { Account, Emi } from '../lib/types'
 import { accLabel, addMonths, byTxnDate, daysUntil, dueAt, emiFor, inr, monthInterest, monthsToClear, nextDueOf, today } from '../lib/utils'
 
@@ -241,6 +241,9 @@ function PastPayments({ loan, out, pays }: { loan: Account; out: number; pays: A
         <option value="none">Just record (don't touch EMI/tenure)</option><option value="tenure">Keep EMI, shorten tenure</option><option value="emi">Keep tenure, lower EMI</option></select>
       <button disabled={!(a > 0) || a > out || !date} onClick={() => { if (prepayLoan(loanId, from, a, date, from || mode !== 'none' ? mode : 'none')) setAmt('') }}>＋ Add</button>
     </div>
-    {done.length > 0 && <ul style={{ margin: '.5rem 0 0' }}>{done.map(t => <li key={t.id}>{t.date} · <b>{inr(t.amount)}</b> <span className="muted">{t.note}</span></li>)}</ul>}
+    {done.length > 0 && <ul style={{ margin: '.5rem 0 0' }}>{done.map(t => <li key={t.id} className={t.reversedBy || t.reversalOf ? 'muted' : ''} style={t.reversedBy || t.reversalOf ? { textDecoration: 'line-through' } : undefined}>{t.date} · <b>{inr(t.amount)}</b> <span className="muted">{t.note}</span>
+      {!t.reversedBy && !t.reversalOf && <>
+        {!t.transferId && <button className="link" onClick={() => { const d = prompt('Date (YYYY-MM-DD)', t.date); if (!d) return; const m = prompt('Amount ₹', String(t.amount)); if (!m) return; if (/^\d{4}-\d{2}-\d{2}$/.test(d) && Number(m) > 0) editTxn({ ...t, date: d, amount: Number(m) }) }}> ✎ Edit</button>}
+        <button className="link" onClick={() => { if (confirm('Reverse this part-payment? The loan balance goes back up.')) reverseTxn(t.id, 'Part-payment correction') }}> ↩ Reverse</button></>}</li>)}</ul>}
   </details>
 }
