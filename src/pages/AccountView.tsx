@@ -91,8 +91,9 @@ export default function AccountView() {
   const rowsBal = (cid: string) => data.txns.filter(t => t.accountId === cid).reduce((b, t) => b + signed(t), data.accounts.find(x => x.id === cid)?.opening ?? 0)
   const hasTxns = rows.length > 0
 
+  const [xb, setXb] = useState('')
   const [auto, setAuto] = useState({ on: false, freq: 'monthly' as Recurring['freq'], day: String(new Date().getDate()), start: today().slice(0, 7), end: '' })
-  const reset = () => { setAuto({ on: false, freq: 'monthly', day: String(new Date().getDate()), start: today().slice(0, 7), end: '' }); setAct(''); setF({ amount: '', date: today(), category: '', note: '', to: '' }) }
+  const reset = () => { setXb(''); setAuto({ on: false, freq: 'monthly', day: String(new Date().getDate()), start: today().slice(0, 7), end: '' }); setAct(''); setF({ amount: '', date: today(), category: '', note: '', to: '' }) }
   const submit = () => {
     const v = Number(f.amount)
     if (act === 'adj') {
@@ -186,7 +187,9 @@ export default function AccountView() {
             <label>{act === 'adj' ? 'Actual balance ₹' : 'Amount ₹'}<input type="number" value={f.amount} onChange={e => setF({ ...f, amount: e.target.value })} autoFocus /></label>
             {!(act === 'xfer' && auto.on && auto.freq !== 'weekly') && <label>{act === 'xfer' && auto.on ? 'First date' : 'Date'}<DateInput  value={f.date} onChange={e => setF({ ...f, date: e.target.value })} /></label>}
             {(act === 'in' || act === 'out') && <label>Category<input list="acc-cats" value={f.category} onChange={e => setF({ ...f, category: e.target.value })} /><datalist id="acc-cats">{cats.list(act === 'in' ? 'income' : 'expense').map(c => <option key={c} value={c} />)}</datalist></label>}
-            {act === 'xfer' && <label>Other account (money goes there)<select value={f.to} onChange={e => setF({ ...f, to: e.target.value })}><option value="">Select…</option>{others.map(x => <option key={x.id} value={x.id}>{x.name} · {nameOf.bank(data.banks, x.bankId)}</option>)}</select></label>}
+            {act === 'xfer' && <>
+              <label>To bank<select value={xb} onChange={e => { setXb(e.target.value); setF({ ...f, to: '' }) }}><option value="">Select bank…</option>{[...new Set(others.map(x => x.bankId))].map(b => <option key={b} value={b}>{nameOf.bank(data.banks, b)}</option>)}</select></label>
+              <label>To account<select value={f.to} disabled={!xb} onChange={e => setF({ ...f, to: e.target.value })}><option value="">{xb ? 'Select account…' : 'Pick a bank first'}</option>{others.filter(x => x.bankId === xb).map(x => <option key={x.id} value={x.id}>{x.name}{x.last4 ? ` ·${x.last4}` : ''} · {x.type}</option>)}</select></label></>}
             {act === 'xfer' && <label className="autopay-toggle" style={{ gridColumn: '1/-1' }}><input type="checkbox" checked={auto.on} onChange={e => setAuto({ ...auto, on: e.target.checked })} /><span className="sw" /><span><b>🔁 Make this an auto-pay</b><small>Repeats automatically; instalments already due since the start are added now.</small></span></label>}
             {act === 'xfer' && auto.on && <>
               <label>Repeats<select value={auto.freq} onChange={e => setAuto({ ...auto, freq: e.target.value as Recurring['freq'] })}>{FREQS.filter(x => x[0] !== 'custom').map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
