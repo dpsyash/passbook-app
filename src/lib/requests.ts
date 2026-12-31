@@ -1,9 +1,9 @@
-import { newId, upsert } from './store'
+import { newId, removeRequests, upsert } from './store'
 import { otpHash, saveGrants } from './grants'
 import type { Data } from './types'
 
 export const OTP_TTL = 15 * 60_000
-export type ReqStatus = 'pending' | 'approved' | 'denied' | 'used'
+export type ReqStatus = 'pending' | 'approved' | 'denied' | 'used' | 'revoked'
 export interface AccessReq { id: string; kind: 'accessReq'; accountId: string; owner: string; requester: string; reason: string; at: number; status: ReqStatus; hash?: string; exp?: number; updatedAt: string }
 
 export const requestsOf = (d: Data) => (d.settings as unknown as { id: string; kind?: string }[]).filter(x => x.kind === 'accessReq') as unknown as AccessReq[]
@@ -24,3 +24,11 @@ export async function redeem(r: AccessReq, code: string) {
   save({ ...r, status: 'used', hash: undefined, exp: undefined })
   saveGrants([r.accountId])
 }
+export const revoke = (r: AccessReq) => save({ ...r, status: 'revoked', hash: undefined, exp: undefined })
+export const DEFAULT_TTL_DAYS = 30
+export const ttlDays = (d: Data) => { const v = Number((d.settings.find(x => x.id === 'family') as { requestTtlDays?: number } | undefined)?.requestTtlDays); return Number.isFinite(v) && v > 0 ? v : DEFAULT_TTL_DAYS }
+export function purgeOld(d: Data, uid: string, admin: boolean) {
+  const cutoff = Date.now() - ttlDays(d) * 86_400_000
+  removeRequests(requestsOf(d).filter(r => r.at < cutoff && r.status !== 'pending' && (admin || r.owner === uid || r.requester === uid)).map(r => r.id))
+}
+export const deleteRequests = (rs: AccessReq[]) => removeRequests(rs.map(r => r.id))

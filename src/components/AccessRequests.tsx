@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Card } from './ui'
 import { useAuth } from '../lib/auth'
-import { clearGrants, sessionGrants } from '../lib/grants'
-import { approve, deny, redeem, requestsOf, sendRequest } from '../lib/requests'
-import { getState, refresh, useStore } from '../lib/store'
+import { clearGrants } from '../lib/grants'
+import { approve, deleteRequests, deny, purgeOld, redeem, requestsOf, revoke, sendRequest, ttlDays } from '../lib/requests'
+import { getState, grantedIds, refresh, useStore } from '../lib/store'
 
 const when = (t: number) => new Date(t).toLocaleString()
 
@@ -20,10 +20,12 @@ export function AccessRequests() {
   const [open, setOpen] = useState(false)
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [])
   const uid = me?.uid ?? ''
+  const admin = me?.role === 'admin'
+  useEffect(() => { if (uid) purgeOld(getState().data, uid, admin) }, [uid, admin])
   const name = (id: string) => members.find(m => m.uid === id)?.name ?? '—'
   const reqs = requestsOf(data)
   const raw = getState().data.accounts.filter(a => !a.closedOn && !a.archivedOn)
-  const unlocked = sessionGrants()
+  const unlocked = grantedIds()
   const visibleIds = new Set(data.accounts.filter(a => !a.balHidden).map(a => a.id))
   const asking = raw.filter(a => a.userId !== uid && !visibleIds.has(a.id) && !unlocked.includes(a.id))
   const incoming = reqs.filter(r => r.owner === uid && r.status === 'pending')
@@ -65,6 +67,18 @@ export function AccessRequests() {
             </div>}
             {r.status === 'used' && unlocked.includes(r.accountId) && <span className="muted">🔓 unlocked this session</span>}
           </div>))}</>}
+        {(() => { const hist = reqs.filter(r => r.status !== 'pending' && (admin || r.owner === uid || r.requester === uid)).sort((a, b) => b.at - a.at)
+          return <><h4>History <span className="muted">(auto-deleted after {ttlDays(data)} days)</span></h4>
+            {hist.length === 0 ? <p className="muted">No past requests.</p> : <>
+              {hist.map(r => (
+                <div key={r.id} className="row between" style={{ flexWrap: 'wrap', gap: '.5rem', padding: '.3rem 0', borderTop: '1px solid var(--line)' }}>
+                  <span><b>{name(r.requester)}</b> → {accName(r.accountId)} ({name(r.owner)}) <span className="muted">· “{r.reason}” · {when(r.at)} · {r.status === 'approved' && (r.exp ?? 0) < now ? 'code expired' : r.status}</span></span>
+                  <span className="row">
+                    {(admin || r.owner === uid) && (r.status === 'used' || r.status === 'approved') && <button className="ghost bad" onClick={() => { if (confirm('Revoke this access? It locks again for them after their next Refresh.')) revoke(r) }}>Revoke</button>}
+                    <button className="ghost" onClick={() => deleteRequests([r])}>Delete</button>
+                  </span>
+                </div>))}
+              <button className="ghost bad" onClick={() => { if (confirm(`Delete ${hist.length} request(s) from history? Active unlocks you hold will lock again.`)) deleteRequests(hist) }}>🧹 Clear history</button></>}</> })()}
         {unlocked.length > 0 && <button className="ghost" onClick={() => { clearGrants(); refresh(true) }}>🔒 Lock everything again</button>}
         {msg && <p className="muted">{msg}</p>}
       </>}

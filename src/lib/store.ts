@@ -51,6 +51,12 @@ const empty = (): State => ({
 })
 
 import { sessionGrants } from './grants'
+/** Session unlocks that are still backed by a non-revoked request of mine. */
+export const grantedIds = () => sessionGrants().filter(id => (state.data.settings as unknown as { kind?: string; accountId?: string; requester?: string; status?: string }[]).some(x => x.kind === 'accessReq' && x.accountId === id && x.requester === state.uid && x.status === 'used'))
+export function removeRequests(ids: string[]) {
+  if (!canWrite() || !ids.length) return
+  set({ data: { ...state.data, settings: state.data.settings.filter(x => !ids.includes(x.id)) }, dirty: { ...state.dirty, settings: true } })
+}
 let state: State = empty()
 const subs = new Set<() => void>()
 
@@ -66,7 +72,7 @@ function set(p: Partial<State>) {
 const useRaw = () => useSyncExternalStore(cb => { subs.add(cb); return () => { subs.delete(cb) } }, () => state)
 
 const monitorsOf = (d: Data) => (d.settings.find(x => x.id === 'family') as { monitors?: Monitors } | undefined)?.monitors
-const myPerm = (a: Account | undefined): Perm => { if (!a) return 'none'; const p = perm(a, state.uid ?? '', state.role, monitorsOf(state.data)); return p === 'none' && sessionGrants().includes(a.id) ? 'view' : p }
+const myPerm = (a: Account | undefined): Perm => { if (!a) return 'none'; const p = perm(a, state.uid ?? '', state.role, monitorsOf(state.data)); return p === 'none' && grantedIds().includes(a.id) ? 'view' : p }
 
 /** State as seen by the signed-in user: accounts they can't view (and their transactions) are hidden. */
 export function useStore(): State {
@@ -75,7 +81,7 @@ export function useStore(): State {
     const mons = monitorsOf(s.data)
     const monitoring = (owner: string) => monitorLevel(mons, owner, s.uid ?? '') !== 'none'
     const hidden = new Set(s.showArchived ? [] : s.data.accounts.filter(a => a.archivedOn).map(a => a.id))
-    const visible = new Set(s.data.accounts.filter(a => !hidden.has(a.id) && (perm(a, s.uid ?? '', s.role, mons) !== 'none' || sessionGrants().includes(a.id))).map(a => a.id))
+    const visible = new Set(s.data.accounts.filter(a => !hidden.has(a.id) && (perm(a, s.uid ?? '', s.role, mons) !== 'none' || grantedIds().includes(a.id))).map(a => a.id))
     const admin = s.role === 'admin'
     const accById = new Map(s.data.accounts.map(a => [a.id, a]))
     const shareMap = (s.data.settings.find(x => x.id === 'family') as { itemShare?: Record<string, string[]> } | undefined)?.itemShare ?? {}
@@ -91,15 +97,15 @@ export function useStore(): State {
     }
     const data: Data = {
       ...s.data,
-      accounts: s.data.accounts.filter(a => visible.has(a.id)).map(a => (!admin && !sessionGrants().includes(a.id) && a.userId !== s.uid && !monitoring(a.userId) && a.hideBal?.includes(s.uid ?? '') ? { ...a, opening: 0, balHidden: true, log: undefined, limit: undefined } : a)).sort((a, b) =>
+      accounts: s.data.accounts.filter(a => visible.has(a.id)).map(a => (!admin && !grantedIds().includes(a.id) && a.userId !== s.uid && !monitoring(a.userId) && a.hideBal?.includes(s.uid ?? '') ? { ...a, opening: 0, balHidden: true, log: undefined, limit: undefined } : a)).sort((a, b) =>
         (s.members.find(m => m.uid === a.userId)?.name ?? '').localeCompare(s.members.find(m => m.uid === b.userId)?.name ?? '') ||
         (s.data.banks.find(x => x.id === a.bankId)?.name ?? '').localeCompare(s.data.banks.find(x => x.id === b.bankId)?.name ?? '') ||
         a.name.localeCompare(b.name)),
       txns: s.data.txns.filter(t => {
         if (!visible.has(t.accountId)) return false
         const a = accById.get(t.accountId)
-        if (!admin && a && !sessionGrants().includes(a.id) && a.userId !== s.uid && !monitoring(a.userId) && a.hideBal?.includes(s.uid ?? '') && /adjust|opening/i.test(t.type + ' ' + (t.category ?? ''))) return false
-        if (admin || !a?.hideTx || sessionGrants().includes(a.id) || a.userId === s.uid || monitoring(a.userId)) return true
+        if (!admin && a && !grantedIds().includes(a.id) && a.userId !== s.uid && !monitoring(a.userId) && a.hideBal?.includes(s.uid ?? '') && /adjust|opening/i.test(t.type + ' ' + (t.category ?? ''))) return false
+        if (admin || !a?.hideTx || grantedIds().includes(a.id) || a.userId === s.uid || monitoring(a.userId)) return true
         const h = a.hideTx
         return ![t.category, t.direction === 'in' ? '@in' : '@out'].some(k => k && h[k]?.includes(s.uid ?? ''))
       }),
