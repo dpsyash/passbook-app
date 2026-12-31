@@ -120,10 +120,6 @@ export default function Accounts() {
           if (last) parts.push(`last: ${last.date} ${last.direction === 'in' ? '+' : '−'}${inr(last.amount)} ${last.category || last.type}`)
           return parts.join(' · ')
         })()}</div>
-        {(x.type === 'savings' || x.type === 'current') && !x.closedOn && <div className="row" style={{ gridColumn: '1/-1', gap: '.4rem' }}>
-          <button className="ghost" onClick={() => nav('/deposits?account=' + x.id)}>🏦 Deposits ({data.deposits.filter(z => z.accountId === x.id).length})</button>
-          <button className="ghost" onClick={() => nav('/deposits?account=' + x.id + '&new=1')}>＋ Deposit</button>
-        </div>}
         {(() => {
           const ds = data.deposits.filter(z => z.accountId === x.id && (z.status ?? 'active') === 'active')
           if (!ds.length) return null

@@ -10,7 +10,7 @@ import { TXN_TYPES } from '../lib/types'
 import { Access, Account, Txn } from '../lib/types'
 import { byTxnDateAsc, downloadCsv, inr, nameOf, nextDueOf, signed, today } from '../lib/utils'
 
-const TABS = [['over', '🏠 Overview'], ['pass', '📒 Passbook'], ['loan', '🏦 Loans & EMIs'], ['cards', '💳 Cards'], ['links', '🔗 Linked'], ['share', '🔐 Sharing'], ['info', '⚙ Details']] as const
+const TABS = [['over', '🏠 Overview'], ['pass', '📒 Passbook'], ['loan', '🏦 Loans & EMIs'], ['cards', '💳 Cards'], ['deps', '🏦 Deposits'], ['links', '🔗 Linked'], ['share', '🔐 Sharing'], ['info', '⚙ Details']] as const
 type Tab = (typeof TABS)[number][0]
 type Act = '' | 'in' | 'out' | 'xfer' | 'adj'
 
@@ -49,6 +49,7 @@ export default function AccountView() {
   const mOut = rows.filter(r => r.t.date.startsWith(ym) && r.t.direction === 'out').reduce((s, r) => s + r.t.amount, 0)
   const emisPaid = data.emis.filter(e => e.accountId === a.id && (e.status ?? 'active') === 'active' && e.paid < e.tenure)
   const emisOf = data.emis.filter(e => e.loanAccountId === a.id)
+  const myDeps = data.deposits.filter(d => d.accountId === a.id)
   const deps = data.deposits.filter(d => d.accountId === a.id || d.fdAccountId === a.id)
   const invs = data.investments.filter(i => i.accountId === a.id)
   const recs = data.recurring.filter(r => r.accountId === a.id)
@@ -152,7 +153,7 @@ export default function AccountView() {
           </div>
         </Card>)}
 
-      <div className="tabs">{TABS.filter(([k]) => (k !== 'share' || a.userId === uid || role === 'admin') && (k !== 'loan' || a.type === 'loan' || emisPaid.length || emisOf.length)).map(([k, l]) => <button key={k} className={tab === k ? 'on' : 'ghost'} onClick={() => setTab(k)}>{l}</button>)}</div>
+      <div className="tabs">{TABS.filter(([k]) => (k !== 'share' || a.userId === uid || role === 'admin') && (k !== 'deps' || ((a.type === 'savings' || a.type === 'current') && !a.closedOn) || myDeps.length) && (k !== 'loan' || a.type === 'loan' || emisPaid.length || emisOf.length)).map(([k, l]) => <button key={k} className={tab === k ? 'on' : 'ghost'} onClick={() => setTab(k)}>{l}</button>)}</div>
 
       {tab === 'share' && (() => {
         const people = members.filter(m => !m.managed && m.uid !== a.userId)
@@ -234,6 +235,22 @@ export default function AccountView() {
         <CardsTab accountId={a.id} />
       </>}
 
+      {tab === 'deps' && (() => {
+        const act = myDeps.filter(d => (d.status ?? 'active') === 'active'), done = myDeps.filter(d => (d.status ?? 'active') !== 'active')
+        const amt = (d: typeof myDeps[number]) => d.kind === 'RD' ? d.monthly : d.principal
+        const Sec = ({ title, list }: { title: string; list: typeof myDeps }) => !list.length ? null : <Card title={`${title} (${list.length})`}>
+          <table><thead><tr><th>Name</th><th>Linked account</th><th className="num">{title === 'RD' ? 'Monthly' : 'Amount'}</th><th>Rate</th><th>Started</th><th>Matures</th><th className="num">At maturity</th><th></th></tr></thead>
+            <tbody>{list.map(d => <tr key={d.id}><td>{d.name}</td><td>{d.fdAccountId ? <Link className="link" to={'/accounts/' + d.fdAccountId}>open ↗</Link> : '—'}</td><td className="num">{inr(amt(d))}</td><td>{d.rate}%</td><td>{d.startDate}</td><td>{d.maturityDate}</td><td className="num">{inr(d.maturityAmount ?? 0)}</td><td><Link className="link" to="/deposits">manage</Link></td></tr>)}</tbody></table></Card>
+        return <>
+          <div className="stats"><Stat label="Active deposits" value={String(act.length)} /><Stat label="FD / other principal" value={inr(act.filter(d => d.kind !== 'RD').reduce((t, d) => t + d.principal, 0))} /><Stat label="RD monthly" value={inr(act.filter(d => d.kind === 'RD').reduce((t, d) => t + d.monthly, 0))} /><Stat label="Closed / matured" value={String(done.length)} /></div>
+          <div className="row" style={{ margin: '.5rem 0' }}><button onClick={() => nav('/deposits?account=' + a.id + '&new=1')}>＋ Add FD / RD under this account</button></div>
+          {!myDeps.length && <p className="muted">No deposits under this account yet.</p>}
+          <Sec title="FD" list={act.filter(d => d.kind === 'FD')} />
+          <Sec title="RD" list={act.filter(d => d.kind === 'RD')} />
+          <Sec title="Other deposits" list={act.filter(d => d.kind !== 'FD' && d.kind !== 'RD')} />
+          <Sec title="Closed / matured" list={done} />
+        </>
+      })()}
       {tab === 'links' && <>
         <Card title="Linked accounts">
           <div className="chips">{linked.map(y => <button key={y.id} className="chip link" onClick={() => nav('/accounts/' + y.id)}>↔ {y.name} · {nameOf.bank(data.banks, y.bankId)}</button>)}{!linked.length && <span className="muted">None. Link accounts from Edit.</span>}</div>
