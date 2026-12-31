@@ -17,6 +17,15 @@ export function schedule(data: Data, days = 90): FEvent[] {
     let dt = t.slice(0, 8) + day; if (dt < t) dt = addMonths(dt, 1)
     for (; dt <= end; dt = addMonths(dt, 1)) put(dt, 'Expected income', 'Income', ei.amount, undefined, '/insights')
   }
+  if (!ei?.amount) {
+    const latest = new Map<string, (typeof data.salary)[number]>()
+    ;[...data.salary].sort((a, b) => b.month.localeCompare(a.month)).forEach(x => { if (!latest.has(x.userId)) latest.set(x.userId, x) })
+    latest.forEach(x => {
+      const day = data.txns.find(tx => tx.id === x.txnId)?.date.slice(8, 10) ?? '28'
+      let dt = `${t.slice(0, 8)}${day}`; if (dt < t) dt = addMonths(dt, 1)
+      for (; dt <= end; dt = addMonths(dt, 1)) if (!data.salary.some(y => y.userId === x.userId && y.month === dt.slice(0, 7))) put(dt, `Salary${x.employer ? ' · ' + x.employer : ''}`, 'Income', x.net, x.accountId, '/family/' + x.userId)
+    })
+  }
   data.emis.filter(e => (e.status ?? 'active') === 'active').forEach(e => {
     for (let k = e.paid; k < e.tenure; k++) {
       const d = k === e.paid ? nextDueOf(e) : dueAt(e, k)

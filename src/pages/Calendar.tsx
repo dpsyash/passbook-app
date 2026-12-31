@@ -81,6 +81,14 @@ export default function Calendar() {
         if (d >= first && d <= last) out.push({ key: `r${r.id}${k}`, date: d, kind: r.direction === 'in' ? 'income' : 'due', title: r.title, amount: occAmount(r, k), to: '/bills', sub: r.direction === 'in' ? 'Recurring income (expected)' : 'Recurring payment', src: { t: 'rec', id: r.id, k } })
       }
     })
+    const nowYm = new Date().toISOString().slice(0, 7)
+    const latestSlip = new Map<string, (typeof data.salary)[number]>()
+    ;[...data.salary].sort((a, b) => b.month.localeCompare(a.month)).forEach(x => { if (!latestSlip.has(x.userId)) latestSlip.set(x.userId, x) })
+    latestSlip.forEach(x => {
+      if (ym < nowYm || data.salary.some(y => y.userId === x.userId && y.month === ym)) return
+      const day = data.txns.find(t => t.id === x.txnId)?.date.slice(8, 10) ?? '28'
+      out.push({ key: `sal${x.userId}`, date: `${ym}-${day}`, kind: 'income', title: `Salary${x.employer ? ' · ' + x.employer : ''}`, amount: x.net, to: '/family/' + x.userId, sub: 'Expected salary (from latest slip)' })
+    })
     data.accounts.filter(a => a.type === 'credit_card' && a.dueDay && !a.closedOn).forEach(a => {
       const d = `${ym}-${pad(Math.min(28, a.dueDay!))}`
       out.push({ key: 'c' + a.id, date: d, kind: 'due', title: `${a.name} card bill`, amount: 0, to: '/accounts/' + a.id, sub: 'Credit card due date', src: { t: 'card', id: a.id, k: 0 } })
