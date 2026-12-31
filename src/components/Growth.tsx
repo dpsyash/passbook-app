@@ -33,7 +33,7 @@ export default function Growth() {
       })
     })
     data.investments.filter(i => (i.status ?? 'active') === 'active').forEach(i =>
-      out.push({ group: i.instrument, userId: i.userId, bankId: '', at: k => i.current * Math.pow(1 + growth / 100, k / 12), put: () => i.current }))
+      out.push({ group: i.instrument, userId: i.userId, bankId: '', at: k => i.current * Math.pow(1 + (({ EPF: 8.25, PPF: 7.1, NPS: 10 } as Record<string, number>)[i.instrument] ?? growth) / 100, k / 12), put: () => i.current }))
     return out
   }, [data, growth])
 
