@@ -52,7 +52,19 @@ const empty = (): State => ({
 
 import { sessionGrants } from './grants'
 /** Session unlocks that are still backed by a non-revoked request of mine. */
-export const grantedIds = () => sessionGrants().filter(id => (state.data.settings as unknown as { kind?: string; accountId?: string; requester?: string; status?: string }[]).some(x => x.kind === 'accessReq' && x.accountId === id && x.requester === state.uid && x.status === 'used'))
+type GrantReq = { kind?: string; accountId?: string; requester?: string; status?: string; until?: number; want?: { bal: boolean; book: boolean }; updatedAt?: string }
+/** My live unlock for an account: a used request, still in this session, whose access window hasn't ended. */
+export const grantOf = (id: string): GrantReq | undefined => sessionGrants().includes(id) ? (state.data.settings as unknown as GrantReq[]).find(x => x.kind === 'accessReq' && x.accountId === id && x.requester === state.uid && x.status === 'used' && (x.until ?? 0) > Date.now()) : undefined
+export const grantedIds = () => sessionGrants().filter(id => !!grantOf(id))
+export const grantBal = (id: string) => { const g = grantOf(id); return !!g && (g.want?.bal ?? true) }
+export const grantBook = (id: string) => { const g = grantOf(id); return !!g && (g.want?.book ?? true) }
+let expiryTimer: ReturnType<typeof setTimeout> | undefined
+/** Re-render when the nearest access window ends so the account locks again by itself. */
+function armExpiry() {
+  clearTimeout(expiryTimer)
+  const next = Math.min(...(state.data.settings as unknown as GrantReq[]).filter(x => x.kind === 'accessReq' && x.requester === state.uid && x.status === 'used' && (x.until ?? 0) > Date.now()).map(x => x.until as number))
+  if (Number.isFinite(next)) expiryTimer = setTimeout(() => set({}), Math.min(next - Date.now() + 200, 2_000_000_000))
+}
 export function removeRequests(ids: string[]) {
   if (!canWrite() || !ids.length) return
   set({ data: { ...state.data, settings: state.data.settings.filter(x => !ids.includes(x.id)) }, dirty: { ...state.dirty, settings: true } })
@@ -66,6 +78,7 @@ function set(p: Partial<State>) {
     const { data, members, rev, dirty, lastSync, family, base, incoming, conflicts } = state
     localStorage.setItem(`passbook:${state.uid}:${state.familyKey}`, JSON.stringify({ data, members, rev, dirty, lastSync, family, base, incoming, conflicts }))
   }
+  armExpiry()
   subs.forEach(f => f())
 }
 
@@ -73,7 +86,7 @@ const useRaw = () => useSyncExternalStore(cb => { subs.add(cb); return () => { s
 
 const monitorsOf = (d: Data) => (d.settings.find(x => x.id === 'family') as { monitors?: Monitors } | undefined)?.monitors
 /** The used request that unlocked this account for me (for the 🔓 badge and its time). */
-export const unlockOf = (id: string) => (state.data.settings as unknown as { kind?: string; accountId?: string; requester?: string; status?: string; updatedAt?: string; at?: number }[]).find(x => x.kind === 'accessReq' && x.accountId === id && x.requester === state.uid && x.status === 'used' && grantedIds().includes(id))
+export const unlockOf = (id: string) => grantOf(id)
 const myPerm = (a: Account | undefined): Perm => { if (!a) return 'none'; const p = perm(a, state.uid ?? '', state.role, monitorsOf(state.data)); return p === 'none' && grantedIds().includes(a.id) ? 'view' : p }
 
 /** State as seen by the signed-in user: accounts they can't view (and their transactions) are hidden. */
@@ -99,15 +112,15 @@ export function useStore(): State {
     }
     const data: Data = {
       ...s.data,
-      accounts: s.data.accounts.filter(a => visible.has(a.id)).map(a => (!admin && !grantedIds().includes(a.id) && a.userId !== s.uid && !monitoring(a.userId) && a.hideBal?.includes(s.uid ?? '') ? { ...a, opening: 0, balHidden: true, log: undefined, limit: undefined } : a)).sort((a, b) =>
+      accounts: s.data.accounts.filter(a => visible.has(a.id)).map(a => (!admin && !grantBal(a.id) && a.userId !== s.uid && !monitoring(a.userId) && a.hideBal?.includes(s.uid ?? '') ? { ...a, opening: 0, balHidden: true, log: undefined, limit: undefined } : a)).sort((a, b) =>
         (s.members.find(m => m.uid === a.userId)?.name ?? '').localeCompare(s.members.find(m => m.uid === b.userId)?.name ?? '') ||
         (s.data.banks.find(x => x.id === a.bankId)?.name ?? '').localeCompare(s.data.banks.find(x => x.id === b.bankId)?.name ?? '') ||
         a.name.localeCompare(b.name)),
       txns: s.data.txns.filter(t => {
         if (!visible.has(t.accountId)) return false
         const a = accById.get(t.accountId)
-        if (!admin && a && !grantedIds().includes(a.id) && a.userId !== s.uid && !monitoring(a.userId) && a.hideBal?.includes(s.uid ?? '') && /adjust|opening/i.test(t.type + ' ' + (t.category ?? ''))) return false
-        if (admin || !a?.hideTx || grantedIds().includes(a.id) || a.userId === s.uid || monitoring(a.userId)) return true
+        if (!admin && a && !grantBal(a.id) && a.userId !== s.uid && !monitoring(a.userId) && a.hideBal?.includes(s.uid ?? '') && /adjust|opening/i.test(t.type + ' ' + (t.category ?? ''))) return false
+        if (admin || !a?.hideTx || grantBook(a.id) || a.userId === s.uid || monitoring(a.userId)) return true
         const h = a.hideTx
         return ![t.category, t.direction === 'in' ? '@in' : '@out'].some(k => k && h[k]?.includes(s.uid ?? ''))
       }),
