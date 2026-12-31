@@ -157,6 +157,7 @@ function loanFuture(emi: Emi, out: number, rate: number): (LoanRow & { done: boo
 /** Year-by-year principal / interest bars (solid = paid, faded = projected) with the balance line. */
 export function LoanOverview({ loan }: { loan: Account }) {
   const { data } = useStore()
+  const [hov, setHov] = useState<number | null>(null)
   const emi = data.emis.find(e => e.loanAccountId === loan.id && (e.status ?? 'active') !== 'closed') ?? data.emis.find(e => e.loanAccountId === loan.id)
   const rate = loan.rate ?? emi?.rate ?? 0
   const out = loanOutstanding(loan.id)
@@ -189,12 +190,23 @@ export function LoanOverview({ loan }: { loan: Account }) {
       {list.map(([yr, c], n) => { const x = L + bw * n + bw * .15, w = bw * .7
         const segs = [{ v: c.p, f: '#2f9e6e', o: 1 }, { v: c.i, f: '#e0a030', o: 1 }, { v: c.pp, f: '#2f9e6e', o: .4 }, { v: c.ip, f: '#e0a030', o: .4 }]
         let acc = 0
-        return <g key={yr}><title>{`${yr}: principal ${inr(Math.round(c.p + c.pp))} · interest ${inr(Math.round(c.i + c.ip))} · balance ${inr(Math.round(c.bal))}`}</title>
+        return <g key={yr}>
           {segs.map((sg, j) => { const h = y(acc) - y(acc + sg.v); const el = h > 0 ? <rect key={j} x={x} y={y(acc + sg.v)} width={w} height={h} fill={sg.f} opacity={sg.o} /> : null; acc += sg.v; return el })}
+          {hov === n && <rect x={L + bw * n} y={T} width={bw} height={H - B - T} fill="currentColor" opacity=".08" />}
+          <rect x={L + bw * n} y={T} width={bw} height={H - B} fill="transparent" style={{ cursor: 'pointer' }} onMouseEnter={() => setHov(n)} onMouseLeave={() => setHov(null)} onClick={() => setHov(hov === n ? null : n)} />
           <text x={L + bw * n + bw / 2} y={H - 10} textAnchor="middle" fontSize="10" fill="currentColor" opacity={yr === thisYear ? 1 : .65} fontWeight={yr === thisYear ? 700 : 400}>{yr.slice(2) === '' ? yr : "'" + yr.slice(2)}</text></g> })}
       <polyline points={line} fill="none" stroke="#3b82f6" strokeWidth="2" />
       {list.map(([yr, c], n) => <circle key={yr} cx={L + bw * n + bw / 2} cy={yb(c.bal)} r="3" fill="#3b82f6" />)}
     </svg></div>
+    {(() => { const h = hov != null ? list[hov] : null
+      if (!h) return <p className="muted" style={{ margin: '.2rem 0' }}>👆 Hover (or tap) a year to see its principal and interest.</p>
+      const [yr, c] = h, P = c.p + c.pp, I = c.i + c.ip, T2 = P + I, pc = T2 ? Math.round(P / T2 * 100) : 0
+      return <div className="lo-tip"><b>{yr}</b> <span className="muted">{c.pp + c.ip > 0 && c.p + c.i > 0 ? 'part paid · part projected' : c.pp + c.ip > 0 ? 'projected' : 'paid'}</span>
+        <div className="lo-tip-g">
+          <span><i style={{ background: '#2f9e6e' }} />Principal <b>{inr(Math.round(P))}</b> <em>{pc}%</em></span>
+          <span><i style={{ background: '#e0a030' }} />Interest <b>{inr(Math.round(I))}</b> <em>{100 - pc}%</em></span>
+          <span>Total paid <b>{inr(Math.round(T2))}</b></span>
+          <span><i style={{ background: '#3b82f6' }} />Balance at year end <b>{inr(Math.round(c.bal))}</b></span></div></div> })()}
     <p className="muted" style={{ fontSize: '.8rem' }}><span style={{ color: '#2f9e6e' }}>■</span> Principal · <span style={{ color: '#e0a030' }}>■</span> Interest · faded = projected · <span style={{ color: '#3b82f6' }}>●</span> balance at year end</p>
   </Card>
 }
