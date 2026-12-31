@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Card, Stat } from '../components/ui'
 import { setSharing, upsert, useStore } from '../lib/store'
 import { accLabel } from '../lib/utils'
@@ -11,7 +12,11 @@ export default function Privacy() {
   const { data, members, banks, role } = useStore() as ReturnType<typeof useStore> & { banks?: { id: string; name: string }[] }
   const { me } = useAuth()
   const uid = me?.uid ?? ''
+  const [picked, setPicked] = useState<string[] | null>(null)
   const people = members.filter(m => !m.managed)
+  const shown = picked ?? people.slice(0, 3).map(m => m.uid)
+  const cols = people.filter(m => shown.includes(m.uid))
+  const togglePick = (u: string) => setPicked(shown.includes(u) ? shown.filter(x => x !== u) : [...shown, u])
   const mine = data.accounts.filter(a => (role === 'admin' || a.userId === uid) && !a.archivedOn)
   const fam = (data.settings.find(x => x.id === 'family') ?? { id: 'family' }) as { id: string; defaultAccess?: Access; itemShare?: Record<string, string[]> }
   const saveFam = (patch: object) => upsert('settings', { ...fam, ...patch, updatedAt: new Date().toISOString() })
@@ -44,14 +49,22 @@ export default function Privacy() {
       </Card>
 
       <Card title="Who can see which account">
+        {people.length > 0 && <div className="pfilter">
+          <b>Show members</b>
+          <button className="ghost" onClick={() => setPicked(people.map(m => m.uid))}>All</button>
+          <button className="ghost" onClick={() => setPicked([])}>None</button>
+          <button className="ghost" onClick={() => setPicked(people.filter(m => m.uid === uid).map(m => m.uid))}>Just me</button>
+          <div className="row">{people.map(m => <label key={m.uid} className="inline"><input type="checkbox" checked={shown.includes(m.uid)} onChange={() => togglePick(m.uid)} />{m.name}</label>)}</div>
+          <small className="muted">{cols.length} of {people.length} shown</small>
+        </div>}
         {!mine.length ? <p className="muted">No accounts yet.</p> : <div className="scroll"><table>
-          <thead><tr><th>Account</th><th>Everyone</th>{people.map(m => <th key={m.uid}>{m.name}</th>)}</tr>
-            <tr><td className="muted">Set a whole column</td><td></td>{people.map(m => <td key={m.uid}>
+          <thead><tr><th>Account</th><th>Everyone</th>{cols.map(m => <th key={m.uid}>{m.name}</th>)}</tr>
+            <tr><td className="muted">Set a whole column</td><td></td>{cols.map(m => <td key={m.uid}>
               <select value="" onChange={e => e.target.value && setAll(m.uid, e.target.value as Access)}><option value="">…</option>{LEVELS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></td>)}</tr></thead>
           <tbody>{mine.map(a => <tr key={a.id}>
             <td>{accLabel(a, bankList)}<br /><small className="muted">Owner: {members.find(m => m.uid === a.userId)?.name ?? '—'}</small></td>
             <td><select value={a.access ?? 'view'} onChange={e => setSharing(a.id, e.target.value as Access, a.shared)}>{LEVELS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></td>
-            {people.map(m => <td key={m.uid}>{m.uid === a.userId ? <span className="muted">Owner</span> :
+            {cols.map(m => <td key={m.uid}>{m.uid === a.userId ? <span className="muted">Owner</span> :
               <select value={a.shared?.[m.uid] ?? ''} onChange={e => setOne(a, m.uid, e.target.value)}>
                 <option value="">Default ({LEVELS.find(l => l[0] === (a.access ?? 'view'))?.[1]})</option>{LEVELS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>}</td>)}
           </tr>)}</tbody></table></div>}

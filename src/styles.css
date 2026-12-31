@@ -940,3 +940,7 @@ button, .btn { max-width: 100%; }
 
 .card.auth { box-sizing: border-box; width: min(420px, calc(100% - 1.5rem)); min-width: 0; }
 .card.auth p, .card.auth .muted { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+
+.pfilter { display: flex; flex-direction: column; gap: .5rem; margin-bottom: .8rem; padding: .7rem .8rem; border: 1px solid var(--line); border-radius: 12px; }
+.pfilter > button { align-self: flex-start; }
+.pfilter .row { display: flex; flex-wrap: wrap; gap: .4rem 1rem; }
