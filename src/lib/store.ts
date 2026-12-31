@@ -5,7 +5,7 @@ import { itemsOnly, monitorLevel, Monitors, perm, Perm } from './access'
 import type { Access, Activity, Account, Bank, Data, Emi, EmiRevision, Family, Investment, Member, Txn } from './types'
 
 import { checkIntegrity } from './integrity'
-import { dueAt, emiFor, monthsToClear } from './utils'
+import { dueAt, emiFor, monthsToClear, today } from './utils'
 type ListKey = 'banks' | 'accounts' | 'emis' | 'recurring' | 'investments' | 'deposits' | 'people' | 'events' | 'settings' | 'models' | 'records'
 
 export type Coll = keyof Data
@@ -672,20 +672,20 @@ export function withRevision(prev: Emi | null, next: Emi, kind: EmiRevision['kin
 }
 
 /** Part-payment (prepayment): reduces the principal now; either shortens the tenure or lowers the EMI. */
-export function prepayLoan(loanId: string, payFromId: string, amount: number, date: string, mode: 'tenure' | 'emi') {
+export function prepayLoan(loanId: string, payFromId: string, amount: number, date: string, mode: 'tenure' | 'emi' | 'none') {
   const loan = state.data.accounts.find(a => a.id === loanId), pay = state.data.accounts.find(a => a.id === payFromId)
   const emi = state.data.emis.find(e => e.loanAccountId === loanId && (e.status ?? 'active') !== 'closed')
-  if (!loan || !pay) return deny('Pick the account the part-payment comes from.')
+  if (!loan || (!pay && mode !== 'none')) return deny('Pick the account the part-payment comes from.')
   const out = loanOutstanding(loanId)
   if (!(amount > 0) || amount > out) return deny(`Enter an amount between 1 and the outstanding ${out.toLocaleString('en-IN')}.`)
-  if (wouldOverdraw(payFromId, amount)) return deny(overdrawMsg(payFromId, amount))
+  if (pay && date >= today() && wouldOverdraw(payFromId, amount)) return deny(overdrawMsg(payFromId, amount))
   const id = newId()
-  const ok = upsertTxn({ id, accountId: pay.id, userId: pay.userId, date, amount, direction: 'out', type: 'emi', category: 'Loan part-payment', note: `Part-payment to ${loan.name}`, tags: ['prepayment'], transferId: id })
+  const ok = !pay || upsertTxn({ id, accountId: pay.id, userId: pay.userId, date, amount, direction: 'out', type: 'emi', category: 'Loan part-payment', note: `Part-payment to ${loan.name}`, tags: ['prepayment'], transferId: id })
   if (!ok) return false
-  upsertTxn({ id: `emip-${id}`, accountId: loan.id, userId: loan.userId, date, amount, direction: repayDir(loan.id), type: 'transfer', category: 'Loan part-payment', note: `Part-payment from ${pay.name}`, tags: ['prepayment'], transferId: id, emiSplit: { principal: amount, interest: 0 } })
+  upsertTxn({ id: `emip-${id}`, accountId: loan.id, userId: loan.userId, date, amount, direction: repayDir(loan.id), type: 'transfer', category: 'Loan part-payment', note: pay ? `Part-payment from ${pay.name}` : 'Part-payment (recorded, paid outside the app)', tags: ['prepayment'], ...(pay ? { transferId: id } : {}), emiSplit: { principal: amount, interest: 0 } })
   const left = out - amount
   let change = `Part-payment ${amount}`
-  if (emi) {
+  if (emi && mode !== 'none') {
     const rate = loan.rate ?? emi.rate, remaining = Math.max(1, emi.tenure - emi.paid)
     let next = emi
     if (left <= 0) next = { ...emi, status: 'closed', paid: emi.tenure }

@@ -80,6 +80,7 @@ export function LoanPanel({ loan }: { loan: Account }) {
           }}>Create EMI schedule</button></div>
         </div>) })()}
       {emi && can(loan.id) === 'edit' && <ReviseEmi emi={emi} out={out} rate={rate} />}
+      {can(loan.id) === 'edit' && out > 0 && <PastPayments loanId={loan.id} out={out} pays={pays} />}
       {emi && <History emi={emi} />}
       {emi && <Schedule loan={loan} emi={emi} out={out} rate={rate} />}
       {can(loan.id) === 'edit' && out > 0 && (
@@ -218,4 +219,25 @@ function History({ emi }: { emi: Emi }) {
             <td>{x.tenure}{prev && prev.tenure !== x.tenure && <span className={x.tenure < prev.tenure ? 'good' : 'bad'}> ({x.tenure - prev.tenure > 0 ? '+' : ''}{x.tenure - prev.tenure})</span>}</td>
             <td>{x.outstanding != null ? inr(Math.round(x.outstanding)) : '—'}</td><td>{x.note ?? ''}</td></tr>) })}</tbody></table></div>
     </details>)
+}
+
+/** Back-fill part-payments made earlier: each one is dated, reduces the loan, and optionally debits the account it came from. */
+function PastPayments({ loanId, out, pays }: { loanId: string; out: number; pays: { id: string; name: string }[] }) {
+  const { data } = useStore()
+  const [date, setDate] = useState(today()), [amt, setAmt] = useState(''), [from, setFrom] = useState(''), [mode, setMode] = useState<'none' | 'tenure' | 'emi'>('none')
+  const done = data.txns.filter(t => t.accountId === loanId && t.tags?.includes('prepayment')).sort((x, y) => (x.date < y.date ? -1 : 1))
+  const a = Number(amt)
+  return <details open={done.length > 0}>
+    <summary><b>📅 Record part-payments by date ({done.length})</b></summary>
+    <p className="muted" style={{ margin: '.3rem 0' }}>Add earlier part-payments with their real dates. They reduce the loan and show in the passbook. Pick the account only if the money left an account here; otherwise they're just recorded on the loan.</p>
+    <div className="row" style={{ flexWrap: 'wrap', gap: '.4rem' }}>
+      <input type="date" max={today()} value={date} onChange={e => setDate(e.target.value)} />
+      <input type="number" min="1" max={out} placeholder="Amount ₹" value={amt} onChange={e => setAmt(e.target.value)} style={{ width: 130 }} />
+      <select value={from} onChange={e => setFrom(e.target.value)}><option value="">Paid outside this app</option>{pays.map(p => <option key={p.id} value={p.id}>From {p.name}</option>)}</select>
+      <select value={mode} onChange={e => setMode(e.target.value as 'none' | 'tenure' | 'emi')}>
+        <option value="none">Just record (don't touch EMI/tenure)</option><option value="tenure">Keep EMI, shorten tenure</option><option value="emi">Keep tenure, lower EMI</option></select>
+      <button disabled={!(a > 0) || a > out || !date} onClick={() => { if (prepayLoan(loanId, from, a, date, from || mode !== 'none' ? mode : 'none')) setAmt('') }}>＋ Add</button>
+    </div>
+    {done.length > 0 && <ul style={{ margin: '.5rem 0 0' }}>{done.map(t => <li key={t.id}>{t.date} · <b>{inr(t.amount)}</b> <span className="muted">{t.note}</span></li>)}</ul>}
+  </details>
 }
