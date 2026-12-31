@@ -218,7 +218,7 @@ export default function Accounts() {
                 })}
               </details>)
           })}
-          {!data.accounts.length && <p className="muted">No accounts yet — press ＋ Account.</p>}
+          {!data.accounts.length && <p className="muted">No accounts yet — open a bank and press ＋ Account.</p>}
           {!!data.accounts.length && !data.accounts.some(x => showClosed || !x.closedOn) && <p className="muted">All accounts are closed — tick “Show closed”.</p>}
         </Card>)}
       {tab === 'banks' && (
