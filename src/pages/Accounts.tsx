@@ -143,7 +143,7 @@ export default function Accounts() {
   const bankList = [...data.banks, ...[...new Set(data.accounts.map(x => x.bankId))].filter(b => !data.banks.some(z => z.id === b)).map(b => ({ id: b, name: '⚠ Unknown bank', closed: false }))]
   const health = checkIntegrity(data, members)
   const depAccIds = new Set(data.deposits.map(d => d.fdAccountId).filter(Boolean))
-  const shown = data.accounts.filter(x => (ft === 'investment' || !depAccIds.has(x.id)) && (showClosed || !x.closedOn) && (!fp || x.userId === fp) && (!fb || x.bankId === fb) && (!ft || x.type === ft) && (!fq || accLabel(x, data.banks).toLowerCase().includes(fq.toLowerCase())))
+  const shown = data.accounts.filter(x => x.type !== 'credit_card' && (ft === 'investment' || !depAccIds.has(x.id)) && (showClosed || !x.closedOn) && (!fp || x.userId === fp) && (!fb || x.bankId === fb) && (!ft || x.type === ft) && (!fq || accLabel(x, data.banks).toLowerCase().includes(fq.toLowerCase())))
 
   const det = data.accounts.find(x => x.id === detail)
   const bkd = data.banks.find(b => b.id === bankSel)
@@ -176,7 +176,7 @@ export default function Accounts() {
         <Card title="Person → Bank → Account" actions={<div className="row"><label className="inline"><input type="checkbox" checked={showClosed} onChange={e => setShowClosed(e.target.checked)} />Show closed</label><button onClick={() => openForm()} disabled={!data.banks.length}>＋ Account</button></div>}>
           {!data.banks.length && <p className="muted">Start with the Banks tab and add a bank.</p>}
           {people.map(m => {
-            const mine = data.accounts.filter(x => x.userId === m.uid && !depAccIds.has(x.id) && (showClosed || !x.closedOn))
+            const mine = data.accounts.filter(x => x.userId === m.uid && x.type !== 'credit_card' && !depAccIds.has(x.id) && (showClosed || !x.closedOn))
             if (!mine.length) return null
             return (
               <details key={m.uid} open className="tree">

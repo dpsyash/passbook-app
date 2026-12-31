@@ -25,7 +25,7 @@ export default function BankView() {
   const all = data.accounts.filter(x => x.bankId === b.id)
   const ids = new Set(all.map(x => x.id))
   const depAcc = new Set(data.deposits.map(d => d.fdAccountId).filter(Boolean))
-  const accs = all.filter(x => !depAcc.has(x.id) && (!pf || x.userId === pf) && (closed || !x.closedOn) && (!type || x.type === type) && (!q || (x.name + x.last4).toLowerCase().includes(q.toLowerCase())))
+  const accs = all.filter(x => !depAcc.has(x.id) && x.type !== 'credit_card' && (!pf || x.userId === pf) && (closed || !x.closedOn) && (!type || x.type === type) && (!q || (x.name + x.last4).toLowerCase().includes(q.toLowerCase())))
   const val = (x: (typeof all)[number]) => debt(x.type) ? -Math.abs(bal.get(x.id) ?? 0) : bal.get(x.id) ?? 0
   const net = (l: typeof all) => l.reduce((s, x) => s + val(x), 0)
   const deps = data.deposits.filter(d => (d.bankId === b.id || (d.accountId && ids.has(d.accountId))) && (d.status ?? 'active') === 'active' && !d.fdAccountId)
@@ -88,7 +88,7 @@ export default function BankView() {
         <div className="filters">
           <input placeholder="Search…" value={q} onChange={e => setQ(e.target.value)} />
           <select value={pf} onChange={e => setPf(e.target.value)}><option value="">All people</option>{members.filter(m => all.some(x => x.userId === m.uid)).map(m => <option key={m.uid} value={m.uid}>{m.name}</option>)}</select>
-          <select value={type} onChange={e => setType(e.target.value)}><option value="">All types</option>{['savings', 'current', 'credit_card', 'loan', 'investment'].map(t => <option key={t}>{t}</option>)}</select>
+          <select value={type} onChange={e => setType(e.target.value)}><option value="">All types</option>{['savings', 'current', 'loan', 'investment'].map(t => <option key={t}>{t}</option>)}</select>
           <label className="inline"><input type="checkbox" checked={closed} onChange={e => setClosed(e.target.checked)} />Show closed</label>
         </div>
         {view === 'list'
