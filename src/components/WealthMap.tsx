@@ -116,7 +116,7 @@ export default function WealthMap() {
         {soon.length === 0 ? <p className="muted">No upcoming maturities.</p> : (
           <div style={{ display: 'flex', gap: '.8rem', overflowX: 'auto', paddingBottom: '.4rem' }}>
             {soon.map((i, k) => (
-              <div key={k} style={{ minWidth: 170, borderLeft: `4px solid ${COLORS[i.cat]}`, background: '#f8fafc', borderRadius: 10, padding: '.6rem .8rem' }}>
+              <div key={k} style={{ minWidth: 170, borderLeft: `4px solid ${COLORS[i.cat]}`, background: 'color-mix(in srgb, var(--ink) 7%, transparent)', border: '1px solid var(--line)', flex: '0 0 auto', borderRadius: 10, padding: '.6rem .8rem' }}>
                 <div className="muted" style={{ fontSize: '.75rem' }}>{i.matures} · in {daysTo(i.matures!)}d</div>
                 <b>{i.name}</b>
                 <div>{inr(i.amount)}{i.rate ? ` @ ${i.rate}%` : ''}</div>
