@@ -52,6 +52,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return
       }
       setMe({ uid: u.uid, ...p })
+      updateDoc(doc(db, 'users', u.uid), { lastSeen: Date.now() }).catch(() => {})
       await init(u.uid, p.familyKey, p.role)
     } catch (e) {
       setMe(null)

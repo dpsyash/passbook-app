@@ -17,7 +17,8 @@ import { balances, inr } from '../lib/utils'
 export default function MemberPage() {
   const { uid = '' } = useParams()
   const nav = useNavigate()
-  const { me, moveMember } = useAuth()
+  const auth = useAuth()
+  const { me, moveMember } = auth
   const loc = useLocation()
   const fresh = (loc.state as { code?: string } | null)?.code
   const { members, data, family } = useStore()
@@ -61,6 +62,21 @@ export default function MemberPage() {
     {mine && <PinSettings />}
 
     {admin && !mine && (m.managed || isCodeLogin(m)) && <LoginAccess m={m} familyKey={me?.familyKey ?? ''} familyName={family?.name ?? ''} initialCode={fresh} />}
+
+    <Card title="🛂 Session, permissions & access">
+      <div className="kv">
+        <div><span className="muted">Session</span> {m.managed ? 'No login — managed by admin' : mine ? <b>🟢 Signed in here now{auth.user?.metadata.lastSignInTime ? ` (since ${new Date(auth.user.metadata.lastSignInTime).toLocaleString()})` : ''}</b> : m.lastSeen ? <>Last active {new Date(m.lastSeen).toLocaleString()}{Date.now() - m.lastSeen < 15 * 60000 && <b> · 🟢 active recently</b>}</> : 'Not seen yet'}</div>
+        <div><span className="muted">Login method</span> {m.managed ? '—' : isCodeLogin(m) ? 'Family name + PIN / one-time code' : `Email (${m.email})`}{m.otpUntil ? (m.otpUntil > Date.now() ? ' · one-time code pending' : ' · one-time code expired') : ''}</div>
+        <div><span className="muted">Role</span> <b>{m.managed ? 'none' : m.role}</b> — {m.managed ? 'cannot sign in' : m.role === 'admin' ? 'full access: all accounts, all members, deletes, family settings' : m.role === 'viewer' ? 'read-only: can view what is shared, cannot edit or delete' : 'edits own accounts and anything shared as “edit”; cannot delete or manage members'}</div>
+        <div><span className="muted">Can monitor</span> {Object.entries(mons).filter(([, g]) => g[uid]).map(([subj, g]) => `${members.find(x => x.uid === subj)?.name ?? subj} (${g[uid].level}${g[uid].chain ? ', chain' : ''})`).join(', ') || 'nobody'}</div>
+        <div><span className="muted">Monitored by</span> {Object.entries(mons[uid] ?? {}).map(([w, g]) => `${members.find(x => x.uid === w)?.name ?? w} (${g.level})`).join(', ') || 'nobody'}</div>
+      </div>
+      {m.managed ? null : <table className="tbl"><thead><tr><th>Account</th><th>Owner</th><th>Access</th></tr></thead><tbody>
+        {data.accounts.filter(a => !a.closedOn).map(a => { const pr = perm(a, uid, m.role, mons); return <tr key={a.id}><td>{a.name}</td><td>{members.find(x => x.uid === a.userId)?.name ?? '—'}{a.userId === uid ? ' (own)' : ''}</td><td>{pr === 'edit' ? '✏️ edit' : pr === 'view' ? '👁 view' : '🚫 none'}</td></tr> })}
+        {!data.accounts.length && <tr><td colSpan={3} className="muted">No accounts visible.</td></tr>}
+      </tbody></table>}
+      <p className="muted" style={{ fontSize: '.8rem' }}>Shows what this person can do under the family rules. Per-account “hide transactions / balance” settings further restrict what they see.</p>
+    </Card>
 
     {admin && !m.managed && !mine && <Card title="Access & PIN (admin)">
       <div className="row">
