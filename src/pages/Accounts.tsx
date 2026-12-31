@@ -116,6 +116,8 @@ export default function Accounts() {
     const n = new Set(openSet); on ? n.add(k) : n.delete(k)
     setOpenSet(n); localStorage.setItem('tree-open', JSON.stringify([...n]))
   }
+  const emiOf = (id: string) => data.emis.filter(e => (e.loanAccountId === id || e.accountId === id) && (e.status ?? 'active') === 'active' && e.paid < e.tenure)
+  const emiChip = (x: Account) => { const es = emiOf(x.id); return es.length ? <button className="chip link emi-chip" title="Open this account's EMIs" onClick={e => { e.stopPropagation(); e.preventDefault(); nav('/accounts/' + x.id + '?tab=loan') }}>🧾 EMI {inr(es.reduce((t, e) => t + e.monthly, 0))}/mo{es.length > 1 ? ` · ${es.length}` : ''}</button> : null }
   const investedOf = (ids: Set<string>) => data.deposits.filter(d => (d.status ?? 'active') === 'active' && ((d.accountId && ids.has(d.accountId)) || (d.fdAccountId && ids.has(d.fdAccountId)))).reduce((t, d) => t + (d.fdAccountId && bal.has(d.fdAccountId) && (bal.get(d.fdAccountId) ?? 0) > 0 ? bal.get(d.fdAccountId)! : d.kind === 'RD' ? d.monthly : d.principal), 0)
   const sums = (list: Account[]) => { const v = investedOf(new Set(list.map(z => z.id))); return <span className="t-sum"><span title="Balance">{inr(net(list))}</span>{v > 0 && <span className="t-inv" title="Invested in linked deposits"> · 📈 {inr(v)}</span>}</span> }
   const PAL = ['#d4af37', '#2dd4bf', '#7aa2ff', '#e8b4a0', '#a78bfa', '#c9a66b']
@@ -128,7 +130,7 @@ export default function Accounts() {
         onClick={x.type !== 'loan' ? e => { const h = (e.target as HTMLElement).closest('button,a,summary,details,input,select'); if (!h || !e.currentTarget.contains(h)) setDetail(x.id) } : undefined}>
         <div className="t-main">
           <button className="link" onClick={() => setDetail(x.id)}><b>{x.name}</b></button>
-          <span className={`chip ty-chip ty-${x.type}`}>{x.type}</span>{(() => { const u = unlockOf(x.id); return u ? <span className="chip unlock" title="Unlocked for this session only">🔓 unlocked{u.until ? ` until ${new Date(u.until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''} · {u.want && !(u.want.bal && u.want.book) ? (u.want.bal ? 'balance only' : 'passbook only') : 'balance + passbook'}</span> : null })()}{x.userId !== me?.uid && <span className="chip owner-chip">{nameOf.user(members, x.userId)}</span>}{x.closedOn && <span className="chip bad">closed {x.closedOn}</span>}{x.last4 && <span className="muted">••{x.last4}</span>}
+          <span className={`chip ty-chip ty-${x.type}`}>{x.type}</span>{(() => { const u = unlockOf(x.id); return u ? <span className="chip unlock" title="Unlocked for this session only">🔓 unlocked{u.until ? ` until ${new Date(u.until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''} · {u.want && !(u.want.bal && u.want.book) ? (u.want.bal ? 'balance only' : 'passbook only') : 'balance + passbook'}</span> : null })()}{x.userId !== me?.uid && <span className="chip owner-chip">{nameOf.user(members, x.userId)}</span>}{x.closedOn && <span className="chip bad">closed {x.closedOn}</span>}{x.last4 && <span className="muted">••{x.last4}</span>}{emiChip(x)}
           {links.map(i => { const y = data.accounts.find(z => z.id === i); return y ? <button key={i} className="chip link" title="Open linked account" onClick={() => setDetail(y.id)}>↔ {y.name}</button> : null })}
         </div>
         <div className="muted" style={{ fontSize: '.8rem', gridColumn: '1/-1', order: 5 }}>{(() => {
@@ -283,7 +285,7 @@ export default function Accounts() {
                     <span className={`chip ty-chip ty-${x.type}`}>{x.type}</span>
                     <span className="chip">{x.userId === me?.uid ? 'owner' : can(x.id)}</span>
                     {unlockOf(x.id) && <span className="chip unlock">🔓</span>}{x.closedOn && <span className="chip bad">closed</span>}
-                    {v > 0 && <span className="t-inv">📈 {inr(v)}</span>}
+                    {v > 0 && <span className="t-inv">📈 {inr(v)}</span>}{emiChip(x)}
                   </div>
                 </div>)
             })}
@@ -318,7 +320,6 @@ export default function Accounts() {
                   <td className="num">{x.balHidden ? '🔒' : inr(bal.get(x.id) ?? 0)}</td>
                   <td className="row" onClick={e => e.stopPropagation()}>
                     {x.type === 'loan' && <button className="link" onClick={() => setDetail(x.id)}>Open</button>}
-                    {editable(x) && <button className="link" onClick={() => openForm(x)}>Edit</button>}
                   </td>
                 </tr>))}
                 {!accs.length && <tr><td colSpan={5} className="muted">No accounts at this bank yet — press ＋ Account.</td></tr>}</tbody>

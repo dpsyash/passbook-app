@@ -777,3 +777,5 @@ td > input[type=checkbox] { display: inline-grid; }
 .acc-grid .bc-actions { margin-top: .7rem; align-items: center; }
 .bank-card .chip { background: #ffffff1a; color: #fff; border-color: #ffffff2e; }
 .bank-card .bad { color: #ff9b9b; }
+
+.emi-chip { background: color-mix(in srgb, #d4af37 18%, #ffffff10) !important; border-color: color-mix(in srgb, #d4af37 50%, transparent) !important; color: #f3dfa2 !important; cursor: pointer; font-weight: 600; }
