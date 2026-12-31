@@ -937,3 +937,6 @@ button, .btn { max-width: 100%; }
 .sess-row, .sess-more > dt { display: block; }
 @media (min-width: 700px) { .sess-more { grid-template-columns: 170px 1fr; } .sess-row { display: contents; } }
 .whoami .sn { color: var(--brand2); font-weight: 600; }
+
+.card.auth { box-sizing: border-box; width: min(420px, calc(100% - 1.5rem)); min-width: 0; }
+.card.auth p, .card.auth .muted { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
