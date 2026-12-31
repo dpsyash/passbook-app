@@ -6,7 +6,7 @@ import { balances, inr, monthsDiff, today } from '../lib/utils'
 
 type Kind = 'cash' | 'fd' | 'rd' | 'dep' | 'inv' | 'loan'
 interface Ent { kind: Kind; amount: number; bankId: string; userId: string; accountId: string; label: string; to: string }
-const COLS: [Kind, string][] = [['cash', 'Savings / current'], ['fd', 'FD'], ['rd', 'RD'], ['dep', 'PPF / other'], ['inv', 'Investments'], ['loan', 'Loans / cards']]
+const COLS: [Kind, string][] = [['cash', 'Savings / current'], ['fd', 'FD'], ['rd', 'RD'], ['dep', 'PPF / bonds / policies'], ['inv', 'Investments'], ['loan', 'Loans / cards']]
 const VIEWS = ['Bank', 'Person', 'Account', 'Loans & links'] as const
 
 export default function Worth() {
@@ -20,7 +20,7 @@ export default function Worth() {
   const ents = useMemo(() => {
     const out: Ent[] = []
     const t0 = today()
-    data.accounts.filter(a => !data.deposits.some(d => d.fdAccountId === a.id)).forEach(a => {
+    data.accounts.filter(a => !a.balHidden && !data.deposits.some(d => d.fdAccountId === a.id)).forEach(a => {
       const b = bal.get(a.id) ?? 0
       const kind: Kind = a.type === 'loan' || a.type === 'credit_card' ? 'loan' : a.type === 'investment' ? 'inv' : 'cash'
       out.push({ kind, amount: kind === 'loan' ? Math.abs(b) : b, bankId: a.bankId, userId: a.userId, accountId: a.id, label: `${a.name} (${a.type})`, to: '/accounts/' + a.id })

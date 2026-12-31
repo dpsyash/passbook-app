@@ -3,14 +3,14 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { FlowPanel, LoanPanel } from '../components/AccountInfo'
 import { Card, Stat } from '../components/ui'
-import { accountFootprint, archiveAccount, eraseAccount, restoreAccount, adjustBalance, newId, postTransfer, remove, editTxn, removeTxn, reverseTxn, upsert, upsertTxn, useAccess, useStore } from '../lib/store'
+import { setHideBal, setHideTx, setSharing, accountFootprint, archiveAccount, eraseAccount, restoreAccount, adjustBalance, newId, postTransfer, remove, editTxn, removeTxn, reverseTxn, upsert, upsertTxn, useAccess, useStore } from '../lib/store'
 import { useCategories } from '../lib/categories'
 import { amountOn } from '../components/Recurring'
 import { TXN_TYPES } from '../lib/types'
-import { Account, Txn } from '../lib/types'
+import { Access, Account, Txn } from '../lib/types'
 import { byTxnDateAsc, downloadCsv, inr, nameOf, nextDueOf, signed, today } from '../lib/utils'
 
-const TABS = [['over', '🏠 Overview'], ['pass', '📒 Passbook'], ['loan', '🏦 Loans & EMIs'], ['cards', '💳 Cards'], ['links', '🔗 Linked'], ['info', '⚙ Details']] as const
+const TABS = [['over', '🏠 Overview'], ['pass', '📒 Passbook'], ['loan', '🏦 Loans & EMIs'], ['cards', '💳 Cards'], ['links', '🔗 Linked'], ['share', '🔐 Sharing'], ['info', '⚙ Details']] as const
 type Tab = (typeof TABS)[number][0]
 type Act = '' | 'in' | 'out' | 'xfer' | 'adj'
 
@@ -107,7 +107,7 @@ export default function AccountView() {
           <td>{t.date}</td>
           <td>{[t.type, t.category, t.note].filter(Boolean).join(' · ')}{t.reversedBy && <span className="chip">reversed</span>}{t.reversalOf && <span className="chip">reversal</span>}</td>
           <td className={`num ${t.direction === 'in' ? 'good' : 'bad'}`}>{t.direction === 'in' ? '+' : '−'}{inr(t.amount)}</td>
-          <td className="num">{inr(b)}</td>
+          <td className="num">{a.balHidden ? '🔒' : inr(b)}</td>
           {full && editable && <td>{!t.reversedBy && !t.reversalOf && <button className="link bad" onClick={() => { const why = prompt('Reason for reversing this entry?'); if (why) reverseTxn(t.id, why) }}>Reverse</button>}{(role === 'admin' || a.userId === uid) && <button className="link" onClick={() => setEt(et?.id === t.id ? null : { ...t })}>Edit</button>}{(role === 'admin' || a.userId === uid) && <button className="link bad" onClick={() => confirm(`Permanently delete this entry (${t.date}, ${inr(t.amount)})?${t.transferId ? ' Its other transfer leg stays.' : ''} This leaves no trace.`) && removeTxn(t.id)}>Delete</button>}</td>}
         </tr>,
         full && et?.id === t.id && <tr key={t.id + 'e'}><td colSpan={5}><div className="form-grid">
@@ -133,8 +133,8 @@ export default function AccountView() {
           <span className="muted">{nameOf.bank(data.banks, a.bankId)} · {nameOf.user(members, a.userId)}</span>
         </div>
         <h2>{a.name} {a.last4 && <small>••{a.last4}</small>} <span className="chip">{a.type}</span>{a.closedOn && <span className="chip bad">closed {a.closedOn}</span>}</h2>
-        <div className={`big ${owed || bal < 0 ? 'bad' : ''}`}>{owed ? 'Owes ' : ''}{inr(owed ? Math.abs(bal) : bal)}</div>
-        <div className="muted">This month: <span className="good">+{inr(mIn)}</span> · <span className="bad">−{inr(mOut)}</span>{a.rate != null && <> · {a.rate}% p.a.</>}{a.type === 'credit_card' && a.limit ? <> · limit {inr(a.limit)}, available {inr(a.limit - Math.abs(bal))}</> : null}</div>
+        <div className={`big ${owed || bal < 0 ? 'bad' : ''}`}>{a.balHidden ? '🔒 Balance hidden' : <>{owed ? 'Owes ' : ''}{inr(owed ? Math.abs(bal) : bal)}</>}</div>
+        {!a.balHidden && <div className="muted">This month: <span className="good">+{inr(mIn)}</span> · <span className="bad">−{inr(mOut)}</span>{a.rate != null && <> · {a.rate}% p.a.</>}{a.type === 'credit_card' && a.limit ? <> · limit {inr(a.limit)}, available {inr(a.limit - Math.abs(bal))}</> : null}</div>}
         {editable && <div className="row" style={{ marginTop: '.6rem' }}>
           {pay('in', '＋ Credit')}{pay('out', '－ Debit')}{pay('xfer', '⇄ Transfer')}{pay('adj', '⚖ Adjust')}
         </div>}
@@ -152,12 +152,45 @@ export default function AccountView() {
           </div>
         </Card>)}
 
-      <div className="tabs">{TABS.filter(([k]) => k !== 'loan' || a.type === 'loan' || emisPaid.length || emisOf.length).map(([k, l]) => <button key={k} className={tab === k ? 'on' : 'ghost'} onClick={() => setTab(k)}>{l}</button>)}</div>
+      <div className="tabs">{TABS.filter(([k]) => (k !== 'share' || a.userId === uid || role === 'admin') && (k !== 'loan' || a.type === 'loan' || emisPaid.length || emisOf.length)).map(([k, l]) => <button key={k} className={tab === k ? 'on' : 'ghost'} onClick={() => setTab(k)}>{l}</button>)}</div>
+
+      {tab === 'share' && (() => {
+        const people = members.filter(m => !m.managed && m.uid !== a.userId)
+        const hide = a.hideTx ?? {}
+        const lv = (u: string): Access => a.shared?.[u] ?? a.access ?? 'view'
+        const L: Record<string, string> = { private: '🔒 Hidden', view: '👁 View', edit: '✏️ Edit' }
+        const catsHere = [...new Set(data.txns.filter(t => t.accountId === a.id).map(t => t.category).filter(Boolean))].sort()
+        const setRule = (key: string, uids: string[]) => { const n = { ...hide }; if (uids.length) n[key] = uids; else delete n[key]; setHideTx(a.id, n) }
+        const keys = ['@in', '@out', ...catsHere, ...Object.keys(hide).filter(k => !['@in', '@out', ...catsHere].includes(k))]
+        const nm = (k: string) => (k === '@in' ? 'All income (credits)' : k === '@out' ? 'All spends (debits)' : k)
+        return <>
+          <Card title="Who can open this account">
+            <p className="muted" style={{ marginTop: 0 }}>Owner: <b>{nameOf.user(members, a.userId)}</b>. Owners and family admins always see everything. Hidden accounts disappear everywhere for that person. <b>Hide balance</b> lets them still see the transactions you allow below, but never the balance, opening amount, totals or running balance (it's also left out of their net worth and forecasts).</p>
+            <label>Everyone else <select value={a.access ?? 'view'} onChange={e => setSharing(a.id, e.target.value as Access, a.shared)}>{Object.entries(L).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+            <div className="scroll"><table><thead><tr><th>Member</th><th>Access</th><th>Effective</th><th>Hide balance</th><th></th></tr></thead><tbody>{people.filter(m => lv(m.uid) !== 'private').map(m => <tr key={m.uid}>
+              <td>{m.name}</td>
+              <td><select value={a.shared?.[m.uid] ?? ''} onChange={e => { const n = { ...(a.shared ?? {}) }; if (e.target.value) n[m.uid] = e.target.value as Access; else delete n[m.uid]; setSharing(a.id, a.access, n) }}>
+                <option value="">Default</option>{Object.entries(L).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></td>
+              <td>{L[lv(m.uid)]}</td>
+              <td><input type="checkbox" checked={!!a.hideBal?.includes(m.uid)} disabled={lv(m.uid) === 'private'} onChange={e => setHideBal(a.id, e.target.checked ? [...(a.hideBal ?? []), m.uid] : (a.hideBal ?? []).filter(x => x !== m.uid))} /></td>
+              <td><button className="ghost" onClick={() => setSharing(a.id, a.access, { ...(a.shared ?? {}), [m.uid]: 'private' })}>Remove</button></td></tr>)}</tbody></table></div>
+            {people.some(m => lv(m.uid) === 'private') && <label style={{ marginTop: '.6rem' }}>＋ Add person <select value="" onChange={e => { if (e.target.value) setSharing(a.id, a.access, { ...(a.shared ?? {}), [e.target.value]: 'view' }) }}><option value="">Choose…</option>{people.filter(m => lv(m.uid) === 'private').map(m => <option key={m.uid} value={m.uid}>{m.name}</option>)}</select></label>}
+            <p className="muted">Remove = Hidden for that person. Someone new must first join the family via Family → invite link; then they appear here. Access: View (read only) or Edit; the transaction table below narrows what each person sees.</p>
+          </Card>
+          <Card title="Hide specific transactions (e.g. Salary)">
+            <p className="muted" style={{ marginTop: 0 }}>Even people who can open this account won't see these entries — anywhere (passbook, reports, calendar, charts). </p>
+            {!people.length ? <p className="muted">No other members.</p> : <div className="scroll"><table><thead><tr><th>Transactions</th>{people.map(m => <th key={m.uid}>Hide from {m.name}</th>)}</tr></thead>
+              <tbody>{keys.map(k => <tr key={k}><td>{nm(k)}</td>{people.map(m => <td key={m.uid}>
+                <input type="checkbox" checked={!!hide[k]?.includes(m.uid)} disabled={lv(m.uid) === 'private'} onChange={e => setRule(k, e.target.checked ? [...(hide[k] ?? []), m.uid] : (hide[k] ?? []).filter(x => x !== m.uid))} /></td>)}</tr>)}</tbody></table></div>}
+            <p className="muted">Categories listed are the ones used on this account. Changes are local until you press Update.</p>
+          </Card>
+        </>
+      })()}
 
       {tab === 'over' && <>
         <div className="stats">
-          <Stat label="Total credits" value={inr(credits)} tone="good" onClick={() => { setDir('in'); setTab('pass') }} />
-          <Stat label="Total debits" value={inr(debits)} tone="bad" onClick={() => { setDir('out'); setTab('pass') }} />
+          <Stat label="Total credits" value={a.balHidden ? "🔒" : inr(credits)} tone="good" onClick={() => { setDir('in'); setTab('pass') }} />
+          <Stat label="Total debits" value={a.balHidden ? "🔒" : inr(debits)} tone="bad" onClick={() => { setDir('out'); setTab('pass') }} />
           <Stat label="Entries" value={String(rows.length)} onClick={() => { setDir(''); setTab('pass') }} />
           <Stat label="EMIs / month" value={inr(emisPaid.reduce((s, e) => s + e.monthly, 0))} onClick={() => setTab('loan')} />
         </div>
@@ -166,7 +199,7 @@ export default function AccountView() {
       </>}
 
       {tab === 'pass' && (
-        <Card title="Passbook" actions={<button className="ghost" onClick={() => downloadCsv(`${a.name}.csv`, [['Date', 'Particulars', 'Debit', 'Credit', 'Balance'], ...rows.map(({ t, bal: b }) => [t.date, [t.type, t.category, t.note].filter(Boolean).join(' · '), t.direction === 'out' ? t.amount : '', t.direction === 'in' ? t.amount : '', b])])}>Export CSV</button>}>
+        <Card title="Passbook" actions={<button className="ghost" onClick={() => downloadCsv(`${a.name}.csv`, [['Date', 'Particulars', 'Debit', 'Credit', 'Balance'], ...rows.map(({ t, bal: b }) => [t.date, [t.type, t.category, t.note].filter(Boolean).join(' · '), t.direction === 'out' ? t.amount : '', t.direction === 'in' ? t.amount : '', a.balHidden ? '' : b])])}>Export CSV</button>}>
           <div className="filters">
             <input placeholder="Search…" value={q} onChange={e => setQ(e.target.value)} />
             <select value={dir} onChange={e => setDir(e.target.value)}><option value="">Credits & debits</option><option value="in">Credits</option><option value="out">Debits</option></select>
@@ -192,7 +225,7 @@ export default function AccountView() {
       {tab === 'cards' && <>
         {a.type === 'credit_card' && <Card title="Credit card">
           <div className="stats">
-            <Stat label="Outstanding" value={inr(Math.abs(bal))} tone="bad" />
+            <Stat label="Outstanding" value={a.balHidden ? "🔒" : inr(Math.abs(bal))} tone="bad" />
             <Stat label="Limit" value={a.limit ? inr(a.limit) : '—'} />
             <Stat label="Available" value={a.limit ? inr(a.limit - Math.abs(bal)) : '—'} />
             <Stat label="Statement / due day" value={`${a.statementDay ?? '—'} / ${a.dueDay ?? '—'}`} />
@@ -234,7 +267,7 @@ export default function AccountView() {
           <p className="muted">Owner, bank, type, linking and sharing are managed from <Link to="/accounts">Accounts</Link>.</p>
           <div className="row">{a.closedOn ? <button className="ghost" onClick={reopen}>Reopen account</button> : <button className="ghost" onClick={close}>Close account</button>}</div>
         </Card>
-        {(role === 'admin' || a.userId === uid) && <Card title="Delete account">
+        {role === 'admin' && <Card title="Delete account">
           {a.archivedOn ? <>
             <p className="muted">Archived on {a.archivedOn}. It and its entries are hidden everywhere unless “Show archived” is on.</p>
             <div className="row"><button onClick={() => { restoreAccount(a.id) }}>Restore account</button>{role === 'admin' && <button className="ghost bad" onClick={() => setDz(dz === 'erase' ? '' : 'erase')}>Erase permanently…</button>}</div>

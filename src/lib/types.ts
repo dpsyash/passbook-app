@@ -22,6 +22,12 @@ export interface Account {
   log?: { date: string; field: string; from: string; to: string }[]
   /** Per-member overrides of `access`, keyed by userKey. */
   shared?: Record<string, Access>
+  /** Transactions hidden from specific members even if they can see the account. Key: a category, '@in' (all income) or '@out' (all spends); value: member uids. */
+  /** Members who may see this account's transactions but never its balance, totals or opening amount. */
+  hideBal?: string[]
+  /** Runtime only: the signed-in user is not allowed to see this account's balance. */
+  balHidden?: boolean
+  hideTx?: Record<string, string[]>
   /** Ownership handover log. */
   history?: { date: string; from: string; to: string; by: string }[]
   /** Closed accounts keep all their transactions and history but can't take new entries. */
@@ -64,18 +70,29 @@ export interface Investment {
   id: string; userId: string; name: string; instrument: string
   invested: number; current: number; date: string; accountId?: string
   status?: Status; closedDate?: string; closedAmount?: number; note?: string
+  /** Values of the fields defined by this instrument type (see lib/invTypes). */
+  details?: Record<string, string | number | boolean>
+  /** Whom it is for / held in the name of, nominee and the event or goal it relates to. */
+  /** Extra fields chosen from the field catalog (lib/fieldCatalog): key → value. */
+  extras?: Record<string, string>
 }
 export type Status = 'active' | 'closed' | 'matured'
 export interface Deposit {
-  id: string; userId: string; bankId: string; kind: 'FD' | 'RD' | 'PPF' | 'Savings scheme' | 'Other'
+  id: string; userId: string; bankId: string; kind: 'FD' | 'RD' | 'PPF' | 'Bond' | 'Policy' | 'Savings scheme' | 'Other'
   name: string; principal: number; monthly: number; rate: number; tenure?: number; accountId?: string
   startDate: string; maturityDate: string; maturityAmount: number; autoPay: boolean
   status?: Status; closedDate?: string; closedAmount?: number; note?: string
   /** The deposit's own account (type investment), linked to the savings account in accountId. */
   fdAccountId?: string
+  extras?: Record<string, string>
+  /** Scheduled payouts (bond coupons, interest, principal back, policy bonuses…) credited to payoutAccountId (default: accountId). */
+  payouts?: Payout[]; payoutAccountId?: string
+  /** Policy: premium per period, paid from the linked account. Sum assured / maturity benefit is maturityAmount. */
+  premium?: number; premiumFreq?: 'monthly' | 'quarterly' | 'halfyearly' | 'yearly'
 }
+export interface Payout { id: string; date: string; interest: number; principal: number; note?: string; paid?: string }
 export interface Data {
-  banks: Bank[]; accounts: Account[]; txns: Txn[]; emis: Emi[]; recurring: Recurring[]; investments: Investment[]; deposits: Deposit[]; people: Person[]; events: CalEvent[]; settings: UserSettings[]; activity: Activity[]
+  banks: Bank[]; accounts: Account[]; txns: Txn[]; emis: Emi[]; recurring: Recurring[]; investments: Investment[]; deposits: Deposit[]; people: Person[]; events: CalEvent[]; settings: UserSettings[]; activity: Activity[]; models: Model[]; records: Rec[]
 }
 
 /** One line of the family audit trail: a sign-in or a data update. */
@@ -114,3 +131,11 @@ export interface CalEvent {
 export type ThemeMode = 'light' | 'dark'
 /** One JSON blob per user (id = user uid) holding personal app settings; add new keys here as needed. */
 export interface UserSettings { id: string; theme?: ThemeMode; updatedAt?: string; [key: string]: unknown }
+
+/** A user-defined data type (e.g. Gold, Land, Insurance) with its own fields. Records of it are shown as flexible cards. */
+export interface FieldDef { id: string; label: string; type: 'text' | 'number' | 'money' | 'date' | 'select' | 'checkbox' | 'account'; options?: string[]; required?: boolean; /** Investment types: quantity × buy price = invested, quantity × current price = current value. */ role?: 'qty' | 'buy' | 'now' }
+export interface Model { id: string; name: string; icon: string; fields: FieldDef[]; updatedAt?: string }
+export interface Rec {
+  id: string; modelId: string; userId: string; name: string
+  values: Record<string, string | number | boolean>; accountId?: string; note?: string; createdAt?: string
+}

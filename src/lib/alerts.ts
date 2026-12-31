@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Data } from './types'
-import { addMonths, daysUntil, inr, nextDueOf, today } from './utils'
+import { addMonths, daysUntil, inr, nextDueOf, premiumDates, today } from './utils'
+import { lowBalances } from './forecast'
+import { getState, upsert } from './store'
 import { dueOf } from '../components/Recurring'
 
 export interface Alert { id: string; icon: string; kind: string; title: string; date: string; days: number; amount: number; to: string }
@@ -20,6 +22,8 @@ export function computeAlerts(data: Data, window = 3): Alert[] {
     .forEach(e => add(`emi-${e.id}`, '📅', 'EMI / bill', e.title, nextDueOf(e), e.monthly, '/bills'))
   data.deposits.filter(d => (d.status ?? 'active') === 'active').forEach(d => {
     add(`mat-${d.id}`, '🏧', `${d.kind} maturity`, d.name, d.maturityDate, d.maturityAmount, '/wealth')
+    ;(d.payouts ?? []).filter(p => !p.paid).forEach(p => add(`pay-${d.id}-${p.id}`, '💰', p.date < today() ? `${d.kind} payout overdue` : `${d.kind} payout`, d.name, p.date, p.interest + p.principal, '/deposits'))
+    premiumDates(d, today(), addMonths(today(), 12)).slice(0, 1).forEach(dt => add(`prem-${d.id}`, '🛡', 'Policy premium', d.name, dt, d.premium ?? 0, '/deposits'))
     if (d.kind === 'RD' && d.maturityDate >= today()) {
       const day = Number(d.startDate.slice(8, 10))
       let dt = today().slice(0, 8) + String(day).padStart(2, '0')
@@ -35,7 +39,17 @@ export function computeAlerts(data: Data, window = 3): Alert[] {
   })
   data.recurring.filter(r => r.active && r.direction === 'out').forEach(r =>
     add(`rec-${r.id}`, '🔁', 'Recurring', r.title, dueOf(r, r.posted), r.revisions[r.revisions.length - 1]?.amount ?? 0, '/bills'))
-  return out.sort((a, b) => a.days - b.days)
+  const snz = (data.settings.find(x => x.id === 'family') as { alertSnooze?: Record<string, string> } | undefined)?.alertSnooze ?? {}
+  lowBalances(data, 14).forEach(l => out.push({ id: `low-${l.accountId}:${l.date}`, icon: '⚠️', kind: 'Low balance', title: `${l.name} short by ${inr(l.short)} (${l.trigger})`, date: l.date, days: daysUntil(l.date), amount: l.short, to: '/accounts/' + l.accountId }))
+  return out.filter(a => !(snz[a.id] && snz[a.id] > today())).sort((a, b) => a.days - b.days)
+}
+
+/** Snooze (until a date) or mark done (forever) one reminder occurrence; stored in the database, so it follows you across devices. */
+export function setAlertState(id: string, until: string | null) {
+  const fam = getState().data.settings.find(x => x.id === 'family') ?? { id: 'family' }
+  const cur = { ...((fam as { alertSnooze?: Record<string, string> }).alertSnooze ?? {}) }
+  if (until) cur[id] = until; else delete cur[id]
+  upsert('settings', { ...fam, alertSnooze: cur, updatedAt: new Date().toISOString() })
 }
 
 export const whenText = (d: number) => d < 0 ? `overdue by ${-d}d` : d === 0 ? 'due today' : d === 1 ? 'due tomorrow' : `due in ${d} days`

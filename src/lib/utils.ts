@@ -42,6 +42,7 @@ export const signed = (t: Txn) => (t.direction === 'in' ? t.amount : -t.amount)
 export function balances(accounts: Account[], txns: Txn[]) {
   const m = new Map(accounts.map(a => [a.id, a.opening]))
   txns.forEach(t => m.set(t.accountId, (m.get(t.accountId) ?? 0) + signed(t)))
+  accounts.forEach(a => { if (a.balHidden) m.set(a.id, 0) })
   return m
 }
 
@@ -126,3 +127,17 @@ export const monthsToClear = (p: number, r: number, emi: number) => {
 }
 /** Interest charged for one month on an outstanding principal. */
 export const monthInterest = (outstanding: number, r: number) => Math.round(outstanding * r / 1200 * 100) / 100
+
+export const PREMIUM_MONTHS = { monthly: 1, quarterly: 3, halfyearly: 6, yearly: 12 } as const
+/** Premium due dates of a policy within [from, to], never beyond its maturity. */
+export function premiumDates(d: { startDate: string; maturityDate: string; premium?: number; premiumFreq?: keyof typeof PREMIUM_MONTHS; status?: string }, from: string, to: string): string[] {
+  if (d.premium == null || !(d.premium > 0) || (d.status ?? 'active') !== 'active') return []
+  const step = PREMIUM_MONTHS[d.premiumFreq ?? 'yearly']
+  const out: string[] = []
+  for (let k = 0; k < 1200; k++) {
+    const dt = addMonths(d.startDate, k * step)
+    if (dt > to || dt > d.maturityDate) break
+    if (dt >= from) out.push(dt)
+  }
+  return out
+}

@@ -1,12 +1,12 @@
 import { FormEvent, useEffect, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { NavLink, useNavigate, useSearchParams } from 'react-router-dom'
 import { FlowPanel, LoanPanel, Projection } from '../components/AccountInfo'
 import CardsTab from '../components/CardsTab'
 import { Card, Stat } from '../components/ui'
 import Worth from '../components/Worth'
 import { useAuth } from '../lib/auth'
 import { checkIntegrity } from '../lib/integrity'
-import { setShowArchived, adjustBalance, backfillEmi, withRevision, handover, newId, repairData, remove, setSharing, upsert, upsertTxn, useAccess, useStore } from '../lib/store'
+import { setShowArchived, adjustBalance, backfillEmi, withRevision, handover, newId, repairData, remove, setSharing, upsert, upsertTxn, useAccess, useStore, isAdmin } from '../lib/store'
 import { Access, Account, ACCOUNT_TYPES, Emi } from '../lib/types'
 import { accLabel, addMonths, balances, byTxnDate, emiFor, monthsToClear, monthInterest, nextDueOf, monthsDiff, inr, nameOf, today } from '../lib/utils'
 
@@ -82,6 +82,7 @@ export default function Accounts() {
 
   useEffect(() => { const nb = sp.get('newbank'); if (nb && data.banks.some(x => x.id === nb)) { openForm(undefined, { bankId: nb }); setSp({}, { replace: true }) } }, [sp, data.banks.length])
   const addDays1 = (d: string) => addMonths(d, 1)
+  useEffect(() => { if (sp.get('new')) { setSp({}, { replace: true }); openForm(undefined, { userId: sp.get('owner') || me?.uid || '' }) } }, [])
   const openForm = (x?: Account, pre?: Partial<Account>) => { setA(x ?? { ...blank(), ...pre }); setForm(true); setTab(t => (t === 'banks' ? 'accounts' : t)); setTimeout(() => document.getElementById('acc-form')?.scrollIntoView({ behavior: 'smooth' }), 50) }
   const editable = (x: Account) => can(x.id) === 'edit'
   const owns = (x: Account) => x.userId === me?.uid || me?.role === 'admin'
@@ -116,7 +117,7 @@ export default function Accounts() {
           if (last) parts.push(`last: ${last.date} ${last.direction === 'in' ? '+' : '−'}${inr(last.amount)} ${last.category || last.type}`)
           return parts.join(' · ')
         })()}</div>
-        <div className={`t-bal ${owed ? 'bad' : b < 0 ? 'bad' : ''}`}>{owed ? 'owes ' : ''}{inr(owed ? Math.abs(b) : b)}</div>
+        <div className={`t-bal ${owed ? 'bad' : b < 0 ? 'bad' : ''}`}>{x.balHidden ? '🔒 hidden' : <>{owed ? 'owes ' : ''}{inr(owed ? Math.abs(b) : b)}</>}</div>
         <div className="t-act">
           <button className="link" onClick={() => setDetail(x.id)}>Open</button>
           {editable(x) && <button className="link" onClick={() => openForm(x)}>Edit</button>}
@@ -211,7 +212,7 @@ export default function Accounts() {
                         <button className="link" onClick={() => openForm(undefined, { bankId: b.id })}>＋ Account</button>
                         {b.closed ? <button className="link" onClick={() => upsert('banks', { ...b, closed: false })}>Reopen</button>
                           : <button className="link bad" onClick={() => accs.some(x => !x.closedOn) || deps.length || invs.length ? alert('This bank still has active accounts, deposits or investments — close them first.') : window.confirm(`Close ${b.name}? Its closed accounts and history stay.`) && upsert('banks', { ...b, closed: true })}>Close</button>}
-                        {!accs.length && !deps.length && <button className="link bad" onClick={() => window.confirm(`Delete ${b.name}?`) && remove('banks', b.id)}>Delete</button>}</>}
+                        {!accs.length && !deps.length && isAdmin() && <button className="link bad" onClick={() => window.confirm(`Delete ${b.name}?`) && remove('banks', b.id)}>Delete</button>}</>}
                   </td>
                 </tr>)
             })}</tbody>
@@ -235,7 +236,7 @@ export default function Accounts() {
                 <td><button className="link" onClick={() => setDetail(x.id)}>{x.name}</button> {x.last4 && <span className="muted">••{x.last4}</span>}</td>
                 <td>{nameOf.user(members, x.userId)}</td><td>{nameOf.bank(data.banks, x.bankId)}</td><td>{x.type}{x.closedOn && <span className="chip bad">closed</span>}</td>
                 <td><span className="chip">{x.userId === me?.uid ? 'owner' : can(x.id)}</span></td>
-                <td className="num">{inr(bal.get(x.id) ?? 0)}</td>
+                <td className="num">{x.balHidden ? '🔒' : inr(bal.get(x.id) ?? 0)}</td>
                 <td className="row" onClick={e => e.stopPropagation()}>
                   {editable(x) && <button className="link" onClick={() => openForm(x)}>Edit</button>}
                   {owns(x) && <button className="link" onClick={() => { setSel(x.id); setTo('') }}>Share</button>}
@@ -268,7 +269,7 @@ export default function Accounts() {
                 <tr key={x.id} className="clickable" onClick={() => setDetail(x.id)} style={x.closedOn ? { opacity: .6 } : undefined}>
                   <td><b>{x.name}</b> {x.last4 && <span className="muted">••{x.last4}</span>}{x.closedOn && <span className="chip bad">closed</span>}</td>
                   <td>{nameOf.user(members, x.userId)}</td><td>{x.type}</td>
-                  <td className="num">{inr(bal.get(x.id) ?? 0)}</td>
+                  <td className="num">{x.balHidden ? '🔒' : inr(bal.get(x.id) ?? 0)}</td>
                   <td className="row" onClick={e => e.stopPropagation()}>
                     <button className="link" onClick={() => setDetail(x.id)}>Open</button>
                     {editable(x) && <button className="link" onClick={() => openForm(x)}>Edit</button>}
@@ -290,7 +291,7 @@ export default function Accounts() {
           <dl className="who" style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '.2rem 1rem' }}>
             <dt>Bank</dt><dd>{nameOf.bank(data.banks, det.bankId)}</dd><dt>Owner</dt><dd>{nameOf.user(members, det.userId)}</dd>
             <dt>Type</dt><dd>{det.type}</dd><dt>Opened</dt><dd>{det.openedOn ? `${det.openedOn} · ${monthsDiff(det.openedOn, today())} months ago` : '—'}</dd><dt>Account no.</dt><dd>{det.accountNo || (det.last4 ? '••••' + det.last4 : '—')}</dd>
-            <dt>Rate</dt><dd>{det.rate != null ? det.rate + '%' : '—'}</dd><dt>Opening</dt><dd>{inr(det.opening)} {data.txns.some(t => t.accountId === det.id) && '🔒'}</dd><dt>Credits / debits</dt><dd><span className="good">+{inr(data.txns.filter(t => t.accountId === det.id && t.direction === 'in').reduce((q, t) => q + t.amount, 0))}</span> / <span className="bad">−{inr(data.txns.filter(t => t.accountId === det.id && t.direction === 'out').reduce((q, t) => q + t.amount, 0))}</span></dd><dt>{det.type === 'loan' || det.type === 'credit_card' ? 'Owes now' : 'Balance'}</dt><dd><b>{inr(det.type === 'loan' || det.type === 'credit_card' ? Math.abs(bal.get(det.id) ?? 0) : bal.get(det.id) ?? 0)}</b></dd>
+            <dt>Rate</dt><dd>{det.rate != null ? det.rate + '%' : '—'}</dd><dt>Opening</dt><dd>{det.balHidden ? '🔒' : inr(det.opening)} {data.txns.some(t => t.accountId === det.id) && '🔒'}</dd><dt>Credits / debits</dt><dd>{det.balHidden ? '🔒' : <><span className="good">+{inr(data.txns.filter(t => t.accountId === det.id && t.direction === 'in').reduce((q, t) => q + t.amount, 0))}</span> / <span className="bad">−{inr(data.txns.filter(t => t.accountId === det.id && t.direction === 'out').reduce((q, t) => q + t.amount, 0))}</span></>}</dd><dt>{det.type === 'loan' || det.type === 'credit_card' ? 'Owes now' : 'Balance'}</dt><dd><b>{det.balHidden ? '🔒 hidden' : inr(det.type === 'loan' || det.type === 'credit_card' ? Math.abs(bal.get(det.id) ?? 0) : bal.get(det.id) ?? 0)}</b></dd>
             <dt>Linked</dt><dd>{(det.linked ?? []).map(i => data.accounts.find(z => z.id === i)?.name).filter(Boolean).join(', ') || '—'}</dd>
           </dl>
           {can(det.id) === 'edit' && (
@@ -385,7 +386,7 @@ export default function Accounts() {
             <label className="inline"><input type="checkbox" checked={moveTxns} onChange={e => setMoveTxns(e.target.checked)} />Also reassign its transactions</label>
             <div className="row"><button disabled={!to} onClick={() => { if (window.confirm(`Hand over ${acc.name} to ${nameOf.user(members, to)}? You may lose access.`)) { handover(acc.id, to, moveTxns); setSel('') } }}>Hand over</button></div>
           </div>
-          <h4>Sharing</h4>
+          <h4>Sharing <small><NavLink to="/privacy">manage all accounts in one place →</NavLink></small></h4>
           <label>Everyone else in the family
             <select value={acc.access ?? 'view'} onChange={e => setSharing(acc.id, e.target.value as Access, acc.shared)}>
               <option value="private">Private (hidden)</option><option value="view">Read only</option><option value="edit">Can edit</option>

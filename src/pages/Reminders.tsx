@@ -1,6 +1,8 @@
+import { Link } from 'react-router-dom'
 import { Card } from '../components/ui'
-import { useStore } from '../lib/store'
-import { inr, nameOf, nextDueOf } from '../lib/utils'
+import { computeAlerts, setAlertState, whenText } from '../lib/alerts'
+import { postEmi, upsert, useStore } from '../lib/store'
+import { addDays, inr, nameOf, nextDueOf, today } from '../lib/utils'
 
 interface Item { date: Date; kind: string; title: string; who: string; amount: number; auto: boolean }
 
@@ -31,8 +33,24 @@ export default function Reminders() {
     ['Later', items.filter(i => days(i.date) > 30)],
   ]
 
+  const attention = computeAlerts(data, 7)
+  const payEmi = (alertId: string) => {
+    const x = data.emis.find(e => e.id === alertId.slice(4).split(':')[0]); if (!x) return
+    if (!window.confirm(`Mark "${x.title}" instalment ${x.paid + 1}/${x.tenure} as paid today?`)) return
+    if ((x.accountId || x.loanAccountId) && !postEmi(x, x.paid + 1, today(), false)) return
+    upsert('emis', { ...x, paid: x.paid + 1, nextDue: undefined, snooze: undefined, status: x.paid + 1 >= x.tenure ? 'closed' : x.status })
+  }
   return (
     <>
+      <Card title={`🔔 Needs attention (${attention.length})`}>
+        {!attention.length ? <p className="muted">All clear for the next 7 days. ✅</p> : (
+          <div className="scroll"><table><thead><tr><th /><th>What</th><th>When</th><th className="num">Amount</th><th /></tr></thead>
+            <tbody>{attention.map(a => (
+              <tr key={a.id}><td>{a.icon}</td><td><Link to={a.to}>{a.title}</Link><div className="muted">{a.kind}</div></td>
+                <td className={a.days <= 0 ? 'bad' : ''}>{whenText(a.days)}<div className="muted">{a.date}</div></td><td className="num">{a.amount ? inr(a.amount) : '—'}</td>
+                <td>{a.id.startsWith('emi-') && <button onClick={() => payEmi(a.id)}>✓ Pay now</button>} <button className="ghost" onClick={() => setAlertState(a.id, addDays(today(), 1))}>Snooze 1d</button> {!a.id.startsWith('emi-') && <button className="ghost" onClick={() => setAlertState(a.id, '9999-12-31')}>✓ Done</button>}</td></tr>))}</tbody></table></div>)}
+        <p className="muted">Snooze / Done is saved with your data (Update) so it follows you across devices. Overdue and 1-day items also sound and notify. <Link to="/insights">See the cash forecast →</Link></p>
+      </Card>
       {groups.map(([title, list]) => (
         <Card key={title} title={`${title} (${list.length})`}>
           {list.length === 0 ? <p className="muted">Nothing here.</p> : (

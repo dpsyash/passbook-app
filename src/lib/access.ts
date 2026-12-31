@@ -1,14 +1,36 @@
 import type { Account, Member } from './types'
 
 export type Perm = 'none' | 'view' | 'edit'
+/** monitors[subject][monitor] = what `monitor` may do across everything `subject` owns. `chain`: the monitor's own monitors inherit it too. */
+export type Monitors = Record<string, Record<string, { level: 'view' | 'edit'; chain?: boolean }>>
+const rank: Record<Perm, number> = { none: 0, view: 1, edit: 2 }
+const max = (a: Perm, b: Perm): Perm => (rank[a] >= rank[b] ? a : b)
+const min = (a: Perm, b: Perm): Perm => (rank[a] <= rank[b] ? a : b)
+
+/** How much `viewer` may monitor `subject` (direct grant, or inherited through a chain of grants). */
+export function monitorLevel(m: Monitors | undefined, subject: string, viewer: string, seen: Set<string> = new Set()): Perm {
+  if (!m || !subject || !viewer) return 'none'
+  if (subject === viewer) return 'edit'
+  if (seen.has(subject)) return 'none'
+  seen.add(subject)
+  let best: Perm = 'none'
+  for (const [grantee, g] of Object.entries(m[subject] ?? {})) {
+    if (grantee === viewer) best = max(best, g.level)
+    else if (g.chain) best = max(best, min(g.level, monitorLevel(m, grantee, viewer, seen)))
+  }
+  return best
+}
 
 /** Effective permission of a user on an account. Admins and owners edit; viewers never edit. */
-export function perm(a: Account, uid: string, role: Member['role']): Perm {
+export function perm(a: Account, uid: string, role: Member['role'], monitors?: Monitors): Perm {
   let p: Perm
   if (role === 'admin' || a.userId === uid) p = 'edit'
   else {
-    const level = a.shared?.[uid] ?? a.access ?? 'view'
-    p = level === 'private' ? 'none' : level
+    const explicit = a.shared?.[uid]
+    const mon = monitorLevel(monitors, a.userId, uid)
+    if (explicit) p = explicit === 'private' ? 'none' : explicit
+    else if (mon !== 'none') p = mon
+    else { const level = a.access ?? 'view'; p = level === 'private' ? 'none' : level }
   }
   return role === 'viewer' && p === 'edit' ? 'view' : p
 }

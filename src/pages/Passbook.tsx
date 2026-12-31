@@ -89,7 +89,7 @@ export default function Passbook() {
                   <td>{[t.type, t.category, t.note].filter(Boolean).join(' · ')}</td>
                   <td className="num bad">{t.direction === 'out' ? inr(t.amount) : ''}</td>
                   <td className="num good">{t.direction === 'in' ? inr(t.amount) : ''}</td>
-                  <td className="num">{inr(balance)}</td>
+                  <td className="num">{a?.balHidden ? '🔒' : inr(balance)}</td>
                 </tr>)
             })}
           </tbody>

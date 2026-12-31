@@ -1,6 +1,7 @@
 import { Fragment, useState } from 'react'
 import { Card, Stat } from '../components/ui'
-import { activityTtl, clearActivity, setActivityTtl, useStore } from '../lib/store'
+import { downloadCsv } from '../lib/utils'
+import { activityTtl, clearActivity, getState, setActivityTtl, useStore } from '../lib/store'
 
 const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 const tone = { added: 'good', changed: 'warn', removed: 'bad' } as const
@@ -39,6 +40,18 @@ export default function History() {
               <td><b>{m.name}</b></td><td>{last(m.uid, 'login') ? when(last(m.uid, 'login')!) : '—'}</td><td>{last(m.uid, 'update') ? when(last(m.uid, 'update')!) : '—'}</td>
             </tr>))}</tbody>
         </table></div>
+      </Card>
+      <Card title="Backup">
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          <button className="ghost" onClick={() => {
+            const d = getState().data
+            const a = document.createElement('a')
+            a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' }))
+            a.download = `passbook-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click(); URL.revokeObjectURL(a.href)
+          }}>⬇ Download full backup (JSON)</button>
+          <button className="ghost" onClick={() => { const t = getState().data.txns; downloadCsv('transactions.csv', [['date', 'account', 'direction', 'amount', 'type', 'category', 'note'], ...t.map(x => [x.date, x.accountId, x.direction, x.amount, x.type, x.category ?? '', x.note ?? ''])]) }}>⬇ Transactions (CSV)</button>
+        </div>
+        <p className="muted">Everything on this device, including changes not yet saved with Update. Keep it somewhere safe: it contains your financial data.</p>
       </Card>
       {role === 'admin' && <div>
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>

@@ -3,7 +3,7 @@ import { FormEvent, useState } from 'react'
 import AccountPicker, { loansOnly, payable } from '../components/AccountPicker'
 import { Card } from '../components/ui'
 import { useAuth } from '../lib/auth'
-import { newId, postEmi, withRevision, remove, upsert, useStore } from '../lib/store'
+import { newId, postEmi, withRevision, remove, upsert, useStore, isAdmin } from '../lib/store'
 import { Emi } from '../lib/types'
 import { accLabel, addMonths, emiFor, dueAt, FREQS, daysUntil, inr, nameOf, nextDueOf, today } from '../lib/utils'
 
@@ -108,7 +108,7 @@ export default function Emis() {
                 </select>
                 {(x.loanAccountId || x.accountId) && <Link className="link" to={`/accounts/${x.loanAccountId || x.accountId}${x.loanAccountId ? '?tab=loan' : ''}`}>View details ↗</Link>}
                 <button className="link" onClick={() => { setE(x); window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }) }}>Edit</button>
-                <button className="link" onClick={() => window.confirm('Delete?') && remove('emis', x.id)}>Delete</button>
+                {isAdmin() && <button className="link" onClick={() => window.confirm('Delete?') && remove('emis', x.id)}>Delete</button>}
               </div>
             </div>)
         })}</div>}

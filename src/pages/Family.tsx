@@ -1,5 +1,8 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Card } from '../components/ui'
+import { PinSettings } from '../components/PinLock'
+import { makeReset } from '../lib/pin'
 import { useAuth } from '../lib/auth'
 import { newId, refresh, remove, upsert, useStore, wipeData } from '../lib/store'
 import { FamilyPicker } from './Auth'
@@ -9,6 +12,7 @@ import { db } from '../lib/firebase'
 import { deleteDoc, doc, updateDoc } from 'firebase/firestore/lite'
 
 export default function Family() {
+  const nav = useNavigate()
   const { members, family } = useStore()
   const { me, switchFamily, moveMember, renameFamily, deleteFamily } = useAuth()
   const admin = me?.role === 'admin'
@@ -121,7 +125,7 @@ export default function Family() {
 
       <Card title={`Members (${members.length})`}>
         <div className="members">{members.map(m => (
-          <div key={m.uid} className="member">
+          <div key={m.uid} className="member" role="button" tabIndex={0} style={{ cursor: 'pointer' }} onClick={() => nav('/family/' + m.uid)} onKeyDown={e => e.key === 'Enter' && nav('/family/' + m.uid)}>
             <div className={`avatar ${m.details?.gender === 'Female' ? 'f' : m.details?.gender === 'Male' ? 'm' : ''}`}>{initials(m.name)}</div>
             <div className="who">
               <b>{m.name}{m.uid === me?.uid && <span className="muted"> (you)</span>}</b>
@@ -129,30 +133,14 @@ export default function Family() {
                 {m.details?.relation && <span className="chip">{m.details.relation}</span>}
                 <span className="chip">{m.managed ? 'no login' : m.role}</span>
               </div>
-              <dl>
-                {m.details?.gender && <><dt>Gender</dt><dd>{m.details.gender}</dd></>}
-                {m.details?.dob && <><dt>Born</dt><dd>{m.details.dob} · {age(m.details.dob)}</dd></>}
-                {m.details?.phone && <><dt>Phone</dt><dd>{m.details.phone}</dd></>}
-                {m.email && <><dt>Email</dt><dd>{m.email}</dd></>}
-                <dt>User key</dt><dd className="muted">{m.userKey}</dd>
-                {m.details?.note && <><dt>Notes</dt><dd>{m.details.note}</dd></>}
-              </dl>
-              <div className="row">
-                <button className="link" onClick={() => editMember(m)}>Edit details</button>
-                {m.managed && <button className="link" onClick={() => window.confirm(`Remove ${m.name}?`) && remove('people', m.uid)}>Remove</button>}
-                {admin && !m.managed && m.uid !== me?.uid && (<>
-                  <select value={m.role} onChange={e => setRole(m.uid, e.target.value as 'admin' | 'member' | 'viewer')}>
-                    <option value="admin">admin</option><option value="member">member</option><option value="viewer">viewer (read only)</option>
-                  </select>
-                  <button className="link" onClick={() => move(m.uid, m.name)}>Move…</button>
-                  <button className="link" onClick={() => removeMember(m.uid, m.name)}>Remove</button></>)}
-              </div>
+              <div className="muted" style={{ fontSize: '.85rem' }}>{m.email || m.details?.phone || ''}{m.details?.dob ? ` · ${age(m.details.dob)}` : ''}</div>
+              <div className="muted" style={{ marginTop: '.4rem' }}>View profile, history &amp; PIN →</div>
             </div>
           </div>))}</div>
         <p className="muted">Everyone in a family shares its accounts, transactions, investments and reports. Role and membership changes save immediately; personal details save with Update.</p>
       </Card>
 
-      <Card title="Switch my family">
+      {admin && <Card title="Switch my family">
         <div className="grid-form">
           <FamilyPicker value={choice} onChange={setChoice} />
         </div>
@@ -160,7 +148,7 @@ export default function Family() {
           <button onClick={() => window.confirm('Leave this family and switch? Data stays with the old family.') && run(() => switchFamily(choice), 'Switched family')}>Switch</button>
         </div>
         <p className="muted">Your account and user key stay the same; only the family you belong to changes.</p>
-      </Card>
+      </Card>}
     </>
   )
 }

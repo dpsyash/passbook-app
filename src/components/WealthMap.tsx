@@ -3,7 +3,7 @@ import { Card } from './ui'
 import { useStore } from '../lib/store'
 import { addMonths, inr, monthsDiff, nameOf, today } from '../lib/utils'
 
-const COLORS: Record<string, string> = { FD: '#4f46e5', RD: '#06b6d4', 'PPF / schemes': '#f59e0b', Investments: '#10b981' }
+const COLORS: Record<string, string> = { FD: '#4f46e5', RD: '#06b6d4', 'PPF / schemes': '#f59e0b', Bond: '#ec4899', Policy: '#8b5cf6', Investments: '#10b981' }
 const daysTo = (iso: string) => Math.round((Date.parse(iso) - Date.parse(today())) / 864e5)
 
 /** Clickable picture of FD / RD / scheme / investment wealth: allocation donut, per-person bars and a maturity timeline. */
@@ -15,7 +15,7 @@ export default function WealthMap() {
   type It = { cat: string; name: string; user: string; bank: string; amount: number; rate?: number; matures?: string; maturity?: number; contrib: (date: string) => number }
   const items: It[] = [
     ...data.deposits.filter(d => (d.status ?? 'active') === 'active').map(d => ({
-      cat: d.kind === 'FD' ? 'FD' : d.kind === 'RD' ? 'RD' : 'PPF / schemes', name: d.name, user: d.userId, bank: nameOf.bank(data.banks, d.bankId),
+      cat: d.kind === 'FD' ? 'FD' : d.kind === 'RD' ? 'RD' : d.kind === 'Bond' ? 'Bond' : d.kind === 'Policy' ? 'Policy' : 'PPF / schemes', name: d.name, user: d.userId, bank: nameOf.bank(data.banks, d.bankId),
       amount: d.kind === 'RD' ? d.monthly * (monthsDiff(d.startDate, t0) + 1) : d.principal, rate: d.rate, matures: d.maturityDate, maturity: d.maturityAmount || undefined,
       contrib: (date: string) => d.kind === 'RD' ? d.monthly * Math.min(d.tenure ?? 9999, Math.max(0, monthsDiff(d.startDate, date) + 1)) : d.principal })),
     ...data.investments.filter(i => (i.status ?? 'active') === 'active').map(i => ({ cat: 'Investments', name: i.name, user: i.userId, bank: i.instrument, amount: i.current, contrib: () => i.invested })),

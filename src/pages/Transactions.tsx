@@ -33,7 +33,7 @@ export function TxnForm({ initial, onDone, preset }: { initial?: Txn; onDone: ()
   return (
     <form className="grid-form" onSubmit={submit}>
       <label>Date<input type="date" disabled={locked} value={t.date} onChange={e => setT({ ...t, date: e.target.value })} required /></label>
-      {locked ? <label>Account<input disabled value={nameOf.account(data.accounts, t.accountId)} /></label> : <AccountPicker accounts={writable.filter(payable)} value={t.accountId} onChange={id => setT({ ...t, accountId: id })} />}
+      {locked ? <label>Account<input disabled value={nameOf.account(data.accounts, t.accountId)} /></label> : <AccountPicker accounts={writable.filter(a => payable(a) && (t.type !== 'investment' || a.type !== 'credit_card'))} value={t.accountId} onChange={id => setT({ ...t, accountId: id })} />}
       <label>Amount ₹<input type="number" step="0.01" min="0" disabled={locked} value={t.amount || ''} onChange={e => setT({ ...t, amount: Number(e.target.value) })} required /></label>
       <label>Flow
         <select disabled={locked} value={t.direction} onChange={e => setT({ ...t, direction: e.target.value as Txn['direction'] })}>

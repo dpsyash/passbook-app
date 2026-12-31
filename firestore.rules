@@ -64,9 +64,9 @@ service cloud.firestore {
       // Viewers are read-only. Per-account sharing is enforced in the app (docs hold whole collections).
       match /data/{docId} {
         allow read: if hasProfile() && myFamily() == fk;
-        // Ledger docs (tx_YYYY) can only grow: posted entries are never deleted, corrections are reversal entries.
+        // Ledger docs (tx_YYYY) can only grow for members; the family admin may also delete entries (passbook delete / erase account).
         allow write: if hasProfile() && myFamily() == fk && profile(request.auth.uid).role != 'viewer'
-          && (!docId.matches('tx_.*') || resource == null
+          && (!docId.matches('tx_.*') || resource == null || isAdminOf(fk)
               || request.resource.data.items.size() >= resource.data.items.size());
         // Only the family admin can erase documents (the "Erase data" tool), for a fresh start.
         allow delete: if isAdminOf(fk);

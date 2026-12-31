@@ -5,13 +5,13 @@ import ItemDetail, { type DetailRef } from '../components/ItemDetail'
 import { dueOf, occAmount, occDate } from '../components/Recurring'
 import { useCategories, type CatGroup } from '../lib/categories'
 import { useAuth } from '../lib/auth'
-import { newId, useAccess, postEmi, postTransfer, remove, upsert, upsertTxn, useStore } from '../lib/store'
+import { newId, useAccess, postEmi, postTransfer, remove, upsert, upsertTxn, useStore, isAdmin } from '../lib/store'
 import type { CalEvent, Emi, Recurring } from '../lib/types'
-import { accLabel, addDays, dueAt, inr, isFlow, nextDueOf, today } from '../lib/utils'
+import { accLabel, addDays, dueAt, inr, isFlow, nextDueOf, premiumDates, today } from '../lib/utils'
 
 type Kind = 'income' | 'spend' | 'emi' | 'due' | 'event'
 interface NewItem { kind: 'bill' | 'income' | 'emi' | 'entry' | 'event'; flow: CatGroup; title: string; amount: number; category: string; freq: Recurring['freq']; date: string; accountId: string; tenure: number }
-interface Item { key: string; date: string; kind: Kind; title: string; amount: number; to?: string; sub?: string; ev?: CalEvent; done?: boolean; src?: { t: 'emi' | 'rec' | 'card' | 'txn'; id: string; k: number } }
+interface Item { key: string; date: string; kind: Kind; title: string; amount: number; to?: string; sub?: string; ev?: CalEvent; done?: boolean; pay?: { d: string; p: string }; src?: { t: 'emi' | 'rec' | 'card' | 'txn'; id: string; k: number } }
 
 const LINK_TO: Record<NonNullable<CalEvent['link']>['kind'], string> = { emi: '/bills', recurring: '/bills', account: '/accounts', deposit: '/wealth', txn: '/passbook' }
 const KIND_ICON: Record<Kind, string> = { income: '⬇', spend: '⬆', emi: '📅', due: '⏳', event: '🔔' }
@@ -69,6 +69,10 @@ export default function Calendar() {
     })
     data.deposits.filter(d => (d.status ?? 'active') === 'active' && d.maturityDate >= first && d.maturityDate <= last)
       .forEach(d => out.push({ key: 'd' + d.id, date: d.maturityDate, kind: 'event', title: `${d.kind} maturity: ${d.name}`, amount: d.maturityAmount, to: '/wealth', sub: 'Deposit' }))
+    data.deposits.filter(d => (d.status ?? 'active') === 'active').forEach(d => {
+      ;(d.payouts ?? []).filter(p => !p.paid && p.date >= first && p.date <= last).forEach(p => out.push({ key: `p${d.id}${p.id}`, date: p.date, kind: 'income', title: `${d.kind} payout: ${d.name}`, amount: p.interest + p.principal, pay: { d: d.id, p: p.id }, to: '/deposits', sub: p.paid ? 'Payout received' : `Payout (interest ${inr(p.interest)}${p.principal ? ' + principal ' + inr(p.principal) : ''})`, done: !!p.paid }))
+      premiumDates(d, first, last).forEach(dt => out.push({ key: `m${d.id}${dt}`, date: dt, kind: 'due', title: `Premium: ${d.name}`, amount: d.premium ?? 0, to: '/deposits', sub: 'Policy premium' }))
+    })
     data.events.forEach(e => occurrences(e, y, m).forEach(date => out.push({
       key: `v${e.id}${date}`, date, kind: 'event', title: e.title, amount: e.overrides?.[date]?.amount ?? e.amount ?? 0, ev: e, done: !!e.paidOn?.includes(date) || (!!e.done && (!e.repeat || e.repeat === 'none')),
       to: e.link ? LINK_TO[e.link.kind] : undefined, sub: e.link ? `Linked ${e.link.kind}` : e.note,
@@ -76,8 +80,30 @@ export default function Calendar() {
     return out.sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title))
   }, [data, y, m, first, last, ym])
 
+  const [drag, setDrag] = useState<string | null>(null)
+  const [over, setOver] = useState<string | null>(null)
+  const isSeries = (i: Item) => (i.src?.t === 'emi' || i.src?.t === 'rec' || (!!i.ev && !!i.ev.repeat && i.ev.repeat !== 'none'))
+  const movable = (i: Item) => !!i.pay || (i.src?.t === 'emi' && i.src.k === data.emis.find(x => x.id === i.src!.id)?.paid) || i.src?.t === 'rec' || !!i.ev
+  const [ask, setAsk] = useState<{ i: Item; date: string } | null>(null)
+  const dayDiff = (a: string, b: string) => Math.round((new Date(b + 'T00:00:00Z').getTime() - new Date(a + 'T00:00:00Z').getTime()) / 864e5)
+  function moveTo(i: Item, date: string, all: boolean) {
+    const delta = dayDiff(i.date, date)
+    if (!delta) return
+    if (i.pay) { const d = data.deposits.find(x => x.id === i.pay!.d); if (d) upsert('deposits', { ...d, payouts: (d.payouts ?? []).map(p => p.id === i.pay!.p ? { ...p, date } : p) }) }
+    else if (i.src?.t === 'emi') {
+      const x = data.emis.find(e => e.id === i.src!.id)
+      if (x) upsert('emis', all ? { ...x, nextDue: date, billDate: addDays(x.billDate ?? dueAt({ ...x, nextDue: undefined, billDate: undefined }, 0), delta) } : { ...x, nextDue: date })
+    } else if (i.src?.t === 'rec') {
+      const r = data.recurring.find(x => x.id === i.src!.id)
+      if (r) upsert('recurring', all ? { ...r, startDate: addDays(r.startDate, delta) } : { ...r, overrides: { ...(r.overrides ?? {}), [i.src.k]: { ...(r.overrides?.[i.src.k] ?? {}), date } } })
+    } else if (i.ev) upsert('events', { ...i.ev, date: addDays(i.ev.date, delta) })
+    setSel(date); setAsk(null)
+  }
+  const drop = (i: Item, date: string) => { if (date === i.date) return; if (isSeries(i)) setAsk({ i, date }); else moveTo(i, date, false) }
   const sum = (f: (i: Item) => boolean) => items.filter(f).reduce((s, i) => s + i.amount, 0)
   const income = sum(i => i.kind === 'income'), spend = sum(i => i.kind === 'spend'), emiPaid = sum(i => i.kind === 'emi')
+  const interestIn = data.txns.filter(t => t.date >= first && t.date <= last && t.direction === 'in' && t.category === 'Interest' && !t.reversedBy && !t.reversalOf).reduce((s, t) => s + t.amount, 0)
+  const payoutsDue = data.deposits.filter(d => (d.status ?? 'active') === 'active').flatMap(d => d.payouts ?? []).filter(p => !p.paid && p.date >= first && p.date <= last).reduce((s, p) => s + p.interest + p.principal, 0)
   const pendingItems = items.filter(i => i.kind === 'due' || (i.ev && !i.done && i.amount > 0))
   const pending = pendingItems.reduce((s, i) => s + i.amount, 0)
 
@@ -184,6 +210,8 @@ export default function Calendar() {
         <Stat label="Income" value={inr(income)} tone="good" />
         <Stat label="Spend" value={inr(spend)} tone="bad" />
         <Stat label="EMIs paid" value={inr(emiPaid)} />
+        <Stat label="Interest received" value={inr(interestIn)} tone="good" />
+        {payoutsDue > 0 && <Stat label="Payouts expected" value={inr(payoutsDue)} tone="good" />}
         <Stat label={`Pending (${pendingItems.length})`} value={inr(pending)} tone={pending > 0 ? 'bad' : undefined} />
         <Stat label="Net" value={inr(income - spend - emiPaid)} tone={income - spend - emiPaid >= 0 ? 'good' : 'bad'} />
       </div>
@@ -200,14 +228,25 @@ export default function Calendar() {
             }
             const date = `${ym}-${pad(d)}`, list = byDay.get(date) ?? []
             return (
-              <button key={k} type="button" className={`calcell ${k % 7 > 4 ? 'weekend' : ''} ${date === sel && open ? 'sel' : ''} ${date === today() ? 'today' : ''}`} onClick={() => openDay(date)}>
+              <div key={k} role="button" tabIndex={0} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDay(date) } }} className={`calcell ${k % 7 > 4 ? 'weekend' : ''} ${date === sel && open ? 'sel' : ''} ${date === today() ? 'today' : ''} ${over === date ? 'dropover' : ''}`}
+                onDragOver={e => { if (drag) { e.preventDefault(); setOver(date) } }} onDragLeave={() => setOver(o => (o === date ? null : o))}
+                onDrop={e => { e.preventDefault(); const it = items.find(x => x.key === (e.dataTransfer.getData('text/plain') || drag)); setDrag(null); setOver(null); if (it) drop(it, date) }} onClick={() => openDay(date)}>
                 <span className="dn">{d}</span>
-                {list.slice(0, 3).map(i => <span key={i.key} className={`evchip ${i.kind} ${i.done ? 'done' : ''}`} title={i.title}>{i.title}</span>)}
+                {list.slice(0, 3).map(i => <span key={i.key} className={`evchip ${i.kind} ${i.done ? 'done' : ''}`} title={movable(i) ? `${i.title} — drag to another day to reschedule` : i.title}
+                  draggable={movable(i) && !i.done} onDragStart={e => { setDrag(i.key); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', i.key) }} onDragEnd={() => { setDrag(null); setOver(null) }}>{i.title}</span>)}
                 {list.length > 3 && <span className="more">+{list.length - 3} more</span>}
                 <span className="evdots">{list.slice(0, 6).map(i => <i key={i.key} className={i.kind} />)}</span>
-              </button>)
+              </div>)
           })}
         </div>
+        {ask && <div className="card" role="dialog" style={{ position: 'fixed', left: '50%', bottom: '1.2rem', transform: 'translateX(-50%)', zIndex: 200, padding: '.8rem 1rem', boxShadow: '0 8px 30px rgba(0,0,0,.35)', maxWidth: '92vw' }}>
+          <b>Move “{ask.i.title}” from {ask.i.date} to {ask.date}?</b>
+          <div className="row" style={{ marginTop: '.4rem' }}>
+            {!ask.i.ev && <button onClick={() => moveTo(ask.i, ask.date, false)}>Only this one</button>}
+            <button onClick={() => moveTo(ask.i, ask.date, true)}>{ask.i.ev ? 'Whole series' : 'This and all future'}</button>
+            <button className="ghost" onClick={() => setAsk(null)}>Cancel</button>
+          </div>
+        </div>}
         <div className="callegend">{(Object.keys(KIND_NAME) as Kind[]).map(kd => <span key={kd} style={{ ['--c' as string]: `var(--c-${kd})` }}>{KIND_NAME[kd]}</span>)}</div>
       </Card>
 
@@ -305,7 +344,7 @@ export default function Calendar() {
                           {i.amount > 0 && !i.done && <button className="ghost" onClick={() => setPc(pc?.id === i.ev!.id && pc.date === i.date ? null : { id: i.ev!.id, from: '', amount: i.amount, date: i.date })}>💸 Pay</button>}
                           <button className="ghost" onClick={() => markEv(i.ev!, i.date, !i.done)}>{i.done ? 'Undo' : '✓ Done'}</button>
                           <button className="ghost" onClick={() => setEv({ ...i.ev! })}>Edit</button>
-                          <button className="ghost" onClick={() => { if (confirm(`Delete "${i.ev!.title}"${i.ev!.repeat && i.ev!.repeat !== 'none' ? ' and all its repeats' : ''}?`)) remove('events', i.ev!.id) }}>Delete</button>
+                          {isAdmin() && <button className="ghost" onClick={() => { if (confirm(`Delete "${i.ev!.title}"${i.ev!.repeat && i.ev!.repeat !== 'none' ? ' and all its repeats' : ''}?`)) remove('events', i.ev!.id) }}>Delete</button>}
                         </>}
                       </div>
                     </div>))}

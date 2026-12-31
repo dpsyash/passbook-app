@@ -1,7 +1,7 @@
 import { FormEvent, useState } from 'react'
 import { Card } from './ui'
 import AccountPicker, { payable } from './AccountPicker'
-import { newId, useAccess, useStore, upsert, upsertTxn, remove } from '../lib/store'
+import { newId, useAccess, useStore, upsert, upsertTxn, remove, isAdmin } from '../lib/store'
 import { useAuth } from '../lib/auth'
 import { accLabel, dueAt, FREQS, inr, nameOf, today } from '../lib/utils'
 import type { Recurring, TxnType } from '../lib/types'
@@ -83,7 +83,7 @@ export default function RecurringPlans({ direction, type, categories, title }: {
             </div>
             <div className="row">
               <button className="link" onClick={() => upsert('recurring', { ...x, active: !x.active })}>{x.active ? 'Pause' : 'Resume'}</button>
-              <button className="link" onClick={() => window.confirm('Delete this recurring entry? Posted transactions stay.') && remove('recurring', x.id)}>Delete</button>
+              {isAdmin() && <button className="link" onClick={() => window.confirm('Delete this recurring entry? Posted transactions stay.') && remove('recurring', x.id)}>Delete</button>}
             </div>
           </div>)
       })}</div>}

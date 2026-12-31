@@ -1,31 +1,40 @@
-import React, { ReactNode, useState } from 'react'
+import React, { lazy, ReactNode, Suspense, useState } from 'react'
 import ReactDOM from 'react-dom/client'
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { PinGate } from './components/PinLock'
 import { AuthProvider, FamilyChoice, useAuth } from './lib/auth'
 import { Layout } from './components/ui'
 import { FamilyPicker, Login, Signup } from './pages/Auth'
-import Dashboard from './pages/Dashboard'
-import BankView from './pages/BankView'
-import AccountView from './pages/AccountView'
-import Accounts from './pages/Accounts'
-import Investments from './pages/Investments'
-import Emis from './pages/Emis'
-import Payments from './pages/Payments'
-import Reports from './pages/Reports'
-import Deposits from './pages/Deposits'
-import { Bills, CashFlow, Ledger, Wealth } from './pages/Combos'
-import Reminders from './pages/Reminders'
-import Expenses from './pages/Expenses'
-import Income from './pages/Income'
-import Changes from './pages/Changes'
-import History from './pages/History'
-import NetWorth from './pages/NetWorth'
-import Family from './pages/Family'
-import Home from './pages/Home'
-import { applyTheme, localTheme } from './lib/theme'
+const Dashboard = lazy(() => import('./pages/Dashboard'))
+const BankView = lazy(() => import('./pages/BankView'))
+const AccountView = lazy(() => import('./pages/AccountView'))
+const Accounts = lazy(() => import('./pages/Accounts'))
+const Investments = lazy(() => import('./pages/Investments'))
+const Emis = lazy(() => import('./pages/Emis'))
+const Payments = lazy(() => import('./pages/Payments'))
+const Reports = lazy(() => import('./pages/Reports'))
+const Deposits = lazy(() => import('./pages/Deposits'))
+const Bills = lazy(() => import('./pages/Combos').then(m => ({ default: m.Bills })))
+const CashFlow = lazy(() => import('./pages/Combos').then(m => ({ default: m.CashFlow })))
+const Ledger = lazy(() => import('./pages/Combos').then(m => ({ default: m.Ledger })))
+const Wealth = lazy(() => import('./pages/Combos').then(m => ({ default: m.Wealth })))
+const Reminders = lazy(() => import('./pages/Reminders'))
+const Insights = lazy(() => import('./pages/Insights'))
+const Expenses = lazy(() => import('./pages/Expenses'))
+const Income = lazy(() => import('./pages/Income'))
+const Changes = lazy(() => import('./pages/Changes'))
+const History = lazy(() => import('./pages/History'))
+const Models = lazy(() => import('./pages/Models'))
+const NetWorth = lazy(() => import('./pages/NetWorth'))
+const Privacy = lazy(() => import('./pages/Privacy'))
+const Family = lazy(() => import('./pages/Family'))
+const MemberPage = lazy(() => import('./pages/Member'))
+const Home = lazy(() => import('./pages/Home'))
+import { applyTheme, applyZoom, localTheme, localZoom } from './lib/theme'
 import './styles.css'
 
 applyTheme(localTheme())
+applyZoom(localZoom())
 
 function Protected({ children }: { children: ReactNode }) {
   const { user, me, loading, logout, profileError, claim } = useAuth()
@@ -52,14 +61,14 @@ function Protected({ children }: { children: ReactNode }) {
       }}>{busy ? 'Working…' : 'Continue'}</button>
       <button className="ghost" onClick={logout}>Logout</button></div>
   )
-  return <>{children}</>
+  return <PinGate>{children}</PinGate>
 }
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <AuthProvider>
       <HashRouter>
-        <Routes>
+        <Suspense fallback={<p className="center">Loading…</p>}><Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Signup />} />
           <Route element={<Protected><Layout /></Protected>}>
@@ -83,13 +92,17 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
             <Route path="/income" element={<Income />} />
             <Route path="/changes" element={<Changes />} />
             <Route path="/history" element={<History />} />
+            <Route path="/models" element={<Models />} />
             <Route path="/calendar" element={<Navigate to="/bills" replace />} />
             <Route path="/reminders" element={<Reminders />} />
+            <Route path="/insights" element={<Insights />} />
             <Route path="/networth" element={<NetWorth />} />
+            <Route path="/privacy" element={<Privacy />} />
             <Route path="/family" element={<Family />} />
+            <Route path="/family/:uid" element={<MemberPage />} />
             <Route path="/users" element={<Navigate to="/family" replace />} />
           </Route>
-        </Routes>
+        </Routes></Suspense>
       </HashRouter>
     </AuthProvider>
   </React.StrictMode>,

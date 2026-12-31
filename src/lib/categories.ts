@@ -20,5 +20,10 @@ export function useCategories() {
     upsert('settings', { ...(mine ?? { id: s.uid }), categories: { ...custom, [g]: [...(custom[g] ?? []), n] }, updatedAt: new Date().toISOString() })
     return n
   }
-  return { list, add }
+  const remove = (g: CatGroup, name: string) => {
+    if (!s.uid || s.role === 'viewer') return
+    upsert('settings', { ...(mine ?? { id: s.uid }), categories: { ...custom, [g]: (custom[g] ?? []).filter(c => c !== name) }, updatedAt: new Date().toISOString() })
+  }
+  const isCustom = (g: CatGroup, name: string) => (custom[g] ?? []).includes(name) && !DEFAULT_CATS[g].includes(name)
+  return { list, add, remove, isCustom }
 }

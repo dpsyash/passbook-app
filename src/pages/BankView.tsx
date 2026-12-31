@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import CardsTab from '../components/CardsTab'
 import { Card, Stat } from '../components/ui'
-import { remove, upsert, useStore } from '../lib/store'
+import { remove, upsert, useStore, isAdmin } from '../lib/store'
 import { balances, inr, monthsDiff, nameOf, today } from '../lib/utils'
 
 const debt = (t: string) => t === 'loan' || t === 'credit_card'
@@ -39,7 +39,7 @@ export default function BankView() {
     <tr className="clickable" onClick={() => open(x.id)} style={x.closedOn ? { opacity: .6 } : undefined}>
       <td><b>{x.name}</b> {x.last4 && <span className="muted">••{x.last4}</span>}{x.closedOn && <span className="chip bad">closed</span>}</td>
       <td>{nameOf.user(members, x.userId)}</td><td>{x.type}</td>
-      <td className={`num ${debt(x.type) ? 'bad' : ''}`}>{debt(x.type) ? 'owes ' : ''}{inr(Math.abs(val(x)))}</td>
+      <td className={`num ${debt(x.type) ? 'bad' : ''}`}>{x.balHidden ? '🔒' : <>{debt(x.type) ? 'owes ' : ''}{inr(Math.abs(val(x)))}</>}</td>
     </tr>)
   const rename = () => {
     const n = (name ?? '').trim()
@@ -62,7 +62,7 @@ export default function BankView() {
           <button className="ghost" onClick={() => setName(b.name)}>Rename</button>
           {b.closed ? <button className="ghost" onClick={() => upsert('banks', { ...b, closed: false })}>Reopen</button>
             : <button className="ghost" onClick={() => activeAny ? alert('Close its active accounts, deposits and investments first.') : confirm(`Close ${b.name}?`) && upsert('banks', { ...b, closed: true })}>Close bank</button>}
-          {!all.length && !deps.length && <button className="ghost" onClick={() => confirm(`Delete ${b.name}?`) && (remove('banks', b.id), nav('/accounts'))}>Delete</button>}
+          {!all.length && !deps.length && isAdmin() && <button className="ghost" onClick={() => confirm(`Delete ${b.name}?`) && (remove('banks', b.id), nav('/accounts'))}>Delete</button>}
         </div>}
       </div>
       {name !== null && <Card title="Rename bank"><div className="row"><input value={name} onChange={e => setName(e.target.value)} autoFocus /><button onClick={rename}>Save</button><button className="ghost" onClick={() => setName(null)}>Cancel</button></div></Card>}

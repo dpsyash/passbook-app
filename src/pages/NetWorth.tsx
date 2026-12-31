@@ -114,7 +114,7 @@ function Items({ lens, who, setWho, bal, close, setLens }: { lens: Lens; who: st
 
   const rows = useMemo(() => {
     const out: Row[] = []
-    data.accounts.filter(a => !data.deposits.some(d => d.fdAccountId === a.id)).forEach(a => {
+    data.accounts.filter(a => !a.balHidden && !data.deposits.some(d => d.fdAccountId === a.id)).forEach(a => {
       const b = bal.get(a.id) ?? 0, l = debt(a.type)
       out.push({ key: 'a' + a.id, kind: 'Account', id: a.id, userId: a.userId, name: a.name, sub: a.type, value: l ? Math.abs(b) : b, liab: l, active: !a.closedOn, note: a.note ?? '' })
     })

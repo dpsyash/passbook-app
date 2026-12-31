@@ -1,0 +1,104 @@
+import { useMemo, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { deleteDoc, doc, updateDoc } from 'firebase/firestore/lite'
+import { Card } from '../components/ui'
+import { PinSettings } from '../components/PinLock'
+import { useAuth } from '../lib/auth'
+import { db } from '../lib/firebase'
+import { makeReset } from '../lib/pin'
+import { perm, monitorLevel, Monitors } from '../lib/access'
+import { refresh, remove, setMonitors, upsert, useStore } from '../lib/store'
+import { RELATIONS, Person } from '../lib/types'
+import { balances, inr } from '../lib/utils'
+
+export default function MemberPage() {
+  const { uid = '' } = useParams()
+  const nav = useNavigate()
+  const { me, moveMember } = useAuth()
+  const { members, data } = useStore()
+  const m = members.find(x => x.uid === uid)
+  const admin = me?.role === 'admin'
+  const mine = uid === me?.uid
+  const [f, setF] = useState<Person | null>(null)
+  const [msg, setMsg] = useState('')
+  const [code, setCode] = useState('')
+  const mons = ((data.settings.find(x => x.id === 'family') as { monitors?: Monitors } | undefined)?.monitors ?? {}) as Monitors
+  const bal = useMemo(() => balances(data.accounts, data.txns), [data])
+  if (!m) return <Card title="Member"><p>Member not found.</p><button className="ghost" onClick={() => nav('/family')}>← Family</button></Card>
+
+  const p: Person = f ?? { ...(m.details ?? {}), id: m.uid, name: m.name }
+  const accs = data.accounts.filter(a => a.userId === uid && !a.closedOn)
+  const txns = data.txns.filter(t => t.userId === uid).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 15)
+  const acts = data.activity.filter(a => a.uid === uid).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 20)
+  const run = async (fn: () => Promise<unknown>, ok: string) => { setMsg(''); try { await fn(); setMsg(ok) } catch (e) { setMsg((e as Error).message) } }
+  const age = (() => { if (!p.dob) return ''; const d = new Date(p.dob), n = new Date(); let a = n.getFullYear() - d.getFullYear(); if (n < new Date(n.getFullYear(), d.getMonth(), d.getDate())) a--; return Number.isNaN(a) ? '' : `${a} yrs` })()
+
+  return <>
+    <div className="acc-hero">
+      <button className="link" onClick={() => nav('/family')}>← Family</button>
+      <h2>{m.name}{mine && <small> (you)</small>} <span className="chip">{m.managed ? 'no login' : m.role}</span>{p.relation && <span className="chip">{p.relation}</span>}</h2>
+      <div className="muted">{m.email}{age && ` · ${age}`}{p.phone && ` · ${p.phone}`}</div>
+    </div>
+    {msg && <p className="muted">{msg}</p>}
+
+    <Card title="Details">
+      <form className="grid-form" onSubmit={e => { e.preventDefault(); if (!p.name.trim()) return; upsert('people', { ...p, name: p.name.trim() }); setF(null); setMsg('Saved locally. Press Update to save to the cloud.') }}>
+        <label>Name<input value={p.name} onChange={e => setF({ ...p, name: e.target.value })} required /></label>
+        <label>Relation<select value={p.relation ?? ''} onChange={e => setF({ ...p, relation: e.target.value })}><option value="">Select…</option>{RELATIONS.map(r => <option key={r}>{r}</option>)}</select></label>
+        <label>Gender<select value={p.gender ?? ''} onChange={e => setF({ ...p, gender: (e.target.value || undefined) as Person['gender'] })}><option value="">Select…</option><option>Male</option><option>Female</option><option>Other</option></select></label>
+        <label>Date of birth<input type="date" value={p.dob ?? ''} onChange={e => setF({ ...p, dob: e.target.value })} /></label>
+        <label>Phone<input value={p.phone ?? ''} onChange={e => setF({ ...p, phone: e.target.value })} /></label>
+        <label>Notes<input value={p.note ?? ''} onChange={e => setF({ ...p, note: e.target.value })} /></label>
+        <div className="row"><button>Save details</button></div>
+      </form>
+    </Card>
+
+    {mine && <PinSettings />}
+
+    {admin && !m.managed && !mine && <Card title="Access & PIN (admin)">
+      <div className="row">
+        <label>Role <select value={m.role} onChange={e => run(async () => { await updateDoc(doc(db, 'users', uid), { role: e.target.value }); await refresh(true) }, 'Role updated')}>
+          <option value="admin">admin</option><option value="member">member</option><option value="viewer">viewer (read only)</option></select></label>
+        <button className="ghost" onClick={() => run(async () => { const r = await makeReset(); await updateDoc(doc(db, 'users', uid), { resetCode: r.rec }); setCode(r.code) }, 'Reset code created (valid 24h)')}>🔑 Create PIN reset code</button>
+        <button className="ghost" onClick={() => { const k = window.prompt(`Move ${m.name} to which family key?`); if (k) run(async () => { await moveMember(uid, k); await refresh(true); nav('/family') }, 'Moved') }}>Move…</button>
+        <button className="ghost" onClick={() => window.confirm(`Remove ${m.name}?`) && run(async () => { await deleteDoc(doc(db, 'users', uid)); await refresh(true); nav('/family') }, 'Removed')}>Remove</button>
+      </div>
+      {code && <p>Reset code for {m.name}: <b style={{ fontSize: '1.3rem', letterSpacing: '.2rem' }}>{code}</b> <span className="muted">— share privately; they use "Forgot PIN?" on the lock screen.</span></p>}
+    </Card>}
+    {admin && m.managed && <Card title="No login"><button className="ghost" onClick={() => window.confirm(`Remove ${m.name}?`) && (remove('people', m.uid), nav('/family'))}>Remove member</button></Card>}
+
+    {!m.managed || true ? <Card title="👁 Who can monitor this person">
+      {(() => {
+        const grants = mons[uid] ?? {}
+        const can = admin || mine || monitorLevel(mons, uid, me?.uid ?? '') === 'edit'
+        const others = members.filter(x => x.uid !== uid)
+        const set = (g: Monitors[string]) => setMonitors(uid, g)
+        return <>
+          <p className="muted" style={{ marginTop: 0 }}>Monitors can see all of {m.name}'s accounts and transactions (even ones hidden from everyone else). “Include their monitors” passes it up the chain — e.g. grandpa monitors dad, and dad monitors the grandson, so grandpa sees the grandson too.</p>
+          {!Object.keys(grants).length ? <p className="muted">Nobody yet.</p> : <div className="scroll"><table><tbody>{Object.entries(grants).map(([g, v]) => <tr key={g}>
+            <td>{members.find(x => x.uid === g)?.name ?? g}</td>
+            <td><select disabled={!can} value={v.level} onChange={e => set({ ...grants, [g]: { ...v, level: e.target.value as 'view' | 'edit' } })}><option value="view">👁 View</option><option value="edit">✏️ Edit</option></select></td>
+            <td><label className="row"><input type="checkbox" style={{ width: 'auto' }} disabled={!can} checked={!!v.chain} onChange={e => set({ ...grants, [g]: { ...v, chain: e.target.checked } })} /> Include their monitors</label></td>
+            <td>{can && <button className="ghost" onClick={() => { const n = { ...grants }; delete n[g]; set(n) }}>Remove</button>}</td></tr>)}</tbody></table></div>}
+          {can && <label>＋ Add monitor <select value="" onChange={e => e.target.value && set({ ...grants, [e.target.value]: { level: 'view' } })}><option value="">Choose…</option>{others.filter(x => !x.managed && !grants[x.uid]).map(x => <option key={x.uid} value={x.uid}>{x.name}</option>)}</select></label>}
+          {(() => { const mon = others.map(x => ({ x, l: monitorLevel(mons, x.uid, uid) })).filter(r => r.l !== 'none'); return mon.length ? <p className="muted">{m.name} can monitor: {mon.map(r => `${r.x.name} (${r.l})`).join(', ')}</p> : null })()}
+        </>
+      })()}
+    </Card> : null}
+
+    <Card title={`Accounts (${accs.length})`} actions={(admin || mine) && !m.managed ? <button onClick={() => nav(`/accounts?new=1&owner=${uid}`)}>＋ Add account</button> : undefined}>
+      {!accs.length ? <p className="muted">No accounts you can see.</p> : <div className="scroll"><table><thead><tr><th>Account</th><th>Type</th><th className="num">Balance</th><th>Who can see</th></tr></thead><tbody>
+        {accs.map(a => <tr key={a.id} style={{ cursor: 'pointer' }} onClick={() => nav('/accounts/' + a.id)}><td>{a.name}</td><td>{a.type}</td><td className="num">{a.balHidden ? '🔒' : inr(bal.get(a.id) ?? 0)}</td><td className="muted">{members.filter(x => x.uid !== a.userId && !x.managed).map(x => ({ n: x.name, p: x.role === 'admin' ? 'edit' : perm(a, x.uid, x.role, mons) })).filter(r => r.p !== 'none').map(r => `${r.n} (${r.p})`).join(', ') || 'Only owner'}</td></tr>)}</tbody></table></div>}
+    </Card>
+
+    <Card title="Recent transactions">
+      {!txns.length ? <p className="muted">Nothing yet.</p> : <div className="scroll"><table><tbody>
+        {txns.map(t => <tr key={t.id}><td>{t.date}</td><td>{[t.type, t.category, t.note].filter(Boolean).join(' · ')}</td><td className={`num ${t.direction === 'in' ? 'good' : 'bad'}`}>{t.direction === 'in' ? '+' : '−'}{inr(t.amount)}</td></tr>)}</tbody></table></div>}
+    </Card>
+
+    <Card title="Login & update history">
+      {!acts.length ? <p className="muted">{admin || mine ? 'No activity recorded.' : 'Only admins see others\' activity.'}</p> : <div className="scroll"><table><tbody>
+        {acts.map(a => <tr key={a.id}><td>{a.at.slice(0, 16).replace('T', ' ')}</td><td>{a.kind}</td><td>{a.summary}</td><td className="muted">{a.device}</td></tr>)}</tbody></table></div>}
+    </Card>
+  </>
+}

@@ -1,18 +1,18 @@
 import { useMemo, useSyncExternalStore } from 'react'
 import { collection, deleteDoc, doc, getDoc, getDocs, query, runTransaction, where } from 'firebase/firestore/lite'
 import { db } from './firebase'
-import { perm, Perm } from './access'
-import type { Activity, Account, Bank, Data, Emi, EmiRevision, Family, Investment, Member, Txn } from './types'
+import { monitorLevel, Monitors, perm, Perm } from './access'
+import type { Access, Activity, Account, Bank, Data, Emi, EmiRevision, Family, Investment, Member, Txn } from './types'
 
 import { checkIntegrity } from './integrity'
 import { dueAt, emiFor, monthsToClear } from './utils'
-type ListKey = 'banks' | 'accounts' | 'emis' | 'recurring' | 'investments' | 'deposits' | 'people' | 'events' | 'settings'
+type ListKey = 'banks' | 'accounts' | 'emis' | 'recurring' | 'investments' | 'deposits' | 'people' | 'events' | 'settings' | 'models' | 'records'
 
 export type Coll = keyof Data
 export interface Conflict { coll: Coll; id: string; mine: unknown | null; theirs: unknown | null }
 export interface Change { coll: Coll; id: string; kind: 'added' | 'changed' | 'removed'; item: unknown; before?: unknown }
 export interface ChangeLog { at: number; changes: Change[] }
-const COLLS: Coll[] = ['banks', 'accounts', 'txns', 'emis', 'recurring', 'investments', 'deposits', 'people', 'events', 'settings', 'activity']
+const COLLS: Coll[] = ['banks', 'accounts', 'txns', 'emis', 'recurring', 'investments', 'deposits', 'people', 'events', 'settings', 'activity', 'models', 'records']
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const byId = (l: unknown[]) => new Map((l as { id: string }[]).map(x => [x.id, x]))
 
@@ -45,7 +45,7 @@ interface State {
   showArchived: boolean
 }
 
-const emptyData = (): Data => ({ banks: [], accounts: [], txns: [], emis: [], recurring: [], investments: [], deposits: [], people: [], events: [], settings: [], activity: [] })
+const emptyData = (): Data => ({ banks: [], accounts: [], txns: [], emis: [], recurring: [], investments: [], deposits: [], people: [], events: [], settings: [], activity: [], models: [], records: [] })
 const empty = (): State => ({
   uid: null, role: 'member', familyKey: null, family: null, data: emptyData(), members: [], rev: {}, dirty: {}, base: emptyData(), incoming: null, conflicts: [], lastSync: null, busy: false, error: '', showArchived: false,
 })
@@ -64,23 +64,47 @@ function set(p: Partial<State>) {
 
 const useRaw = () => useSyncExternalStore(cb => { subs.add(cb); return () => { subs.delete(cb) } }, () => state)
 
-const myPerm = (a: Account | undefined): Perm => (a ? perm(a, state.uid ?? '', state.role) : 'none')
+const monitorsOf = (d: Data) => (d.settings.find(x => x.id === 'family') as { monitors?: Monitors } | undefined)?.monitors
+const myPerm = (a: Account | undefined): Perm => (a ? perm(a, state.uid ?? '', state.role, monitorsOf(state.data)) : 'none')
 
 /** State as seen by the signed-in user: accounts they can't view (and their transactions) are hidden. */
 export function useStore(): State {
   const s = useRaw()
   return useMemo(() => {
     const hidden = new Set(s.showArchived ? [] : s.data.accounts.filter(a => a.archivedOn).map(a => a.id))
-    const visible = new Set(s.data.accounts.filter(a => !hidden.has(a.id) && perm(a, s.uid ?? '', s.role) !== 'none').map(a => a.id))
-    const live = <T extends { accountId?: string }>(x: T) => !x.accountId || !hidden.has(x.accountId)
+    const visible = new Set(s.data.accounts.filter(a => !hidden.has(a.id) && perm(a, s.uid ?? '', s.role, mons) !== 'none').map(a => a.id))
+    const admin = s.role === 'admin'
+    const mons = monitorsOf(s.data)
+    const monitoring = (owner: string) => monitorLevel(mons, owner, s.uid ?? '') !== 'none'
+    const accById = new Map(s.data.accounts.map(a => [a.id, a]))
+    const shareMap = (s.data.settings.find(x => x.id === 'family') as { itemShare?: Record<string, string[]> } | undefined)?.itemShare ?? {}
+    const seesOwner = (owner?: string) => admin || !owner || owner === s.uid || !!shareMap[owner]?.includes(s.uid ?? '') || monitoring(owner)
+    const live = <T extends { accountId?: string; userId?: string }>(x: T) => (x.accountId ? !hidden.has(x.accountId) && visible.has(x.accountId) : seesOwner(x.userId))
+    const okLink = (e: { userId?: string; link?: { kind: string; id: string } }) => {
+      if (admin || e.userId === s.uid || !e.link) return true
+      const l = e.link, hiddenAcc = (id: string) => !visible.has(id)
+      if (l.kind === 'account') return !hiddenAcc(l.id)
+      if (l.kind === 'txn') { const t = s.data.txns.find(x => x.id === l.id); return !t || visible.has(t.accountId) }
+      const src = l.kind === 'emi' ? s.data.emis.find(x => x.id === l.id) : l.kind === 'recurring' ? s.data.recurring.find(x => x.id === l.id) : s.data.deposits.find(x => x.id === l.id)
+      return !src || (!!(src as { accountId?: string }).accountId ? visible.has((src as { accountId: string }).accountId) : seesOwner(src.userId))
+    }
     const data: Data = {
       ...s.data,
-      accounts: s.data.accounts.filter(a => visible.has(a.id)).sort((a, b) =>
+      accounts: s.data.accounts.filter(a => visible.has(a.id)).map(a => (!admin && a.userId !== s.uid && !monitoring(a.userId) && a.hideBal?.includes(s.uid ?? '') ? { ...a, opening: 0, balHidden: true, log: undefined, limit: undefined } : a)).sort((a, b) =>
         (s.members.find(m => m.uid === a.userId)?.name ?? '').localeCompare(s.members.find(m => m.uid === b.userId)?.name ?? '') ||
         (s.data.banks.find(x => x.id === a.bankId)?.name ?? '').localeCompare(s.data.banks.find(x => x.id === b.bankId)?.name ?? '') ||
         a.name.localeCompare(b.name)),
-      txns: s.data.txns.filter(t => visible.has(t.accountId)),
+      txns: s.data.txns.filter(t => {
+        if (!visible.has(t.accountId)) return false
+        const a = accById.get(t.accountId)
+        if (!admin && a && a.userId !== s.uid && !monitoring(a.userId) && a.hideBal?.includes(s.uid ?? '') && /adjust|opening/i.test(t.type + ' ' + (t.category ?? ''))) return false
+        if (admin || !a?.hideTx || a.userId === s.uid || monitoring(a.userId)) return true
+        const h = a.hideTx
+        return ![t.category, t.direction === 'in' ? '@in' : '@out'].some(k => k && h[k]?.includes(s.uid ?? ''))
+      }),
       recurring: s.data.recurring.filter(live),
+      events: s.data.events.filter(okLink),
+      activity: admin ? s.data.activity : s.data.activity.filter(a => a.uid === s.uid),
       investments: s.data.investments.filter(live),
       deposits: s.data.deposits.filter(d => live(d) && !(d.fdAccountId && hidden.has(d.fdAccountId))),
       emis: s.data.emis.filter(e => !(e.accountId && hidden.has(e.accountId)) && !(e.loanAccountId && hidden.has(e.loanAccountId))).filter(e => !e.accountId || visible.has(e.accountId) || e.userId === s.uid || s.role === 'admin'),
@@ -303,17 +327,25 @@ export function upsert<K extends ListKey>(k: K, item: Data[K][number]) {
   const i = list.findIndex(x => x.id === item.id)
   if (k === 'accounts') {
     const old = state.data.accounts.find(a => a.id === item.id)
+    if (old && (item as Account).balHidden) item = { ...(item as Account), opening: old.opening, balHidden: undefined, log: old.log, limit: old.limit } as Data[K][number]
     if (old && myPerm(old) !== 'edit') { deny('You only have read access to this account.'); return }
     // ownership and sharing only change through handover()/setSharing()
     if (old && state.data.txns.some(t => t.accountId === old.id) && (item as Account).opening !== old.opening) { deny('Opening balance is locked once an account has transactions — use Adjust balance.'); item = { ...(item as Account), opening: old.opening } as Data[K][number] }
-    if (old) item = { ...(item as Account), userId: old.userId, access: old.access, shared: old.shared, history: old.history } as Data[K][number]
+    if (!old && (item as Account).access === undefined) {
+      const d = (state.data.settings.find(x => x.id === 'family') as { defaultAccess?: Access } | undefined)?.defaultAccess
+      if (d) item = { ...(item as Account), access: d } as Data[K][number]
+    }
+    if (old) item = { ...(item as Account), userId: old.userId, access: old.access, shared: old.shared, hideTx: old.hideTx, hideBal: old.hideBal, history: old.history } as Data[K][number]
   }
   const next = i >= 0 ? list.map(x => (x.id === item.id ? item : x)) : [...list, item]
   set({ data: { ...state.data, [k]: next }, dirty: { ...state.dirty, [k]: true } })
 }
 
+export const isAdmin = () => state.role === 'admin'
+const adminOnly = () => isAdmin() || deny('Only a family admin can delete.')
+
 export function remove(k: ListKey, id: string) {
-  if (!canWrite()) return
+  if (!canWrite() || !adminOnly()) return
   if (k === 'accounts' && state.data.txns.some(t => t.accountId === id)) { deny('This account has transactions — close it instead; its passbook and history are kept.'); return }
   if (k === 'banks' && state.data.accounts.some(a => a.bankId === id)) { deny('This bank still has accounts (active or closed) — its history is kept.'); return }
   if (k === 'accounts') {
@@ -382,7 +414,7 @@ export function editTxn(next: Txn): boolean {
 
 /** Hard-delete one entry from a passbook (owner or admin). Prefer Reverse when you want to keep an audit trail. */
 export function removeTxn(id: string) {
-  if (!canWrite()) return
+  if (!canWrite() || !adminOnly()) return
   const t = state.data.txns.find(x => x.id === id)
   if (!t) return
   const a = state.data.accounts.find(x => x.id === t.accountId)
@@ -476,8 +508,27 @@ export function handover(id: string, toUid: string, moveTxns: boolean) {
   }
 }
 
+export function setHideBal(id: string, hideBal: string[]) {
+  patchAccount(id, a => ({ ...a, hideBal }))
+}
+
+export function setHideTx(id: string, hideTx: Account['hideTx']) {
+  patchAccount(id, a => ({ ...a, hideTx }))
+}
+
 export function setSharing(id: string, access: Account['access'], shared: Account['shared']) {
   patchAccount(id, a => ({ ...a, access, shared }))
+}
+
+/** Who may monitor `subject`'s accounts: admin, the subject, or someone with edit-level monitoring of them. */
+export function setMonitors(subject: string, grants: Monitors[string]) {
+  const me = state.uid ?? ''
+  if (state.role !== 'admin' && monitorLevel(monitorsOf(state.data), subject, me) !== 'edit') { deny('Only the person, a family admin or their editor-level monitor can change this.'); return }
+  if (!canWrite()) return
+  const fam = (state.data.settings.find(x => x.id === 'family') ?? { id: 'family' }) as { id: string; monitors?: Monitors }
+  const monitors = { ...(fam.monitors ?? {}) }
+  if (Object.keys(grants).length) monitors[subject] = grants; else delete monitors[subject]
+  upsert('settings', { ...fam, monitors } as never)
 }
 
 export function setMembers(members: Member[]) { set({ members }) }
@@ -619,7 +670,7 @@ export function accountFootprint(id: string) {
 
 /** Soft delete: the account and all its entries are hidden until "Show archived" is on. */
 export function archiveAccount(id: string) {
-  if (!canWrite()) return
+  if (!canWrite() || !adminOnly()) return
   const a = state.data.accounts.find(x => x.id === id)
   if (!a) return
   if (!isOwnerOrAdmin(a)) { deny('Only the owner or a family admin can delete this account.'); return }

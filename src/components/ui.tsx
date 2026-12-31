@@ -4,18 +4,19 @@ import { useAuth } from '../lib/auth'
 import { dirtyCount, getState, push, refresh, useStore } from '../lib/store'
 import { autoPostEmis } from '../pages/Emis'
 import { autoPostRecurring } from './Recurring'
-import { accLabel, daysUntil, Filters, nextDueOf, noFilters, today } from '../lib/utils'
+import { accLabel, addDays, daysUntil, Filters, nextDueOf, noFilters, today } from '../lib/utils'
 import { TXN_TYPES } from '../lib/types'
 import { useTableSort } from '../lib/tableSort'
-import { Alert, beep, computeAlerts, prefs, useAlertWatcher, whenText } from '../lib/alerts'
+import { Alert, beep, computeAlerts, prefs, setAlertState, useAlertWatcher, whenText } from '../lib/alerts'
 import { inr } from '../lib/utils'
 
 const groups: [string, [string, string, string][]][] = [
-  ['Overview', [['/home', '🏠', 'Home'], ['/', '📊', 'Dashboard'], ['/networth', '💎', 'Net worth'], ['/reports', '📈', 'Reports']]],
+  ['Overview', [['/home', '🏠', 'Home'], ['/', '📊', 'Dashboard'], ['/insights', '🔮', 'Insights'], ['/networth', '💎', 'Net worth'], ['/reports', '📈', 'Reports']]],
   ['Money', [['/passbook', '📒', 'Passbook & transactions'], ['/cashflow', '💰', 'Income & expenses']]],
   ['Accounts', [['/accounts', '🏦', 'Accounts & banks'], ['/wealth', '🏧', 'FD / RD & investments']]],
   ['Bills & EMIs', [['/bills', '🗓️', 'Calendar & bills']]],
-  ['Admin', [['/changes', '📝', 'Changes'], ['/history', '🕘', 'Login & update history'], ['/family', '👨‍👩‍👧', 'Family']]],
+  ['Privacy', [['/privacy', '🔒', 'Privacy & access']]],
+  ['Admin', [['/changes', '📝', 'Changes'], ['/history', '🕘', 'Login & update history'], ['/models', '🧩', 'Data models'], ['/family', '👨‍👩‍👧', 'Family']]],
 ]
 
 const AUTO_KEY = 'passbook:autosave'
@@ -45,7 +46,12 @@ function AutoSave() {
   )
 }
 
-function Bell({ alerts }: { alerts: Alert[] }) {
+function Bell({ alerts: base }: { alerts: Alert[] }) {
+  const store = useStore()
+  const [win, setWin] = useState(() => Number(localStorage.getItem('passbook:bell-window')) || 3)
+  const alerts = win === 3 ? base : computeAlerts(store.data, win)
+  const list = alerts
+  const overdue = list.filter(a => a.days < 0), todayN = list.filter(a => a.days === 0)
   const [open, setOpen] = useState(false)
   const [sound, setSound] = useState(prefs.sound())
   const [notify, setNotify] = useState(prefs.notify())
@@ -67,24 +73,46 @@ function Bell({ alerts }: { alerts: Alert[] }) {
         {muted ? '🔕' : '🔔'}{alerts.length > 0 && <span className={`badge ${unread ? 'hot' : 'quiet'}`}>{alerts.length}</span>}{unread > 0 && <i className="dot" />}
       </button>
       {open && <div className="bellpanel">
-        <div className="row between"><b>Due in 3 days or less</b><button className="link" onClick={() => setOpen(false)}>✕</button></div>
-        <p className="muted" style={{ margin: '.2rem 0' }}>{sound ? '🔊 Sound on' : '🔇 Sound off'} · {notify ? '🖥 Browser alerts on' : '🖥 Browser alerts off'}</p>
-        {alerts.length === 0 && <p className="muted">All clear 🎉</p>}
-        {alerts.map(a => (
-          <NavLink key={a.id} to={a.to} className={`alertrow ${a.days < 0 ? 'over' : a.days <= 1 ? 'soon' : ''}`} onClick={() => setOpen(false)}>
-            <span>{a.icon}</span><span style={{ flex: 1 }}><b>{a.title}</b><br /><small>{a.kind} · {a.date}</small></span>
-            <span style={{ textAlign: 'right' }}><b>{a.amount ? inr(a.amount) : ''}</b><br /><small>{whenText(a.days)}</small></span>
-          </NavLink>))}
-        <div className="row" style={{ marginTop: '.5rem' }}>
-          <label><input type="checkbox" checked={sound} onChange={e => { prefs.setSound(e.target.checked); setSound(e.target.checked); if (e.target.checked) beep() }} /> 🔊 Sound</label>
-          <label><input type="checkbox" checked={notify} onChange={toggleNotify} /> 🖥 Browser alerts</label>
+        <div className="bp-head">
+          <b>🔔 Reminders</b>
+          <button className="link" aria-label="Close" onClick={() => setOpen(false)}>✕</button>
+        </div>
+        <div className="bp-chips">
+          {([[3, '3d'], [7, '7d'], [14, '14d'], [30, '30d']] as const).map(([d, l]) => <button key={d} className={`chip ${win === d ? 'on' : ''}`} onClick={() => { setWin(d); localStorage.setItem('passbook:bell-window', String(d)) }}>{l}</button>)}
+          <span className="muted" style={{ marginLeft: 'auto' }}>next {win} days</span>
+        </div>
+        {list.length > 0 && <div className="bp-sum">
+          <div className="over"><b>{overdue.length}</b><small>overdue</small></div>
+          <div className="soon"><b>{todayN.length}</b><small>today</small></div>
+          <div><b>{list.length - overdue.length - todayN.length}</b><small>upcoming</small></div>
+          <div className="amt"><b>{inr(list.filter(a => a.kind !== 'Low balance').reduce((s, a) => s + (a.amount || 0), 0))}</b><small>total</small></div>
+        </div>}
+        <div className="bp-list">
+          {list.length === 0 && <p className="muted" style={{ textAlign: 'center', padding: '1rem 0' }}>All clear 🎉<br /><small>Nothing due in the next {win} days.</small></p>}
+          {list.map(a => (
+            <div key={a.id} className={`alertrow ${a.days < 0 ? 'over' : a.days <= 1 ? 'soon' : ''}`}>
+              <NavLink to={a.to} onClick={() => setOpen(false)} style={{ display: 'flex', gap: '.6rem', alignItems: 'center', flex: 1, color: 'inherit', textDecoration: 'none', minWidth: 0 }}>
+                <span style={{ fontSize: '1.3rem' }}>{a.icon}</span>
+                <span style={{ flex: 1, minWidth: 0 }}><b>{a.title}</b><br /><small>{a.kind} · {a.date}</small></span>
+                <span style={{ textAlign: 'right' }}><b>{a.amount ? inr(a.amount) : ''}</b><br /><small className="when">{whenText(a.days)}</small></span>
+              </NavLink>
+              <span className="bp-act">
+                <button title="Remind me tomorrow" onClick={() => setAlertState(a.id, addDays(today(), 1))}>⏰</button>
+                <button title="Mark as handled" onClick={() => setAlertState(a.id, '9999-12-31')}>✓</button>
+              </span>
+            </div>))}
+        </div>
+        <div className="bp-foot">
+          <label className="switch"><input type="checkbox" checked={sound} onChange={e => { prefs.setSound(e.target.checked); setSound(e.target.checked); if (e.target.checked) beep() }} /><i /> 🔊 Sound</label>
+          <label className="switch"><input type="checkbox" checked={notify} onChange={toggleNotify} /><i /> 🖥 Browser alerts</label>
+          <NavLink to="/reminders" className="link" onClick={() => setOpen(false)} style={{ marginLeft: 'auto' }}>See all →</NavLink>
         </div>
       </div>}
     </span>
   )
 }
 
-import { useTheme } from '../lib/theme'
+import { useTheme, useZoom, ZOOM_MAX, ZOOM_MIN } from '../lib/theme'
 
 export function Layout() {
   const { me, logout } = useAuth()
@@ -97,6 +125,7 @@ export function Layout() {
   const [open, setOpen] = useState(false)
   useTableSort()
   const [theme, toggleTheme] = useTheme()
+  const [zoom, setZoom] = useZoom()
   useEffect(() => { if (s.lastSync && !s.busy) autoPostEmis(s.data.emis); autoPostRecurring(s.data.recurring) }, [s.lastSync, s.busy, s.data.emis, s.data.recurring])
   const loc = useLocation()
   useEffect(() => setOpen(false), [loc.pathname])
@@ -118,6 +147,11 @@ export function Layout() {
         <div className="actions">
           <span className="muted lbl">
             {s.lastSync ? `Synced ${new Date(s.lastSync).toLocaleTimeString()}` : 'Not synced'}
+          </span>
+          <span className="row" style={{ gap: 2 }}>
+            <button className="ghost" title="Smaller text" disabled={zoom <= ZOOM_MIN} onClick={() => setZoom(-10)}>A−</button>
+            <button className="ghost" title="Reset text size" onClick={() => setZoom('reset')}>{zoom}%</button>
+            <button className="ghost" title="Bigger text" disabled={zoom >= ZOOM_MAX} onClick={() => setZoom(10)}>A+</button>
           </span>
           <button className="ghost" title="Switch light / dark mode (press Update to save it)" onClick={toggleTheme}>{theme === 'dark' ? '☀️' : '🌙'}</button>
           <Bell alerts={alerts} />

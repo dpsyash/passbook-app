@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { dueOf, amountOn, occAmount, occDate } from './Recurring'
 import { useCategories } from '../lib/categories'
-import { newId, remove, reverseTxn, upsert, upsertTxn, useStore } from '../lib/store'
+import { newId, remove, reverseTxn, upsert, upsertTxn, useStore, isAdmin } from '../lib/store'
 import type { CalEvent, Emi, Recurring, Txn } from '../lib/types'
 import { accLabel, addDays, dueAt, inr, nextDueOf, today } from '../lib/utils'
 
@@ -123,11 +123,9 @@ export default function ItemDetail({ d, back, editEvent, payEmi, payRec, payCard
   const title = rec?.title ?? emi?.title ?? ev?.title ?? tx?.note ?? tx?.category ?? card?.name ?? 'Item'
   const gone = !rec && !emi && !ev && !tx && !card
 
-  let history: Txn[] = []
-  let upcoming: UpRow[] = []
-  if (rec) {
-    history = data.txns.filter(x => x.id.startsWith(`rec-${rec.id}-`))
-    for (let k = rec.posted, n = 0; n < 12 && k < rec.posted + 600; k++) {
+  const recRows = (rec: Recurring, max: number): UpRow[] => {
+    const upcoming: UpRow[] = []
+    for (let k = rec.posted, n = 0; n < max && k < rec.posted + 600; k++) {
       const base = dueOf(rec, k)
       if (rec.endDate && base > rec.endDate) break
       const o = rec.overrides?.[k], kk = k
@@ -149,7 +147,11 @@ export default function ItemDetail({ d, back, editEvent, payEmi, payRec, payCard
         reset: () => { const ov = { ...(rec.overrides ?? {}) }; delete ov[kk]; upsert('recurring', { ...rec, overrides: ov }) } })
       n++
     }
-  } else if (emi) {
+    return upcoming
+  }
+  const emiRows = (emi: Emi): { history: Txn[]; upcoming: UpRow[] } => {
+    const upcoming: UpRow[] = []
+    let history: Txn[] = []
     history = data.txns.filter(x => x.type === 'emi' && x.category === emi.title && (x.id.startsWith(`emi-${emi.id}-`) || x.accountId === emi.accountId))
     for (let k = emi.paid, n = 0; k < emi.tenure && n < 12; k++, n++) {
       const due = k === emi.paid ? nextDueOf(emi) : dueAt(emi, k)
@@ -157,6 +159,15 @@ export default function ItemDetail({ d, back, editEvent, payEmi, payRec, payCard
         action: n === 0 ? <><button onClick={() => payEmi(emi.id)}>✓ Paid</button><button onClick={() => upsert('emis', { ...emi, snooze: addDays(today(), 3) })}>Snooze 3d</button></> : undefined,
         apply: v => upsert('emis', { ...emi, monthly: v.amount, nextDue: k === emi.paid && v.date !== due ? v.date : emi.nextDue }) })
     }
+    return { history, upcoming }
+  }
+  let history: Txn[] = []
+  let upcoming: UpRow[] = []
+  if (rec) {
+    history = data.txns.filter(x => x.id.startsWith(`rec-${rec.id}-`))
+    upcoming = recRows(rec, 12)
+  } else if (emi) {
+    ({ history, upcoming } = emiRows(emi))
   } else if (ev) {
     history = data.txns.filter(x => x.tags.includes('calendar') && x.note === ev.title)
     const rep = ev.repeat ?? 'none'
@@ -166,7 +177,15 @@ export default function ItemDetail({ d, back, editEvent, payEmi, payRec, payCard
       apply: (v: Edit) => upsert('events', { ...ev, overrides: { ...(ev.overrides ?? {}), [x]: { amount: v.amount, ...(v.note ? { note: v.note } : {}) } } }),
       reset: () => { const o = { ...(ev.overrides ?? {}) }; delete o[x]; upsert('events', { ...ev, overrides: o }) } }))
   } else if (tx) {
-    history = data.txns.filter(x => x.id !== tx.id && x.category === tx.category && x.accountId === tx.accountId).slice(-30)
+    const cut = tx.id.startsWith('rec-') ? tx.id.lastIndexOf('-') : -1
+    const parent = cut > 0 ? data.recurring.find(x => x.id === tx.id.slice(4, cut)) : undefined
+    if (parent) {
+      history = data.txns.filter(x => x.id.startsWith(`rec-${parent.id}-`))
+      upcoming = recRows(parent, 6)
+    } else if (tx.type === 'emi' && data.emis.some(m => m.id === tx.id.split('-')[1] || (m.title === tx.category && m.accountId === tx.accountId))) {
+      const m = data.emis.find(m => m.id === tx.id.split('-')[1]) ?? data.emis.find(m => m.title === tx.category && m.accountId === tx.accountId)!;
+      ({ history, upcoming } = emiRows(m))
+    } else history = data.txns.filter(x => x.id !== tx.id && x.category === tx.category && x.accountId === tx.accountId).slice(-30)
   } else if (card) {
     history = data.txns.filter(x => x.accountId === card.id).slice(-30)
   }
@@ -196,7 +215,7 @@ export default function ItemDetail({ d, back, editEvent, payEmi, payRec, payCard
           </div>
           <div className="row"><button onClick={saveRec}>Save changes</button>
             <button className="ghost" onClick={() => upsert('recurring', { ...rec!, active: !rec!.active })}>{rec!.active ? 'Pause' : 'Resume'}</button>
-            <button className="ghost" onClick={() => del('recurring item', () => remove('recurring', rec!.id))}>Delete</button></div></section>}
+            {isAdmin() && <button className="ghost" onClick={() => del('recurring item', () => remove('recurring', rec!.id))}>Delete</button>}</div></section>}
 
         {emi && e && <section><h4>Details</h4>
           <div className="grid-form">
@@ -209,7 +228,7 @@ export default function ItemDetail({ d, back, editEvent, payEmi, payRec, payCard
           </div>
           <p className="muted" style={{ margin: 0 }}>{e.paid}/{e.tenure} paid · Loan account: {acc(e.loanAccountId)}</p>
           <div className="row"><button onClick={() => upsert('emis', e)}>Save changes</button>
-            <button className="ghost" onClick={() => del('EMI', () => remove('emis', emi!.id))}>Delete</button></div></section>}
+            {isAdmin() && <button className="ghost" onClick={() => del('EMI', () => remove('emis', emi!.id))}>Delete</button>}</div></section>}
 
         {ev && edt && <section><h4>Details</h4>
           <div className="grid-form">
@@ -222,7 +241,7 @@ export default function ItemDetail({ d, back, editEvent, payEmi, payRec, payCard
           </div>
           <div className="row"><button onClick={() => upsert('events', edt)}>Save changes</button>
             <button className="ghost" onClick={() => editEvent(ev)}>Link to…</button>
-            <button className="ghost" onClick={() => del('event', () => remove('events', ev.id))}>Delete</button></div></section>}
+            {isAdmin() && <button className="ghost" onClick={() => del('event', () => remove('events', ev.id))}>Delete</button>}</div></section>}
 
         {tx && t && <section><h4>Details</h4>
           <p style={{ margin: 0 }}>{tx.date} · {acc(tx.accountId)} · <b>{tx.direction === 'in' ? '+' : '−'}{inr(tx.amount)}</b> · {tx.type}</p>

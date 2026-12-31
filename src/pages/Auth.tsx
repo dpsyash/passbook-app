@@ -1,7 +1,8 @@
-import { FormEvent, useState } from 'react'
+import { FormEvent, useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { FamilyChoice, useAuth } from '../lib/auth'
 import { configured } from '../lib/firebase'
+import { clearFails, fmtWait, lockLeft, recordFail, triesLeft } from '../lib/pin'
 
 function Setup() {
   return configured ? null : (
@@ -32,17 +33,26 @@ export function Login() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
+  const [wait, setWait] = useState(0)
+  useEffect(() => { if (!wait) return; const t = setInterval(() => setWait(lockLeft('login:' + email)), 1000); return () => clearInterval(t) }, [wait, email])
   async function submit(e: FormEvent) {
     e.preventDefault()
-    try { await login(email, password); nav('/') } catch (err) { setError((err as Error).message) }
+    const id = 'login:' + email.trim()
+    const w = lockLeft(id)
+    if (w) { setWait(w); return }
+    try { await login(email, password); clearFails(id); nav('/') } catch (err) {
+      recordFail(id); const w2 = lockLeft(id); setWait(w2)
+      setError(w2 ? '' : `${(err as Error).message} · ${triesLeft(id)} tries left`)
+    }
   }
   return (
     <form className="card auth" onSubmit={submit}>
       <h2>Login</h2><Setup />
       <input type="email" placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} required />
       <input type="password" placeholder="Password" value={password} onChange={e => setPassword(e.target.value)} required />
-      {error && <p className="err">{error}</p>}
-      <button>Login</button>
+      {wait > 0 && <p className="err">Too many wrong attempts for this user. Try again in {fmtWait(wait)}.</p>}
+      {error && !wait && <p className="err">{error}</p>}
+      <button disabled={wait > 0}>Login</button>
       <p>New here? <Link to="/signup">Sign up</Link></p>
     </form>
   )
