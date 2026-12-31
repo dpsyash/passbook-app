@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { FamilyChoice, useAuth } from '../lib/auth'
 import { configured } from '../lib/firebase'
-import { Directory, findFamily } from '../lib/memberLogin'
+import { Directory, findFamily, requestReset } from '../lib/memberLogin'
 import { clearFails, fmtWait, lockLeft, recordFail, triesLeft } from '../lib/pin'
 
 function Setup() {
@@ -39,13 +39,23 @@ export function Login() {
   const [dir, setDir] = useState<Directory | null>(null)
   const [looked, setLooked] = useState(false)
   const [error, setError] = useState('')
+  const [note, setNote] = useState('')
   const [wait, setWait] = useState(0)
   useEffect(() => { if (!wait) return; const t = setInterval(() => setWait(lockLeft('login:' + email)), 1000); return () => clearInterval(t) }, [wait, email])
   async function lookup(name = famName) {
     setError(''); setDir(null); setLooked(false)
     const d = await findFamily(name)
     setDir(d); setLooked(true)
-    if (d) setEmail(d.members.find(m => m.email === params.get('member'))?.email ?? d.members[0]?.email ?? '')
+    if (d) {
+      const em = d.members.find(m => m.email === params.get('member'))?.email ?? d.members[0]?.email ?? ''
+      setEmail(em)
+      const c = params.get('code')
+      if (c && em) { setPassword(c); try { await login(em, c); nav('/') } catch { setError('This link is invalid or expired. Ask your admin for a new one.') } }
+    }
+  }
+  async function forgot() {
+    if (!dir || !email) return
+    try { await requestReset(dir.familyKey, email, dir.members.find(m => m.email === email)?.name ?? ''); setNote('Request sent. Your admin will give you a one-time code.') } catch { setError('Could not send the request.') }
   }
   useEffect(() => { if (params.get('family')) lookup(params.get('family')!) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   async function submit(e: FormEvent) {
@@ -80,7 +90,9 @@ export function Login() {
               {dir.members.map(m => <option key={m.email} value={m.email}>{m.name}</option>)}
             </select>
           </label>
-          <input type="password" inputMode="numeric" placeholder="Code (PIN / OTP from your admin)" value={password} onChange={e => setPassword(e.target.value)} required />
+          <input type="password" inputMode="numeric" placeholder="PIN or one-time code" value={password} onChange={e => setPassword(e.target.value)} required />
+          <button type="button" className="link" onClick={forgot}>Forgot PIN? Request a reset from your admin</button>
+          {note && <p className="muted">{note}</p>}
         </>}
       </>}
       {wait > 0 && <p className="err">Too many wrong attempts for this user. Try again in {fmtWait(wait)}.</p>}

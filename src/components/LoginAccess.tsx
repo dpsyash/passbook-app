@@ -1,31 +1,37 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { deleteDoc, doc } from 'firebase/firestore/lite'
 import { Card } from './ui'
 import { CopyField } from './Danger'
-import { Authenticator } from './Authenticator'
 import { db } from '../lib/firebase'
-import { createMemberLogin, isCodeLogin, syncDirectory } from '../lib/memberLogin'
+import { clearResetRequest, createMemberLogin, FIRST_TTL, getResetRequest, isCodeLogin, RESET_TTL, syncDirectory } from '../lib/memberLogin'
 import { getState, push, refresh, rekeyPerson } from '../lib/store'
 import type { Member } from '../lib/types'
 
-/** Admin card: give a member a family-name login with a code (OTP/PIN) the admin shares privately. */
+const mmss = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`
+
+/** Admin card: issue a one-time code/link; the member then sets their own PIN. Resets work the same way. */
 export function LoginAccess({ m, familyKey, familyName, initialCode }: { m: Member; familyKey: string; familyName: string; initialCode?: string }) {
   const nav = useNavigate()
   const [pw, setPw] = useState('')
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
+  const [now, setNow] = useState(Date.now())
+  const [req, setReq] = useState<number | null>(null)
   const has = isCodeLogin(m)
-  const link = `${location.origin}${location.pathname}#/login?family=${encodeURIComponent(familyName)}&member=${encodeURIComponent(m.email)}`
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [])
+  useEffect(() => { if (has) getResetRequest(m.email).then(setReq) }, [has, m.email])
+  const left = (m.otpUntil ?? 0) - now
+  const link = (code?: string) => `${location.origin}${location.pathname}#/login?family=${encodeURIComponent(familyName)}&member=${encodeURIComponent(m.email)}${code ? `&code=${code}` : ''}`
 
   async function go() {
     setBusy(true); setMsg('')
     try {
       await refresh(true)
-      const r = await createMemberLogin(m.name, familyKey, pw, Date.now())
+      const r = await createMemberLogin(m.name, familyKey, pw, has ? RESET_TTL : FIRST_TTL)
       rekeyPerson(m.uid, r.uid)
-      if (has) await deleteDoc(doc(db, 'users', m.uid))
+      if (has) { await deleteDoc(doc(db, 'users', m.uid)); await clearResetRequest(m.email) }
       await push()
       if (getState().error) throw new Error(getState().error)
       await refresh(true)
@@ -36,23 +42,25 @@ export function LoginAccess({ m, familyKey, familyName, initialCode }: { m: Memb
   }
 
   return (
-    <Card title="🔐 Family-name login (code)" actions={<button className="ghost" onClick={() => setOpen(o => !o)}>{open ? 'Cancel' : has ? 'New code' : 'Enable'}</button>}>
+    <Card title="🔐 Family-name login" actions={<button className="ghost" onClick={() => setOpen(o => !o)}>{open ? 'Cancel' : has ? (req ? 'Approve reset' : 'Reset PIN') : 'Enable'}</button>}>
       <p className="muted" style={{ marginTop: 0 }}>
-        {has ? `${m.name} can sign in by choosing the family "${familyName}", picking their name and entering their code. No email needed.`
-          : `${m.name} has no login. Enable one so they can sign in by family name + a code you share privately — no email needed.`}
+        {has ? `${m.name} signs in by family "${familyName}", their name and their PIN.`
+          : `${m.name} has no login. Create a one-time code/link — they open it, choose their own PIN, and that's it. No email needed.`}
       </p>
-      {initialCode && <div className="keys">
-        <CopyField label="Login code (shown once — share privately)" value={initialCode} />
-        <CopyField label="Sign-in link for this member" value={link} />
-      </div>}
-      {has && <Authenticator secret={m.uid + ':' + familyKey} />}
-      {has && <p className="muted" style={{ fontSize: '.8rem' }}>Preview: this rotating code is display-only for now — sign-in still uses the fixed login code.</p>}
-      {!initialCode && has && <CopyField label="Sign-in link for this member" value={link} />}
+      {req && <p className="err">🔔 {m.name} requested a PIN reset ({new Date(req).toLocaleString()}). Approve to generate a one-time code.</p>}
+      {has && !initialCode && (left > 0
+        ? <p>One-time code active — <b>{mmss(left)}</b> left. {m.name} hasn't set a PIN yet.</p>
+        : <p className="muted">PIN is set. No active one-time code.</p>)}
+      {initialCode && <>
+        <div className="otp"><span className="otp-code">{initialCode.slice(0, 4)} {initialCode.slice(4)}</span><span className="muted">one-time code · {left > 0 ? `expires in ${mmss(left)}` : 'expired'}</span></div>
+        <div className="keys"><CopyField label="Share this link (signs them in, then they set a PIN)" value={link(initialCode)} /></div>
+        <p className="muted" style={{ fontSize: '.8rem' }}>Shown only now. Share it privately; once they set a PIN it stops working.</p>
+      </>}
       {open && <div className="row" style={{ marginTop: '.75rem' }}>
         <input type="password" placeholder="Admin signup password" value={pw} onChange={e => setPw(e.target.value)} />
-        <button disabled={busy || !pw} onClick={go}>{busy ? 'Working…' : has ? 'Generate new code' : 'Create login & code'}</button>
+        <button disabled={busy || !pw} onClick={go}>{busy ? 'Working…' : has ? 'Generate one-time code' : 'Create login'}</button>
       </div>}
-      {open && has && <p className="muted">The old code stops working. Their data and history stay with them. This saves to the cloud immediately.</p>}
+      {open && has && <p className="muted">Replaces any earlier code or PIN. Valid {RESET_TTL / 60000} minutes. Their data and history stay with them.</p>}
       {msg && <p className="err">{msg}</p>}
     </Card>
   )

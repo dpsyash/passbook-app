@@ -61,6 +61,15 @@ service cloud.firestore {
       allow delete: if isAdminOf(resource.data.familyKey);
     }
 
+    // resetRequests/{id}: a member who forgot their PIN asks the admin for a new one-time code.
+    match /resetRequests/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['familyKey', 'email', 'name', 'at'])
+        && request.resource.data.email is string && request.resource.data.name is string && request.resource.data.name.size() < 100;
+      allow update: if request.resource.data.keys().hasOnly(['familyKey', 'email', 'name', 'at'])
+        && request.resource.data.familyKey == resource.data.familyKey;
+      allow get, list, delete: if isAdminOf(resource.data.familyKey);
+    }
+
     match /families/{fk} {
       allow get: if signedIn();
       allow list: if false;

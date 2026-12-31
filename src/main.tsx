@@ -1,4 +1,5 @@
 import React, { lazy, ReactNode, Suspense, useState } from 'react'
+import { SetPin } from './components/SetPin'
 import ReactDOM from 'react-dom/client'
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { PinGate } from './components/PinLock'
@@ -72,6 +73,7 @@ function Protected({ children }: { children: ReactNode }) {
       }}>{busy ? 'Working…' : 'Continue'}</button>
       <button className="ghost" onClick={logout}>Logout</button></div>
   )
+  if (me.otpUntil) return <SetPin otpUntil={me.otpUntil} />
   return <PinGate>{children}</PinGate>
 }
 

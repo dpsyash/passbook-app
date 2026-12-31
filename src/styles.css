@@ -591,3 +591,6 @@ button.bad, button.ghost.bad { border-color: var(--bad); color: var(--bad); back
 .auth-code { display: flex; align-items: center; gap: 1rem; padding: .75rem 1rem; border: 1px solid var(--line); border-radius: 14px; margin-top: .75rem; }
 .auth-digits { font: 700 2rem/1.1 ui-monospace, Menlo, monospace; letter-spacing: .15em; color: var(--brand); }
 [data-theme='dark'] .auth-digits { color: #a5b4fc; }
+.otp { display: flex; align-items: baseline; gap: 1rem; flex-wrap: wrap; padding: .75rem 1rem; border: 1px dashed var(--brand); border-radius: 14px; margin: .5rem 0; }
+.otp-code { font: 700 2rem/1.1 ui-monospace, Menlo, monospace; letter-spacing: .15em; color: var(--brand); }
+[data-theme='dark'] .otp-code { color: #a5b4fc; }

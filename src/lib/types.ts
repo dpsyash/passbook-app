@@ -1,7 +1,7 @@
 export type TxnType = 'income' | 'expense' | 'investment' | 'bill' | 'emi' | 'transfer' | 'adjustment'
 export type AccountType = 'savings' | 'current' | 'credit_card' | 'loan' | 'investment'
 
-export interface Member { uid: string; name: string; email: string; role: 'admin' | 'member' | 'viewer'; familyKey: string; userKey: string; managed?: boolean; details?: Person }
+export interface Member { uid: string; name: string; email: string; role: 'admin' | 'member' | 'viewer'; familyKey: string; userKey: string; managed?: boolean; details?: Person; otpUntil?: number }
 /** A family member without a login (child, parent…), kept in the shared data. */
 export interface Person {
   id: string; name: string; note?: string

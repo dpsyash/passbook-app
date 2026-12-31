@@ -33,8 +33,8 @@ export const genCode = () => {
 }
 
 /** Creates a Firebase login for a member using a separate app instance, so the admin stays signed in. */
-export async function createMemberLogin(name: string, familyKey: string, signupCode: string, version: number) {
-  const email = `${crypto.randomUUID().slice(0, 8)}-v${version}${DOMAIN}`
+export async function createMemberLogin(name: string, familyKey: string, signupCode: string, ttlMs: number) {
+  const email = `${crypto.randomUUID().slice(0, 12)}${DOMAIN}`
   const code = genCode()
   const app2 = initializeApp(firebaseConfig, 'member-' + Date.now())
   try {
@@ -47,10 +47,24 @@ export async function createMemberLogin(name: string, familyKey: string, signupC
       await cred.user.delete().catch(() => undefined)
       throw new Error('Could not create the login — wrong admin signup password, or Firestore rules not published')
     }
-    await updateDoc(ref, { code: deleteField() })
+    await updateDoc(ref, { code: deleteField(), otpUntil: Date.now() + ttlMs })
     await signOut(a2)
     return { uid: cred.user.uid, email, code }
   } finally {
     await deleteApp(app2).catch(() => undefined)
   }
 }
+
+export const FIRST_TTL = 24 * 3600 * 1000
+export const RESET_TTL = 15 * 60 * 1000
+const reqId = (email: string) => '_' + encodeURIComponent(email).replace(/%/g, '_')
+
+/** Member (not signed in): ask the family admin to approve a PIN reset. */
+export async function requestReset(familyKey: string, email: string, name: string) {
+  await setDoc(doc(db, 'resetRequests', reqId(email)), { familyKey, email, name, at: Date.now() })
+}
+export async function getResetRequest(email: string): Promise<number | null> {
+  const s = await getDoc(doc(db, 'resetRequests', reqId(email))).catch(() => null)
+  return s?.exists() ? (s.data().at as number) : null
+}
+export const clearResetRequest = (email: string) => deleteDoc(doc(db, 'resetRequests', reqId(email))).catch(() => undefined)
