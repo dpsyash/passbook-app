@@ -12,6 +12,33 @@ type Pt = Record<string, number | string>
 const mlabel = (m: string) => new Date(m + '-01T00:00:00').toLocaleString('en-IN', { month: 'short', year: '2-digit' })
 const monthsFrom = (from: string, n: number) => Array.from({ length: n }, (_, i) => addMonths(from.slice(0, 7) + '-01', i).slice(0, 7))
 
+function SeriesChart({ rows, keys, on, tip }: { rows: Pt[]; keys: string[]; on?: number; tip: JSX.Element }) {
+  const [sel, setSel] = useState<string[]>(() => keys.slice(0, on ?? keys.length))
+  const [hi, setHi] = useState<string | null>(null)
+  if (!rows.length) return <p className="muted">Nothing to plot yet.</p>
+  const stat = (k: string) => {
+    const v = rows.map(r => r[k]).filter((x): x is number => typeof x === 'number')
+    const cur = [...rows].reverse().find(r => r.label === mlabel(today().slice(0, 7)) && typeof r[k] === 'number')?.[k] as number | undefined
+    return { last: cur ?? v[v.length - 1] ?? 0, max: v.length ? Math.max(...v) : 0, min: v.length ? Math.min(...v) : 0 }
+  }
+  const tog = (k: string) => setSel(s => s.includes(k) ? s.filter(x => x !== k) : [...s, k])
+  return (<>
+    <div className="chart"><ResponsiveContainer width="100%" height={340}><LineChart data={rows}><CartesianGrid strokeDasharray="3 3" stroke="var(--line)" /><XAxis dataKey="label" fontSize={11} interval="preserveStartEnd" minTickGap={24} /><YAxis tickFormatter={sh} fontSize={11} width={46} />{tip}
+      {keys.map((k, i) => sel.includes(k) && <Line key={k} type="monotone" dataKey={k} stroke={COL[i % COL.length]} strokeWidth={hi === k ? 4 : 2.5} strokeOpacity={hi && hi !== k ? 0.25 : 1} dot={false} connectNulls={false} animationDuration={600} />)}</LineChart></ResponsiveContainer></div>
+    <div className="row" style={{ margin: '8px 0' }}>
+      <button className="ghost" onClick={() => setSel(keys)}>Select all</button>
+      <button className="ghost" onClick={() => setSel([])}>Clear</button>
+      <span className="muted small">{sel.length} of {keys.length} shown</span>
+    </div>
+    <div className="tablewrap"><table className="stbl"><thead><tr><th></th><th>Name</th><th className="num">Now</th><th className="num">Max</th><th className="num">Min</th></tr></thead><tbody>
+      {keys.map((k, i) => { const st = stat(k), on = sel.includes(k); return (
+        <tr key={k} className={on ? 'on' : 'off'} onClick={() => tog(k)} onMouseEnter={() => setHi(k)} onMouseLeave={() => setHi(null)} style={{ cursor: 'pointer' }}>
+          <td><label className="cb-row"><input type="checkbox" checked={on} onChange={() => tog(k)} onClick={e => e.stopPropagation()} /><i style={{ background: COL[i % COL.length] }} /></label></td>
+          <td>{k}</td><td className="num">{inr(st.last)}</td><td className="num">{inr(st.max)}</td><td className="num">{inr(st.min)}</td></tr>) })}
+    </tbody></table></div>
+  </>)
+}
+
 export default function ReportTrends({ from, to }: { from?: string; to?: string }) {
   const { data } = useStore()
   const [mode, setMode] = useState<(typeof MODES)[number]>(MODES[0])
@@ -33,8 +60,8 @@ export default function ReportTrends({ from, to }: { from?: string; to?: string 
       })
       final.set(a.name, Math.abs(rows[rows.length - 1][a.name] as number))
     })
-    const keep = [...final].sort((a, b) => b[1] - a[1]).slice(0, 8).map(x => x[0])
-    return { rows, keys: keep }
+    const keep = [...final].sort((a, b) => b[1] - a[1]).map(x => x[0])
+    return { rows, keys: keep, on: 8 }
   }, [data.accounts, data.txns, span, now, from, to])
 
   const fds = useMemo(() => {
@@ -97,10 +124,7 @@ export default function ReportTrends({ from, to }: { from?: string; to?: string 
   }, [data.emis])
 
   const tip = <Tooltip formatter={(v: number) => inr(Math.round(v))} contentStyle={{ borderRadius: 10, background: 'var(--tipbg, #fff)', color: 'var(--ink)' }} />
-  const lines = (c: { rows: Pt[]; keys: string[] }) => c.rows.length ? (
-    <div className="chart"><ResponsiveContainer width="100%" height={340}><LineChart data={c.rows}><CartesianGrid strokeDasharray="3 3" stroke="var(--line)" /><XAxis dataKey="label" fontSize={11} interval="preserveStartEnd" minTickGap={24} /><YAxis tickFormatter={sh} fontSize={11} width={46} />{tip}<Legend />
-      {c.keys.map((k, i) => <Line key={k} type="monotone" dataKey={k} stroke={COL[i % COL.length]} strokeWidth={2.5} dot={false} connectNulls={false} animationDuration={900} />)}</LineChart></ResponsiveContainer></div>
-  ) : <p className="muted">Nothing to plot yet.</p>
+  const lines = (c: { rows: Pt[]; keys: string[]; on?: number }) => <SeriesChart rows={c.rows} keys={c.keys} on={c.on} tip={tip} />
 
   return (
     <Card title="Trends" actions={
@@ -109,8 +133,8 @@ export default function ReportTrends({ from, to }: { from?: string; to?: string 
         {mode === MODES[0] && !from && <label className="inline">Months<select value={span} onChange={e => setSpan(+e.target.value)}>{[6, 12, 24, 36].map(n => <option key={n} value={n}>{n}</option>)}</select></label>}
       </div>}>
       {(mode === MODES[1] || mode === MODES[2]) && <AssetChips only="deposit" value={kind} onChange={setKind} />}
-      <div key={mode + kind} className="rfade">
-        {mode === MODES[0] && <><p className="muted small">Month-end balance of each account (top 8). Loan accounts are under "By EMI".</p>{lines(accounts)}</>}
+      <div key={mode + kind + (from ?? '') + (to ?? '') + span} className="rfade">
+        {mode === MODES[0] && <><p className="muted small">Month-end balance of each account. Tick rows in the table to add or remove lines. Loan accounts are under "By EMI".</p>{lines(accounts)}</>}
         {mode === MODES[1] && <><p className="muted small">How each FD / RD / deposit grows from start to maturity.</p>{lines(fds)}</>}
         {mode === MODES[2] && <>
           <p className="muted small">Interest you will earn over the next 24 months: spread accrual on deposits plus scheduled payouts not yet received.</p>
