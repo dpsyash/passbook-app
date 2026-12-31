@@ -839,3 +839,13 @@ body { transition: background-color .25s var(--ease), color .25s var(--ease); }
   .scroll table { min-width: 460px; }
   .scroll td select { min-width: 8.5rem; }
 }
+
+/* icon rail: every item shows its name as a flyout on hover / keyboard focus / tap */
+@media (min-width: 861px) and (max-width: 1100px) {
+  .shell .side nav a[data-label]:hover::after, .shell .side nav a[data-label]:focus-visible::after {
+    content: attr(data-label); position: fixed; left: calc(var(--rail-w) + 6px); z-index: 300; white-space: nowrap; pointer-events: none;
+    padding: .4rem .7rem; border-radius: 8px; background: var(--surface2); color: var(--ink); border: 1px solid var(--line); font-size: .85rem; font-weight: 600; box-shadow: 0 8px 24px #0005; animation: fade .15s;
+  }
+  .shell .side { overflow: visible !important; }
+  .shell .side nav { overflow-y: auto; }
+}

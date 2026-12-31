@@ -138,7 +138,7 @@ export function Layout() {
         <div className="brand">{s.family?.name ?? 'Family Passbook'}</div>
         <nav>{groups.map(([g, items]) => (
           <div key={g} className="navgroup"><div className="navhead">{g}</div>
-            {items.map(([to, icon, label]) => <NavLink key={to} to={to} end={to === '/'}><span className="ico">{icon}</span><span className="nl">{label}</span>{to === '/bills' && billCount > 0 && <span className="badge hot">{billCount}</span>}{to === '/accounts' && reqCount > 0 && <span className="badge hot">{reqCount}</span>}</NavLink>)}
+            {items.map(([to, icon, label]) => <NavLink key={to} to={to} end={to === '/'} title={label} data-label={label}><span className="ico">{icon}</span><span className="nl">{label}</span>{to === '/bills' && billCount > 0 && <span className="badge hot">{billCount}</span>}{to === '/accounts' && reqCount > 0 && <span className="badge hot">{reqCount}</span>}</NavLink>)}
           </div>))}</nav>
         <div className="side-tools">
           <span className="muted">Text size</span>
