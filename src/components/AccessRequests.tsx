@@ -13,6 +13,13 @@ const Row = ({ children, actions }: { children: React.ReactNode; actions?: React
     <div className="row between" style={{ flexWrap: 'wrap', gap: '.5rem', padding: '.55rem .7rem', margin: '.35rem 0', border: '1px solid var(--line)', borderRadius: 10, background: 'var(--surface2)' }}><div>{children}</div><div className="row">{actions}</div></div>
 const Empty = ({ t }: { t: string }) => <p className="muted" style={{ textAlign: 'center', padding: '.8rem 0' }}>{t}</p>
 
+/** Only this small piece re-renders every second. */
+const Countdown = ({ exp }: { exp?: number }) => {
+  const [n, setN] = useState(Date.now())
+  useEffect(() => { const t = setInterval(() => setN(Date.now()), 1000); return () => clearInterval(t) }, [])
+  const s = Math.max(0, Math.round(((exp ?? 0) - n) / 1000))
+  return <>{Math.floor(s / 60)}:{String(s % 60).padStart(2, '0')}</>
+}
 const CopyBtn = ({ text }: { text: string }) => { const [ok, setOk] = useState(false); return <button className="ghost" onClick={() => { navigator.clipboard?.writeText(text); setOk(true); setTimeout(() => setOk(false), 1500) }}>{ok ? '✓ Copied' : '⧉ Copy'}</button> }
 
 /** Request → owner notified → owner approves with a one-time code → requester enters it. Syncs through Update / Refresh. */
@@ -28,7 +35,7 @@ export function AccessRequests() {
   const [entry, setEntry] = useState<Record<string, string>>({})
   const [msg, setMsg] = useState('')
   const [now, setNow] = useState(Date.now())
-  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [])
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t) }, [])
   useEffect(() => { if (uid) purgeOld(getState().data, uid, admin) }, [uid, admin])
 
   const name = (id: string) => members.find(m => m.uid === id)?.name ?? '—'
@@ -43,7 +50,6 @@ export function AccessRequests() {
   const ready = mine.filter(r => r.status === 'approved' && (r.exp ?? 0) >= now)
   const hist = reqs.filter(r => r.status !== 'pending' && (admin || r.owner === uid || r.requester === uid)).sort((a, b) => b.at - a.at)
   const waiting = inbox.filter(r => r.status === 'pending').length
-  const left = (exp?: number) => { const s = Math.max(0, Math.round(((exp ?? 0) - now) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
   const run = async (fn: () => Promise<unknown>) => { setMsg(''); try { await fn() } catch (e) { setMsg((e as Error).message) } }
   const cur: Tab | null = tab ?? (waiting ? 'inbox' : ready.length ? 'mine' : null)
   const urgent = waiting + ready.length
@@ -66,7 +72,7 @@ export function AccessRequests() {
             <b>{name(r.requester)}</b> → {accName(r.accountId)}
             <div className="muted">“{r.reason || 'no reason'}” · {when(r.at)}</div>
             {r.status === 'approved' && <div>{code(r)
-              ? <>Code <b className="otp-code">{code(r)}</b> <CopyBtn text={code(r)!} /> <span className="muted">· {(r.exp ?? 0) >= now ? `valid ${left(r.exp)}` : 'expired — use ↻ New code'} · press Update, then tell {name(r.requester)}</span></>
+              ? <>Code <b className="otp-code">{code(r)}</b> <CopyBtn text={code(r)!} /> <span className="muted">· {(r.exp ?? 0) >= now ? <>valid <Countdown exp={r.exp} /></> : 'expired — use ↻ New code'} · press Update, then tell {name(r.requester)}</span></>
               : <span className="muted">Code not on this device — use ↻ New code</span>}</div>}
           </Row>)))}
 
@@ -75,7 +81,7 @@ export function AccessRequests() {
             <input style={{ width: 120 }} inputMode="numeric" placeholder="6-digit code" value={entry[r.id] ?? ''} onChange={e => setEntry(x => ({ ...x, [r.id]: e.target.value.replace(/\D/g, '').slice(0, 6) }))} />
             <button disabled={(entry[r.id] ?? '').length !== 6} onClick={() => run(async () => { await redeem(r, entry[r.id]); setMsg('Unlocked for this session — press Update to record it.') })}>Unlock</button></> : undefined}>
             <b>{accName(r.accountId)}</b> · {name(r.owner)}
-            <div className="muted">{STATUS[r.status === 'approved' && (r.exp ?? 0) < now ? 'pending' : r.status]}{r.status === 'approved' && (r.exp ?? 0) >= now ? ` · code expires in ${left(r.exp)}` : r.status === 'approved' ? ' · code expired, ask again' : ''} · {when(r.at)}</div>
+            <div className="muted">{STATUS[r.status === 'approved' && (r.exp ?? 0) < now ? 'pending' : r.status]}{r.status === 'approved' && (r.exp ?? 0) >= now ? <> · code expires in <Countdown exp={r.exp} /></> : r.status === 'approved' ? ' · code expired, ask again' : ''} · {when(r.at)}</div>
           </Row>)))}
 
         {cur === 'new' && <div style={{ maxWidth: 520 }}>
