@@ -9,11 +9,18 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 20, cache: npm }
-      - run: npm ci --no-audit --no-fund --prefer-offline
+      - name: Install (retry on flaky npm)
+        run: |
+          for i in 1 2 3; do
+            timeout 180 npm ci --no-audit --no-fund && exit 0
+            echo "npm ci failed (attempt $i), retrying"; rm -rf node_modules; npm cache clean --force
+          done
+          exit 1
       - run: npm run build
         env:
           VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
