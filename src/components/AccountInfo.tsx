@@ -1,15 +1,15 @@
 import { useState } from 'react'
 import { backfillEmi, withRevision, loanOutstanding, newId, prepayLoan, upsert, useAccess, useStore } from '../lib/store'
 import type { Account, Emi } from '../lib/types'
-import { addMonths, byTxnDate, daysUntil, dueAt, emiFor, inr, monthInterest, monthsToClear, nextDueOf, today } from '../lib/utils'
+import { accLabel, addMonths, byTxnDate, daysUntil, dueAt, emiFor, inr, monthInterest, monthsToClear, nextDueOf, today } from '../lib/utils'
 
 /** Loan view: outstanding, this month's interest, interest paid, payoff date and a part-payment simulator. */
 export function LoanPanel({ loan }: { loan: Account }) {
   const { data } = useStore()
   const can = useAccess()
   const emi = data.emis.find(e => e.loanAccountId === loan.id && (e.status ?? 'active') !== 'closed') ?? data.emis.find(e => e.loanAccountId === loan.id)
-  const pays = data.accounts.filter(a => (a.type === 'savings' || a.type === 'current') && !a.closedOn && a.userId === loan.userId)
-  const [amt, setAmt] = useState(''), [from, setFrom] = useState(emi?.accountId ?? ''), [mode, setMode] = useState<'tenure' | 'emi'>('tenure')
+  const pays = data.accounts.filter(a => (a.type === 'savings' || a.type === 'current') && !a.closedOn && a.userId === loan.userId).sort((x, y) => Number(y.bankId === loan.bankId) - Number(x.bankId === loan.bankId) || (x.bankId < y.bankId ? -1 : 1))
+  const [amt, setAmt] = useState(''), [from, setFrom] = useState(pays.find(p => p.bankId === loan.bankId)?.id ?? emi?.accountId ?? ''), [mode, setMode] = useState<'tenure' | 'emi'>('tenure')
 
   const out = loanOutstanding(loan.id)
   const rate = loan.rate ?? emi?.rate ?? 0
@@ -80,7 +80,7 @@ export function LoanPanel({ loan }: { loan: Account }) {
           }}>Create EMI schedule</button></div>
         </div>) })()}
       {emi && can(loan.id) === 'edit' && <ReviseEmi emi={emi} out={out} rate={rate} />}
-      {can(loan.id) === 'edit' && out > 0 && <PastPayments loanId={loan.id} out={out} pays={pays} />}
+      {can(loan.id) === 'edit' && out > 0 && <PastPayments loan={loan} out={out} pays={pays} />}
       {emi && <History emi={emi} />}
       {emi && <Schedule loan={loan} emi={emi} out={out} rate={rate} />}
       {can(loan.id) === 'edit' && out > 0 && (
@@ -88,7 +88,7 @@ export function LoanPanel({ loan }: { loan: Account }) {
           <summary><b>💸 Part-payment / prepayment — what happens?</b></summary>
           <div className="row" style={{ margin: '.5rem 0' }}>
             <input type="number" min="1" max={out} placeholder="Part-payment ₹" value={amt} onChange={e => setAmt(e.target.value)} style={{ width: 150 }} />
-            <select value={from} onChange={e => setFrom(e.target.value)}><option value="">Pay from…</option>{pays.map(p => <option key={p.id} value={p.id}>{p.name} ({inr(data.txns.reduce((s, t) => (t.accountId === p.id ? s + (t.direction === 'in' ? t.amount : -t.amount) : s), p.opening))})</option>)}</select>
+            <select value={from} onChange={e => setFrom(e.target.value)}><option value="">Pay from…</option>{pays.map(p => <option key={p.id} value={p.id}>{accLabel(p, data.banks)} ({inr(data.txns.reduce((s, t) => (t.accountId === p.id ? s + (t.direction === 'in' ? t.amount : -t.amount) : s), p.opening))})</option>)}</select>
           </div>
           {a > out && <p className="bad">More than the outstanding principal.</p>}
           {sa && sb && <>
@@ -222,9 +222,10 @@ function History({ emi }: { emi: Emi }) {
 }
 
 /** Back-fill part-payments made earlier: each one is dated, reduces the loan, and optionally debits the account it came from. */
-function PastPayments({ loanId, out, pays }: { loanId: string; out: number; pays: { id: string; name: string }[] }) {
+function PastPayments({ loan, out, pays }: { loan: Account; out: number; pays: Account[] }) {
   const { data } = useStore()
-  const [date, setDate] = useState(today()), [amt, setAmt] = useState(''), [from, setFrom] = useState(''), [mode, setMode] = useState<'none' | 'tenure' | 'emi'>('none')
+  const loanId = loan.id
+  const [date, setDate] = useState(today()), [amt, setAmt] = useState(''), [from, setFrom] = useState(pays.find(p => p.bankId === loan.bankId)?.id ?? ''), [mode, setMode] = useState<'none' | 'tenure' | 'emi'>('none')
   const done = data.txns.filter(t => t.accountId === loanId && t.tags?.includes('prepayment')).sort((x, y) => (x.date < y.date ? -1 : 1))
   const a = Number(amt)
   return <details open={done.length > 0}>
@@ -233,7 +234,7 @@ function PastPayments({ loanId, out, pays }: { loanId: string; out: number; pays
     <div className="row" style={{ flexWrap: 'wrap', gap: '.4rem' }}>
       <input type="date" max={today()} value={date} onChange={e => setDate(e.target.value)} />
       <input type="number" min="1" max={out} placeholder="Amount ₹" value={amt} onChange={e => setAmt(e.target.value)} style={{ width: 130 }} />
-      <select value={from} onChange={e => setFrom(e.target.value)}><option value="">Paid outside this app</option>{pays.map(p => <option key={p.id} value={p.id}>From {p.name}</option>)}</select>
+      <select value={from} onChange={e => setFrom(e.target.value)}><option value="">Paid outside this app</option>{pays.map(p => <option key={p.id} value={p.id}>From {accLabel(p, data.banks)}</option>)}</select>
       <select value={mode} onChange={e => setMode(e.target.value as 'none' | 'tenure' | 'emi')}>
         <option value="none">Just record (don't touch EMI/tenure)</option><option value="tenure">Keep EMI, shorten tenure</option><option value="emi">Keep tenure, lower EMI</option></select>
       <button disabled={!(a > 0) || a > out || !date} onClick={() => { if (prepayLoan(loanId, from, a, date, from || mode !== 'none' ? mode : 'none')) setAmt('') }}>＋ Add</button>
