@@ -203,7 +203,7 @@ export default function Accounts() {
                   if (!accs.length) return null
                   return (
                     <details key={b.id} open className="tree sub bank" style={{ '--bc': hue(b.id) } as React.CSSProperties}>
-                      <summary><span className="bank-badge">{b.name.trim().slice(0, 2).toUpperCase()}</span> <button className="link" onClick={e => { e.preventDefault(); setBankSel(b.id) }}><b>{b.name}</b></button> <span className="muted">{accs.length}</span> <span className="t-sum">{inr(net(accs))}</span>
+                      <summary><span className="bank-badge" style={{ cursor: 'pointer' }} onClick={e => { e.preventDefault(); setBankSel(b.id) }}>{b.name.trim().slice(0, 2).toUpperCase()}</span> <button className="link" onClick={e => { e.preventDefault(); setBankSel(b.id) }}><b>{b.name}</b></button> <span className="muted">{accs.length}</span> <span className="t-sum">{inr(net(accs))}</span>
                         <button className="link" onClick={e => { e.preventDefault(); openForm(undefined, { userId: m.uid, bankId: b.id }) }}>＋ add here</button></summary>
                       {accs.map(x => <AccRow key={x.id} x={x} />)}
                     </details>)
