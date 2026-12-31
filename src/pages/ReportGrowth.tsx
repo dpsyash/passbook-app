@@ -1,3 +1,4 @@
+import MemberPicker from '../components/MemberPicker'
 import { useMemo, useState } from 'react'
 import { Area, AreaChart, Line, LineChart, Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Card } from '../components/ui'
@@ -26,7 +27,9 @@ export default function ReportGrowth() {
   const baseInv = useMemo(() => mine(data.investments).filter(i => (i.status ?? 'active') === 'active' && (!kind.length || kind.includes(i.instrument))), [data.investments, who, kind])
   const baseDeps = useMemo(() => mine(data.deposits).filter(d => (d.status ?? 'active') === 'active' && (!kind.length || kind.includes(d.kind))), [data.deposits, who, kind])
   const inv = useMemo(() => baseInv.filter(i => !off.includes(i.id)), [baseInv, off])
+  const [dSel, setDSel] = useState<string[] | null>(null)
   const deps = useMemo(() => baseDeps.filter(d => !off.includes(d.id)), [baseDeps, off])
+  const depsShown = useMemo(() => deps.filter(d => !dSel || dSel.includes(d.id)), [deps, dSel])
   const tog = (id: string) => setOff(o => o.includes(id) ? o.filter(x => x !== id) : [...o, id])
   const allRows = [...baseInv.map(i => ({ id: i.id, name: i.name, type: i.instrument, val: i.current, note: `${(i.invested ? (i.current / i.invested - 1) * 100 : 0).toFixed(1)}%` })), ...baseDeps.map(d => ({ id: d.id, name: d.name, type: d.kind, val: d.maturityAmount, note: `${d.rate}%` }))]
 
@@ -58,23 +61,20 @@ export default function ReportGrowth() {
 
   // deposits: interest earned growth over remaining term
   const depGrowth = useMemo(() => {
-    const rows: { year: string; Principal: number; Interest: number }[] = []
     const now = Date.parse(today())
-    for (let y = 0; y <= 10; y++) {
-      const t = now + y * 365.25 * 864e5
-      let p = 0, tot = 0
-      deps.forEach(d => {
-        const s = Date.parse(d.startDate), e = Date.parse(d.maturityDate)
-        if (t < s) return
-        const frac = Math.min(1, (t - s) / Math.max(1, e - s))
-        const base = d.kind === 'RD' ? d.monthly * (d.tenure ?? 0) : d.principal
-        p += base
-        tot += base + (d.maturityAmount - base) * frac
-      })
-      rows.push({ year: y === 0 ? 'Now' : `+${y}y`, Principal: Math.round(p), Interest: Math.max(0, Math.round(tot - p)) })
+    const earned = (d: (typeof depsShown)[number], t: number) => {
+      const st = Date.parse(d.startDate), e = Date.parse(d.maturityDate)
+      if (t < st) return 0
+      const base = d.kind === 'RD' ? d.monthly * (d.tenure ?? 0) : d.principal
+      return Math.max(0, (d.maturityAmount - base) * Math.min(1, (t - st) / Math.max(1, e - st)))
     }
-    return rows
-  }, [deps])
+    return Array.from({ length: 10 }, (_, i) => {
+      const t0 = now + i * 365.25 * 864e5, t1 = now + (i + 1) * 365.25 * 864e5
+      const row: Record<string, number | string> = { year: new Date(t1).getFullYear() }
+      depsShown.forEach(d => { row[d.id] = Math.round(Math.max(0, earned(d, t1) - earned(d, t0))) })
+      return row
+    })
+  }, [depsShown])
 
   const pie = byType.map(r => ({ name: r.name, value: r.current }))
   const empty = !inv.length && !deps.length
@@ -146,10 +146,12 @@ export default function ReportGrowth() {
           <Area type="monotone" dataKey="Invested" name="Money put in" stroke="#64748b" fill="transparent" /></AreaChart>}</ResponsiveContainer></div>
       </Card>}
 
-      {!!deps.length && <Card title="🏛️ Deposit interest, year by year">
-        <div className="chart"><ResponsiveContainer width="100%" height={240}><AreaChart data={depGrowth}><CartesianGrid strokeDasharray="3 3" stroke="var(--line)" /><XAxis dataKey="year" fontSize={11} /><YAxis tickFormatter={sh} fontSize={11} width={44} />{tip}<Legend />
-          <Area type="monotone" dataKey="Principal" stackId="1" stroke="#64748b" fill="#64748b55" /><Area type="monotone" dataKey="Interest" stackId="1" stroke="#10b981" fill="#10b98188" /></AreaChart></ResponsiveContainer></div>
-        <ol className="topl">{deps.map(d => <li key={d.id}><span><b>{d.name}</b><small>{d.kind} · {d.rate}% · matures {d.maturityDate}</small></span><em>{inr(d.maturityAmount)}</em></li>)}</ol>
+      {!!deps.length && <Card title="🏛️ Deposit interest, year by year" actions={<MemberPicker noun="deposits" icon="🏛️" people={deps.map(d => ({ uid: d.id, name: `${d.name} (${d.kind})` }))} value={dSel} onChange={setDSel} />}>
+        <p className="muted small">Interest each deposit earns in every calendar year, stacked. Pick which deposits to include from the dropdown.</p>
+        <div className="chart"><ResponsiveContainer width="100%" height={280}><BarChart data={depGrowth}><CartesianGrid strokeDasharray="3 3" stroke="var(--line)" /><XAxis dataKey="year" fontSize={11} /><YAxis tickFormatter={sh} fontSize={11} width={44} />
+          <Tooltip formatter={(v: number, k: string) => [inr(v), depsShown.find(d => d.id === k)?.name ?? k]} contentStyle={{ borderRadius: 10, background: 'var(--tipbg, #fff)', color: 'var(--ink)' }} />
+          {depsShown.map((d, i) => <Bar key={d.id} dataKey={d.id} name={d.name} stackId="i" fill={['#4f46e5', '#10b981', '#f59e0b', '#ec4899', '#06b6d4', '#8b5cf6', '#ef4444', '#84cc16'][i % 8]} radius={i === depsShown.length - 1 ? [5, 5, 0, 0] : 0} />)}</BarChart></ResponsiveContainer></div>
+        <ol className="topl">{depsShown.map(d => <li key={d.id}><span><b>{d.name}</b><small>{d.kind} · {d.rate}% · matures {d.maturityDate}</small></span><em>{inr(d.maturityAmount)}</em></li>)}</ol>
       </Card>}
     </>
   )
