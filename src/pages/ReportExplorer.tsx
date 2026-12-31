@@ -64,15 +64,16 @@ export default function ReportExplorer() {
       <Card title="Filters"><FilterBar f={f} set={setF} /></Card>
       <Card title="Report" actions={
         <div className="row">
+          <label className="inline">Chart type
+            <select value={kind} onChange={e => setKind(e.target.value as typeof kind)}>{CHARTS.map(c => <option key={c} value={c}>{ICON[c]} {c}</option>)}</select>
+          </label>
           <label className="inline">Group by
             <select value={dim} onChange={e => setDim(e.target.value as typeof dim)}>{DIMS.map(d => <option key={d}>{d}</option>)}</select>
           </label>
           <button className="ghost" onClick={() => downloadCsv(`report-by-${dim}.csv`, [[dim, 'Incoming', 'Outgoing', 'Net', 'Count'], ...rows.map(r => [r.key, r.incoming, r.outgoing, r.incoming - r.outgoing, r.count])])}>Export CSV</button>
         </div>}>
         {rows.length > 0 && <>
-          <label className="inline" style={{ marginBottom: '.6rem' }}>Chart type
-            <select value={kind} onChange={e => setKind(e.target.value as typeof kind)}>{CHARTS.map(c => <option key={c} value={c}>{ICON[c]} {c}</option>)}</select>
-          </label>
+          
           <div key={kind + dim} className="rfade"><ResponsiveContainer width="100%" height={300}>{chart(kind, rows)}</ResponsiveContainer></div>
         </>}
         <div className="scroll"><table>
