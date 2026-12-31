@@ -62,7 +62,9 @@ export function AccessRequests() {
             <button className="ghost bad" onClick={() => deny(r)}>Deny</button></> : <><button className="ghost" onClick={() => run(async () => { const c = await approve(r); setCodes(x => ({ ...x, [r.id]: c })) })}>↻ New code</button><button className="ghost bad" onClick={() => revoke(r)}>Cancel</button></>}>
             <b>{name(r.requester)}</b> → {accName(r.accountId)}
             <div className="muted">“{r.reason || 'no reason'}” · {when(r.at)}</div>
-            {r.status === 'approved' && <div>Code <b className="otp-code">{code(r) ?? '(not on this device — use ↻ New code)'}</b> <span className="muted">· {(r.exp ?? 0) >= now ? `valid ${left(r.exp)}` : 'expired — use ↻ New code'} · press Update, then tell {name(r.requester)}</span></div>}
+            {r.status === 'approved' && <div>{code(r)
+              ? <>Code <b className="otp-code">{code(r)}</b> <span className="muted">· {(r.exp ?? 0) >= now ? `valid ${left(r.exp)}` : 'expired — use ↻ New code'} · press Update, then tell {name(r.requester)}</span></>
+              : <span className="muted">Code not on this device — use ↻ New code</span>}</div>}
           </Row>)))}
 
         {cur === 'mine' && (mine.length === 0 ? <Empty t="You have no open requests." /> : mine.map(r => (
