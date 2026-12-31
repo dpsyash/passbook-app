@@ -228,9 +228,8 @@ export default function Accounts() {
             <input value={bank} onChange={e => setBank(e.target.value)} placeholder="New bank (HDFC, SBI…)" />
             <button>Add bank</button>
           </form>
-          <div className="scroll"><table>
-            <thead><tr><th>Bank</th><th>Accounts</th><th>People</th><th>FD / RD / schemes</th><th>Investments</th><th className="num">Accounts net</th><th className="num">Total incl. deposits</th><th /></tr></thead>
-            <tbody>{data.banks.map(b => {
+          <div className="bank-grid">
+            {data.banks.map(b => {
               const accs = data.accounts.filter(x => x.bankId === b.id)
               const ids = new Set(accs.map(x => x.id))
               const deps = data.deposits.filter(d => (d.bankId === b.id || (d.accountId && ids.has(d.accountId))) && (d.status ?? 'active') === 'active')
@@ -239,25 +238,32 @@ export default function Accounts() {
               const invVal = invs.reduce((t, i) => t + i.current, 0)
               const kinds = ['FD', 'RD', 'PPF', 'Savings scheme', 'Other'].map(k => [k, deps.filter(d => d.kind === k).length] as const).filter(([, n]) => n).map(([k, n]) => `${n} ${k}`).join(' · ')
               const ed = edBank?.id === b.id
+              const tot = net(accs) + depVal + invVal
+              const peopleNames = [...new Set(accs.map(x => nameOf.user(members, x.userId)))].join(', ')
               return (
-                <tr key={b.id} className={`clickable ${bankSel === b.id ? 'sel' : ''}`} onClick={() => setBankSel(b.id)}>
-                  <td>{ed ? <input value={edBank!.name} onChange={e => setEdBank({ id: b.id, name: e.target.value })} autoFocus /> : <b>{b.name}</b>}{b.closed && <span className="chip bad">closed</span>}</td>
-                  <td>{accs.filter(x => !x.closedOn).length} active{accs.some(x => x.closedOn) ? ` · ${accs.filter(x => x.closedOn).length} closed` : ''}</td><td>{[...new Set(accs.map(x => nameOf.user(members, x.userId)))].join(', ') || '—'}</td>
-                  <td>{deps.length ? <>{kinds} <span className="muted">· {inr(depVal)}</span></> : '—'}</td>
-                  <td>{invs.length ? <>{invs.length} <span className="muted">· {inr(invVal)}</span></> : '—'}</td>
-                  <td className="num">{inr(net(accs))}</td>
-                  <td className="num"><b>{inr(net(accs) + depVal + invVal)}</b></td>
-                  <td className="row" onClick={e => e.stopPropagation()}>
+                <div key={b.id} className={`bank-card ${bankSel === b.id ? 'sel' : ''}`} style={{ '--bc': hue(b.id) } as React.CSSProperties} onClick={() => !ed && setBankSel(b.id)}>
+                  <div className="bc-head">
+                    <span className="bank-badge">{b.name.trim().slice(0, 2).toUpperCase()}</span>
+                    <div className="bc-name" onClick={e => ed && e.stopPropagation()}>{ed ? <input value={edBank!.name} onChange={e => setEdBank({ id: b.id, name: e.target.value })} autoFocus /> : <b>{b.name}</b>}{b.closed && <span className="chip bad">closed</span>}
+                      <div className="muted">{accs.filter(x => !x.closedOn).length} active{accs.some(x => x.closedOn) ? ` · ${accs.filter(x => x.closedOn).length} closed` : ''}{peopleNames ? ` · ${peopleNames}` : ''}</div></div>
+                    <div className="bc-total"><small>Total</small><b>{inr(tot)}</b></div>
+                  </div>
+                  <div className="bc-stats">
+                    <div><small>Accounts net</small><b>{inr(net(accs))}</b></div>
+                    <div><small>📈 Deposits</small><b>{deps.length ? inr(depVal) : '—'}</b>{deps.length > 0 && <span className="muted">{kinds}</span>}</div>
+                    <div><small>Investments</small><b>{invs.length ? inr(invVal) : '—'}</b>{invs.length > 0 && <span className="muted">{invs.length} held</span>}</div>
+                  </div>
+                  <div className="bc-actions row" onClick={e => e.stopPropagation()}>
                     {ed ? <><button className="link" onClick={() => { const n = edBank!.name.trim(); if (!n) return; if (data.banks.some(z => z.id !== b.id && z.name.toLowerCase() === n.toLowerCase())) { alert('That bank already exists.'); return } upsert('banks', { ...b, name: n }); setEdBank(null) }}>Save</button><button className="link" onClick={() => setEdBank(null)}>Cancel</button></>
                       : <><button className="link" onClick={() => setEdBank(b)}>Rename</button>
                         <button className="link" onClick={() => openForm(undefined, { bankId: b.id })}>＋ Account</button>
                         {b.closed ? <button className="link" onClick={() => upsert('banks', { ...b, closed: false })}>Reopen</button>
                           : <button className="link bad" onClick={() => accs.some(x => !x.closedOn) || deps.length || invs.length ? alert('This bank still has active accounts, deposits or investments — close them first.') : window.confirm(`Close ${b.name}? Its closed accounts and history stay.`) && upsert('banks', { ...b, closed: true })}>Close</button>}
                         {!accs.length && !deps.length && isAdmin() && <button className="link bad" onClick={() => window.confirm(`Delete ${b.name}?`) && remove('banks', b.id)}>Delete</button>}</>}
-                  </td>
-                </tr>)
-            })}</tbody>
-          </table></div>
+                  </div>
+                </div>)
+            })}
+          </div>
           {!data.banks.length && <p className="muted">No banks yet.</p>}
         </Card>)}
       {tab === 'accounts' && (
