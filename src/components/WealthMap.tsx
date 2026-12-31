@@ -106,7 +106,7 @@ export default function WealthMap() {
           {areas.map(a => <path key={a.c} d={a.d} fill={LAYERS[a.c]} opacity={.8} />)}
           {pts.map((p, k) => k % Math.max(1, Math.ceil(horizon / 8)) === 0 && <text key={k} x={X(k)} y={H - 5} fontSize={9} textAnchor="middle" fill="#64748b">{p.d.slice(0, 7)}</text>)}
           {pts.map((_, k) => <rect key={k} x={X(k) - (W / horizon) / 2} y={0} width={W / horizon} height={H} fill="transparent" onMouseEnter={() => setHov(k)} />)}
-          {hov !== null && <><line x1={X(hov)} x2={X(hov)} y1={10} y2={H - 20} stroke="#0f172a" strokeDasharray="3" /><text x={Math.min(X(hov), W - 120)} y={14} fontSize={10} fontWeight={700}>{pts[hov].d.slice(0, 7)} · {inr(Math.round(pts[hov].tot))}</text></>}
+          {hov !== null && <><line x1={X(hov)} x2={X(hov)} y1={10} y2={H - 20} stroke="var(--ink)" strokeDasharray="3" /><text x={Math.min(X(hov), W - 120)} y={14} fontSize={10} fontWeight={700} fill="var(--ink)">{pts[hov].d.slice(0, 7)} · {inr(Math.round(pts[hov].tot))}</text></>}
         </svg>
         <div className="row" style={{ gap: '1rem', fontSize: '.85rem' }}>
           {Object.entries(LAYERS).map(([k, c]) => <span key={k}><span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 3, background: c, marginRight: 6 }} />{k} {hov !== null ? <b>{inr(Math.round(pts[hov].by[k]))}</b> : <b>{inr(Math.round(pts[pts.length - 1].by[k]))}</b>}</span>)}
