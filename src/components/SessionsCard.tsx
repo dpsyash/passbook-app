@@ -26,7 +26,7 @@ export function SessionsCard({ uid, name, mine }: { uid: string; name: string; m
   }
 
   return (
-    <Card title="📱 Active sessions" actions={rows.length > (mine ? 1 : 0) ? <button className="ghost" disabled={!!busy} onClick={endOthers}>{mine ? 'Sign out other devices' : 'Sign out all devices'}</button> : undefined}>
+    <Card title={`📱 ${mine ? 'My' : name + "'s"} sessions`} actions={rows.length > (mine ? 1 : 0) ? <button className="ghost" disabled={!!busy} onClick={endOthers}>{mine ? 'Sign out other devices' : 'Sign out all devices'}</button> : undefined}>
       <p className="muted" style={{ marginTop: 0 }}>Devices signed in as {mine ? 'you' : name}. Ending a session signs that device out within a few seconds.</p>
       {list === null && !err && <p className="muted">Loading…</p>}
       {list && !rows.length && <p className="muted">No tracked sessions yet — they appear after the next sign-in.</p>}

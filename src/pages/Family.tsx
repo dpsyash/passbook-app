@@ -1,3 +1,4 @@
+import { SessionsCard } from '../components/SessionsCard'
 import { useRef, useState } from 'react'
 import { CopyField, DangerAction, DangerZone } from '../components/Danger'
 import { useNavigate } from 'react-router-dom'
@@ -14,8 +15,8 @@ import type { FamilyChoice } from '../lib/auth'
 import { db } from '../lib/firebase'
 import { deleteDoc, doc, updateDoc } from 'firebase/firestore/lite'
 
-type FTab = 'family' | 'add' | 'history' | 'storage' | 'advanced'
-const META: Record<FTab, [string, string]> = { family: ['🏠', 'Family details'], history: ['🕘', 'Logins & history'], add: ['➕', 'Add members'], storage: ['💾', 'Storage & settings'], advanced: ['🧰', 'Advanced options'] }
+type FTab = 'family' | 'add' | 'history' | 'sessions' | 'storage' | 'advanced'
+const META: Record<FTab, [string, string]> = { family: ['🏠', 'Family details'], history: ['🕘', 'Logins & history'], sessions: ['📱', 'Active sessions'], add: ['➕', 'Add members'], storage: ['💾', 'Storage & settings'], advanced: ['🧰', 'Advanced options'] }
 
 export default function Family() {
   const nav = useNavigate()
@@ -124,7 +125,7 @@ export default function Family() {
       {tab === null && <>
         {membersCard}
         <div className="set-list">
-          {([['family', '🏠', 'Family details', 'Name, family key, your user key', true], ['add', '➕', 'Add members', 'Invite link, members without a login', true], ['history', '🕘', 'Logins & history', 'Who signed in, what was updated', true], ['storage', '💾', 'Storage & settings', 'Backup, restore, sync info', admin], ['advanced', '🧰', 'Advanced options', 'Erase data, switch or delete family', admin]] as [FTab, string, string, string, boolean][])
+          {([['family', '🏠', 'Family details', 'Name, family key, your user key', true], ['add', '➕', 'Add members', 'Invite link, members without a login', true], ['history', '🕘', 'Logins & history', 'Who signed in, what was updated', true], ['sessions', '📱', 'Active sessions', 'Every signed-in device; end any session', admin], ['storage', '💾', 'Storage & settings', 'Backup, restore, sync info', admin], ['advanced', '🧰', 'Advanced options', 'Erase data, switch or delete family', admin]] as [FTab, string, string, string, boolean][])
             .filter(r => r[4]).map(([k, icon, label, sub]) => <button key={k} className="set-row" onClick={() => (k === 'history' ? nav('/history') : setTab(k))}><span className="set-ico">{icon}</span><span className="set-t"><b>{label}</b><small>{sub}</small></span><span className="set-go">›</span></button>)}
         </div>
       </>}
@@ -155,6 +156,10 @@ export default function Family() {
 
 {membersCard}
       </>}
+      {tab === 'sessions' && admin && <>
+        {members.filter(x => !x.managed).map(x => <SessionsCard key={x.uid} uid={x.uid} name={x.name} mine={x.uid === me?.uid} />)}
+      </>}
+
       {tab === 'storage' && <>
       {admin && <Card title="Backup & restore">
         <p className="muted" style={{ marginTop: 0 }}>Download every document (accounts, transactions, EMIs, investments, settings, history) as one JSON file. Keep it somewhere safe — it is not encrypted.</p>
