@@ -79,6 +79,7 @@ export default function Salary({ uid }: { uid?: string } = {}) {
   return (
     <>
       <Card title={uid ? 'Income & wages' : 'Salary, EPF & NPS'} actions={uid ? undefined : picker}>
+        <p className="muted small" style={{ margin: '0 0 8px' }}>🔒 Private: payroll, EPF and NPS are visible only to the owner, admins, and members the owner shares with or lets monitor (Privacy). Only the owner or an admin can change them.</p>
         <div className="tabs">{TABS.map(x => <button key={x} className={tab === x ? 'on' : ''} onClick={() => setTab(x)}>{x}</button>)}</div>
         {tab === TABS[0] && Slips()}
         {tab === TABS[1] && Reimb()}
