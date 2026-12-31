@@ -7,7 +7,7 @@ import Worth from '../components/Worth'
 import { useAuth } from '../lib/auth'
 import { loansUnder, loanHasParent } from '../lib/utils'
 import { checkIntegrity } from '../lib/integrity'
-import { setShowArchived, adjustBalance, backfillEmi, withRevision, handover, newId, repairData, linkDepositsToSavings, orphanDeposits, remove, setSharing, upsert, upsertTxn, useAccess, useStore, isAdmin, unlockOf } from '../lib/store'
+import { getState, setShowArchived, adjustBalance, backfillEmi, withRevision, handover, newId, repairData, linkDepositsToSavings, orphanDeposits, remove, setSharing, upsert, upsertTxn, useAccess, useStore, isAdmin, unlockOf } from '../lib/store'
 import { AccessRequests } from '../components/AccessRequests'
 import { Access, Account, ACCOUNT_TYPES, Emi } from '../lib/types'
 import { accLabel, addMonths, balances, byTxnDate, emiFor, monthsToClear, monthInterest, nextDueOf, monthsDiff, inr, nameOf, today } from '../lib/utils'
@@ -50,6 +50,10 @@ export default function Accounts() {
     const old = data.accounts.find(x => x.id === a.id)
     const next = { ...a, bankId: a.bankId || data.banks[0]?.id || '' }
     const isNew = !old
+    if (next.type === 'savings' && (isNew || old.bankId !== next.bankId || old.userId !== next.userId || old.type !== next.type)) {
+      const dup = getState().data.accounts.find(x => x.id !== next.id && x.type === 'savings' && x.bankId === next.bankId && x.userId === next.userId && !x.closedOn && !x.archivedOn)
+      if (dup) { alert(`${nameOf.user(members, next.userId)} already has a savings account in ${nameOf.bank(data.banks, next.bankId)}: "${dup.name}"${dup.last4 ? ' ••' + dup.last4 : ''}. Use that one instead of creating another.`); return }
+    }
     const label = { savings: 'Savings', current: 'Current', credit_card: 'Credit card', loan: 'Loan', investment: 'Investment' }[next.type]
     if (!next.name.trim()) {
       const base = `${label}${next.last4 ? ' ••' + next.last4 : ''}`
