@@ -1058,3 +1058,6 @@ button, .btn { max-width: 100%; }
 .fbtn { transition: background .25s, color .25s, border-color .25s; } .fbtn.on { background: var(--brand) !important; color: #fff !important; border-color: transparent; } .fbtn.has:not(.on) { border-color: var(--brand); color: var(--brand); animation: fpulse 1.8s ease 2; }
 @keyframes fpulse { 50% { box-shadow: 0 0 0 5px rgba(79,70,229,.3); } }
 @media (prefers-reduced-motion: reduce) { .filters.open > label, .fbtn { animation: none !important; } }
+.sliders { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .8rem; margin: .6rem 0; } .sliders label { display: grid; gap: .3rem; font-size: .8rem; color: var(--muted); } .sliders b { color: var(--ink); } .sliders input { padding: 0; accent-color: var(--brand); }
+.presets { display: flex; gap: .4rem; flex-wrap: wrap; } .presets .ghost.on { background: var(--brand); color: #fff; }
+.topl em.in { color: var(--good); } .topl em.out { color: var(--bad); }

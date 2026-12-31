@@ -5,6 +5,9 @@ import { useStore } from '../lib/store'
 import { CAPS, cappedDeductions, estimateTax, fyLabel, fyOf, healthScore, insights, money, periods, summarize, taxReport } from '../lib/analytics'
 import { downloadCsv, inr, today } from '../lib/utils'
 
+const Growth = lazy(() => import('./ReportGrowth'))
+const Trends = lazy(() => import('./ReportTrends'))
+const Returns = lazy(() => import('./ReportReturns'))
 const Explorer = lazy(() => import('./ReportExplorer'))
 const COLORS = ['#4f46e5', '#7c3aed', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#ec4899', '#14b8a6', '#8b5cf6', '#64748b']
 const short = (n: number) => n >= 1e7 ? `${(n / 1e7).toFixed(1)}Cr` : n >= 1e5 ? `${(n / 1e5).toFixed(1)}L` : n >= 1e3 ? `${(n / 1e3).toFixed(0)}k` : String(Math.round(n))
@@ -203,7 +206,7 @@ function Tax({ uid, fy }: { uid: string; fy: number }) {
   )
 }
 
-const TABS = ['📊 Overview', '👥 People', '🧾 Tax / ITR', '🔎 Explorer'] as const
+const TABS = ['📊 Overview', '👥 People', '🧾 Tax / ITR', '📈 Growth', '📉 Trends', '📐 Returns', '🔎 Explorer'] as const
 
 export default function Reports() {
   const { data, members, uid } = useStore()
@@ -228,7 +231,10 @@ export default function Reports() {
         {tab === TABS[0] && <Overview uid={who} from={per.from} to={per.to} prevR={per.prev} />}
         {tab === TABS[1] && <People from={per.from} to={per.to} />}
         {tab === TABS[2] && <Tax uid={who} fy={fy} />}
-        {tab === TABS[3] && <Suspense fallback={null}><Explorer /></Suspense>}
+        {tab === TABS[3] && <Suspense fallback={null}><Growth /></Suspense>}
+        {tab === TABS[4] && <Suspense fallback={null}><Trends /></Suspense>}
+        {tab === TABS[5] && <Suspense fallback={null}><Returns /></Suspense>}
+        {tab === TABS[6] && <Suspense fallback={null}><Explorer /></Suspense>}
       </div>
     </div>
   )

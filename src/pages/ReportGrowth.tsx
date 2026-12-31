@@ -1,0 +1,127 @@
+import { useMemo, useState } from 'react'
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Card } from '../components/ui'
+import { useStore } from '../lib/store'
+import { inr, today } from '../lib/utils'
+
+const COL = ['#4f46e5', '#10b981', '#f59e0b', '#0ea5e9', '#ec4899', '#8b5cf6', '#14b8a6', '#ef4444']
+const sh = (n: number) => n >= 1e7 ? `${(n / 1e7).toFixed(1)}Cr` : n >= 1e5 ? `${(n / 1e5).toFixed(1)}L` : n >= 1e3 ? `${(n / 1e3).toFixed(0)}k` : String(Math.round(n))
+const tip = <Tooltip formatter={(v: number) => inr(Math.round(v))} contentStyle={{ borderRadius: 10, background: 'var(--tipbg, #fff)', color: 'var(--ink)' }} />
+const years = (from: string) => Math.max(1 / 12, (Date.parse(today()) - Date.parse(from)) / (365.25 * 864e5))
+const cagr = (inv: number, cur: number, y: number) => inv > 0 && cur > 0 ? (Math.pow(cur / inv, 1 / y) - 1) * 100 : 0
+
+export default function ReportGrowth() {
+  const { data, members } = useStore()
+  const [who, setWho] = useState('')
+  const [rate, setRate] = useState(12)
+  const [sip, setSip] = useState(0)
+  const [yrs, setYrs] = useState(10)
+  const mine = <T extends { userId: string }>(l: T[]) => l.filter(x => !who || x.userId === who)
+
+  const inv = useMemo(() => mine(data.investments).filter(i => (i.status ?? 'active') === 'active'), [data.investments, who])
+  const deps = useMemo(() => mine(data.deposits).filter(d => (d.status ?? 'active') === 'active'), [data.deposits, who])
+
+  const byType = useMemo(() => {
+    const m = new Map<string, { name: string; invested: number; current: number }>()
+    inv.forEach(i => { const r = m.get(i.instrument) ?? { name: i.instrument, invested: 0, current: 0 }; r.invested += i.invested; r.current += i.current; m.set(i.instrument, r) })
+    return [...m.values()].map(r => ({ ...r, gain: r.current - r.invested })).sort((a, b) => b.current - a.current)
+  }, [inv])
+  const tInv = inv.reduce((s, i) => s + i.invested, 0), tCur = inv.reduce((s, i) => s + i.current, 0)
+  const depPrin = deps.reduce((s, d) => s + (d.monthly && d.kind === 'RD' ? d.monthly * Math.max(0, Math.min(d.tenure ?? 0, Math.round(years(d.startDate) * 12))) : d.principal), 0)
+  const depMat = deps.reduce((s, d) => s + d.maturityAmount, 0)
+  const wAvg = inv.length ? inv.reduce((s, i) => s + cagr(i.invested, i.current, years(i.date)) * i.invested, 0) / Math.max(1, tInv) : 0
+
+  const holdings = inv.map(i => { const y = years(i.date); return { ...i, gain: i.current - i.invested, pct: i.invested ? (i.current / i.invested - 1) * 100 : 0, cagr: cagr(i.invested, i.current, y) } }).sort((a, b) => b.pct - a.pct)
+
+  // projection: lump sum (current value) + monthly SIP at the chosen yearly return, vs no growth
+  const proj = useMemo(() => {
+    const out: { year: string; Invested: number; Value: number; Conservative: number }[] = []
+    let v = tCur, c = tCur, put = tCur
+    const mr = Math.pow(1 + rate / 100, 1 / 12) - 1, cr = Math.pow(1 + Math.max(0, rate - 4) / 100, 1 / 12) - 1
+    out.push({ year: 'Now', Invested: Math.round(put), Value: Math.round(v), Conservative: Math.round(c) })
+    for (let y = 1; y <= yrs; y++) {
+      for (let m = 0; m < 12; m++) { v = v * (1 + mr) + sip; c = c * (1 + cr) + sip; put += sip }
+      out.push({ year: `Y${y}`, Invested: Math.round(put), Value: Math.round(v), Conservative: Math.round(c) })
+    }
+    return out
+  }, [tCur, rate, sip, yrs])
+  const end = proj[proj.length - 1]
+
+  // deposits: interest earned growth over remaining term
+  const depGrowth = useMemo(() => {
+    const rows: { year: string; Principal: number; Interest: number }[] = []
+    const now = Date.parse(today())
+    for (let y = 0; y <= 10; y++) {
+      const t = now + y * 365.25 * 864e5
+      let p = 0, tot = 0
+      deps.forEach(d => {
+        const s = Date.parse(d.startDate), e = Date.parse(d.maturityDate)
+        if (t < s) return
+        const frac = Math.min(1, (t - s) / Math.max(1, e - s))
+        const base = d.kind === 'RD' ? d.monthly * (d.tenure ?? 0) : d.principal
+        p += base
+        tot += base + (d.maturityAmount - base) * frac
+      })
+      rows.push({ year: y === 0 ? 'Now' : `+${y}y`, Principal: Math.round(p), Interest: Math.max(0, Math.round(tot - p)) })
+    }
+    return rows
+  }, [deps])
+
+  const pie = byType.map(r => ({ name: r.name, value: r.current }))
+  const empty = !inv.length && !deps.length
+  return (
+    <>
+      <Card title="Whose investments" actions={<select value={who} onChange={e => setWho(e.target.value)}><option value="">Everyone</option>{members.map(m => <option key={m.uid} value={m.uid}>{m.name}</option>)}</select>}>
+        {empty ? <p className="muted">No investments or deposits yet. Add some from the Investments page and they will be analysed here.</p> :
+          <div className="kpis">
+            <div className="kpi"><span className="kpi-i">💼</span><span className="kpi-l">Invested</span><b>{inr(Math.round(tInv))}</b></div>
+            <div className="kpi"><span className="kpi-i">📈</span><span className="kpi-l">Current value</span><b>{inr(Math.round(tCur))}</b></div>
+            <div className={`kpi ${tCur >= tInv ? 'good' : 'bad'}`}><span className="kpi-i">{tCur >= tInv ? '🚀' : '📉'}</span><span className="kpi-l">Gain / loss</span><b>{inr(Math.round(tCur - tInv))}</b><small>{tInv ? `${((tCur / tInv - 1) * 100).toFixed(1)}% overall` : ''}</small></div>
+            <div className="kpi"><span className="kpi-i">⏱️</span><span className="kpi-l">Avg yearly return</span><b>{wAvg.toFixed(1)}%</b><small>weighted CAGR</small></div>
+            <div className="kpi"><span className="kpi-i">🏛️</span><span className="kpi-l">Deposits at maturity</span><b>{inr(Math.round(depMat))}</b><small>+{inr(Math.round(depMat - depPrin))} interest</small></div>
+          </div>}
+      </Card>
+
+      {!!inv.length && <div className="rgrid">
+        <Card title="Invested vs current, by type">
+          <div className="chart"><ResponsiveContainer width="100%" height={260}><BarChart data={byType}><CartesianGrid strokeDasharray="3 3" stroke="var(--line)" /><XAxis dataKey="name" fontSize={11} /><YAxis tickFormatter={sh} fontSize={11} width={40} />{tip}<Legend />
+            <Bar dataKey="invested" name="Invested" fill="#94a3b8" radius={[5, 5, 0, 0]} /><Bar dataKey="current" name="Current" radius={[5, 5, 0, 0]}>{byType.map((r, i) => <Cell key={i} fill={r.gain >= 0 ? '#10b981' : '#ef4444'} />)}</Bar></BarChart></ResponsiveContainer></div>
+        </Card>
+        <Card title="Where your money is invested">
+          <div className="chart"><ResponsiveContainer width="100%" height={200}><PieChart><Pie data={pie} dataKey="value" nameKey="name" innerRadius={50} outerRadius={85} paddingAngle={2}>{pie.map((_, i) => <Cell key={i} fill={COL[i % COL.length]} />)}</Pie>{tip}</PieChart></ResponsiveContainer></div>
+          <ul className="legend">{pie.map((c, i) => <li key={c.name}><i style={{ background: COL[i % COL.length] }} />{c.name}<b>{tCur ? Math.round(c.value / tCur * 100) : 0}%</b></li>)}</ul>
+        </Card>
+      </div>}
+
+      {!!inv.length && <Card title="Best and worst performers">
+        <ol className="topl">{holdings.map(h => (
+          <li key={h.id}><span><b>{h.name}</b><small>{h.instrument} · {h.cagr.toFixed(1)}% a year · held {years(h.date).toFixed(1)}y</small>
+            <i className="bar"><u style={{ width: `${Math.min(100, Math.abs(h.pct))}%`, background: h.pct >= 0 ? undefined : '#ef4444' }} /></i></span>
+            <em className={h.pct >= 0 ? 'in' : 'out'}>{h.pct >= 0 ? '+' : ''}{h.pct.toFixed(1)}%<small style={{ display: 'block' }}>{inr(Math.round(h.gain))}</small></em></li>))}</ol>
+      </Card>}
+
+      <Card title="🔮 How it could grow">
+        <p className="muted small">Move the sliders. Starts from today's value ({inr(Math.round(tCur))}) and adds a monthly SIP. A what-if, not a promise.</p>
+        <div className="sliders">
+          <label>Expected yearly return <b>{rate}%</b><input type="range" min={4} max={20} step={0.5} value={rate} onChange={e => setRate(+e.target.value)} /></label>
+          <label>Monthly SIP <b>{inr(sip)}</b><input type="range" min={0} max={100000} step={1000} value={sip} onChange={e => setSip(+e.target.value)} /></label>
+          <label>Years <b>{yrs}</b><input type="range" min={1} max={30} value={yrs} onChange={e => setYrs(+e.target.value)} /></label>
+        </div>
+        <div className="presets">{[['FD / debt', 7], ['Balanced MF', 10], ['Index fund', 12], ['Equity / stocks', 15]].map(([l, r]) => <button key={l} className={`ghost ${rate === r ? 'on' : ''}`} onClick={() => { setRate(r as number) }}>{l} · {r}%</button>)}</div>
+        <div className="cmp"><div className="best"><span>After {yrs} years at {rate}%</span><b>{inr(end.Value)}</b><small>Put in {inr(end.Invested)} · growth {inr(end.Value - end.Invested)}</small></div>
+          <div><span>If returns are 4% lower</span><b>{inr(end.Conservative)}</b><small>{inr(end.Value - end.Conservative)} less</small></div></div>
+        <div className="chart"><ResponsiveContainer width="100%" height={280}><AreaChart data={proj}><defs><linearGradient id="gv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#10b981" stopOpacity={.5} /><stop offset="1" stopColor="#10b981" stopOpacity={0} /></linearGradient></defs>
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--line)" /><XAxis dataKey="year" fontSize={11} /><YAxis tickFormatter={sh} fontSize={11} width={44} />{tip}<Legend />
+          <Area type="monotone" dataKey="Value" name={`Value at ${rate}%`} stroke="#10b981" fill="url(#gv)" strokeWidth={2.5} />
+          <Area type="monotone" dataKey="Conservative" stroke="#f59e0b" fill="transparent" strokeDasharray="5 4" />
+          <Area type="monotone" dataKey="Invested" name="Money put in" stroke="#64748b" fill="transparent" /></AreaChart></ResponsiveContainer></div>
+      </Card>
+
+      {!!deps.length && <Card title="🏛️ Deposit interest, year by year">
+        <div className="chart"><ResponsiveContainer width="100%" height={240}><AreaChart data={depGrowth}><CartesianGrid strokeDasharray="3 3" stroke="var(--line)" /><XAxis dataKey="year" fontSize={11} /><YAxis tickFormatter={sh} fontSize={11} width={44} />{tip}<Legend />
+          <Area type="monotone" dataKey="Principal" stackId="1" stroke="#64748b" fill="#64748b55" /><Area type="monotone" dataKey="Interest" stackId="1" stroke="#10b981" fill="#10b98188" /></AreaChart></ResponsiveContainer></div>
+        <ol className="topl">{deps.map(d => <li key={d.id}><span><b>{d.name}</b><small>{d.kind} · {d.rate}% · matures {d.maturityDate}</small></span><em>{inr(d.maturityAmount)}</em></li>)}</ol>
+      </Card>}
+    </>
+  )
+}
