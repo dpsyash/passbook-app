@@ -1,3 +1,4 @@
+import Salary from './Salary'
 import PayrollCard from '../components/PayrollCard'
 import { useMemo, useState } from 'react'
 import { useTheme, useZoom, ZOOM_MAX, ZOOM_MIN } from '../lib/theme'
@@ -84,6 +85,7 @@ export default function MemberPage() {
 
     {tab === 'settings' && <>
     <PayrollCard uid={m.uid} />
+    <Salary uid={m.uid} />
     <Card title="Display">
       <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <span className="muted">Theme</span><button className="ghost" onClick={toggleTheme}>{theme === 'dark' ? '☀️ Switch to light' : '🌙 Switch to dark'}</button>

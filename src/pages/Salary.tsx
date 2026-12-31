@@ -10,7 +10,7 @@ import { SalarySlip } from '../lib/types'
 import { Link } from 'react-router-dom'
 import { accLabel, inr, today } from '../lib/utils'
 
-const TABS = ['🧾 Salary slips', '🏦 EPF & NPS', '💼 CTC breakdown'] as const
+const TABS = ['🧾 Payroll', '💸 Reimbursements', '🏦 EPF & NPS', '💼 CTC', '📑 ITR / Tax'] as const
 const COL = ['#10b981', '#4f46e5', '#0ea5e9', '#f59e0b', '#ef4444', '#8b5cf6']
 const sh = (n: number) => n >= 1e5 ? `${(n / 1e5).toFixed(1)}L` : n >= 1e3 ? `${(n / 1e3).toFixed(0)}k` : String(Math.round(n))
 const tip = <Tooltip formatter={(v: number) => inr(Math.round(v))} contentStyle={{ borderRadius: 10, background: 'var(--tipbg, #fff)', color: 'var(--ink)' }} />
@@ -18,11 +18,11 @@ const mlabel = (m: string) => new Date(m + '-01T00:00:00').toLocaleString('en-IN
 const NUM = ['basic', 'hra', 'allowances', 'bonus', 'epfEmp', 'epfEr', 'npsEmp', 'npsEr', 'pt', 'tds', 'otherDed'] as const
 type Num = (typeof NUM)[number]
 const LABEL: Record<Num, string> = { basic: 'Basic', hra: 'HRA', allowances: 'Other allowances', bonus: 'Bonus / incentive', epfEmp: 'EPF (employee)', epfEr: 'EPF (employer)', npsEmp: 'NPS (employee)', npsEr: 'NPS (employer)', pt: 'Professional tax', tds: 'Income tax (TDS)', otherDed: 'Other deductions' }
-export default function Salary() {
+export default function Salary({ uid }: { uid?: string } = {}) {
   const { data, members } = useStore()
   const { me } = useAuth()
   const [tab, setTab] = useState<(typeof TABS)[number]>(TABS[0])
-  const [who, setWho] = useState(me?.uid ?? '')
+  const [who, setWho] = useState(uid ?? me?.uid ?? '')
   const [fy, setFy] = useState(fyOf(today()))
   const [open, setOpen] = useState(false)
   const blank = (): SalarySlip => ({ id: newId(), userId: who || me?.uid || '', month: today().slice(0, 7), employer: '', basic: 0, hra: 0, allowances: 0, bonus: 0, epfEmp: 0, epfEr: 0, npsEmp: 0, npsEr: 0, pt: 0, tds: 0, otherDed: 0, gross: 0, net: 0 })
@@ -67,13 +67,23 @@ export default function Salary() {
     <label className="inline">Year<select value={fy} onChange={e => setFy(+e.target.value)}>{fys.map(y => <option key={y} value={y}>{fyLabel(y)}</option>)}</select></label>
   </div>
 
+  function Reimb() {
+    const rows = mine.flatMap(x => (x.custom ?? []).filter(c => /reimb/i.test(c.label)).map(c => ({ x, c })))
+    return (<>
+      <p className="muted small">Reimbursements are extra payout lines on a salary slip. Add a slip and use the “Reimbursement” line.</p>
+      {rows.length ? <table className="stbl"><thead><tr><th>Month</th><th>Name</th><th>Line</th><th className="num">Amount</th></tr></thead><tbody>{rows.map(({ x, c }) => <tr key={c.id}><td>{mlabel(x.month)}</td><td>{who2(x.userId)}</td><td>{c.label}</td><td className="num">{inr(c.amount)}</td></tr>)}</tbody></table> : <p className="muted">No reimbursements yet.</p>}
+    </>)
+  }
+
   return (
     <>
-      <Card title="Salary, EPF & NPS" actions={picker}>
+      <Card title={uid ? 'Income & wages' : 'Salary, EPF & NPS'} actions={uid ? undefined : picker}>
         <div className="tabs">{TABS.map(x => <button key={x} className={tab === x ? 'on' : ''} onClick={() => setTab(x)}>{x}</button>)}</div>
         {tab === TABS[0] && Slips()}
-        {tab === TABS[1] && Retire()}
-        {tab === TABS[2] && Ctc()}
+        {tab === TABS[1] && Reimb()}
+        {tab === TABS[2] && Retire()}
+        {tab === TABS[3] && Ctc()}
+        {tab === TABS[4] && <div className="stack"><p className="muted small">Salary, EPF (80C) and NPS (80CCD1B) are already counted in your tax estimate.</p><Link className="btn" to="/reports">Open Reports → Tax / ITR</Link></div>}
       </Card>
       <FormCard open={open} addLabel="＋ Add salary slip (copies your last one)" onAdd={() => startNew()} onClose={() => setOpen(false)} title={editing ? 'Edit salary slip' : 'Add salary slip'}>
         <form className="grid-form" onSubmit={save}>
