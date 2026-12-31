@@ -1050,3 +1050,11 @@ button, .btn { max-width: 100%; }
 @media (prefers-reduced-motion: reduce) { .kpi, .ins li, .rfade, .wk i, .bar u, .hparts u { animation: none !important; } }
 @media print { nav, .sidebar, .bottombar, header, .tabs, .rhead, .row button, .ghost { display: none !important; } .taxwrap { margin: 0; } }
 .chip { justify-self: start; align-self: start; width: fit-content; }
+
+/* filter reveal: new fields flash a colour so they are easy to find */
+.filters.open > label:nth-of-type(n+3) { animation: fflash 1.6s ease both; border-radius: 12px; }
+.filters.open > label:nth-of-type(n+3):nth-of-type(2n) { animation-delay: .06s; }
+@keyframes fflash { 0% { opacity: 0; transform: translateY(-8px); background: rgba(79,70,229,.35); box-shadow: 0 0 0 6px rgba(79,70,229,.35); } 40% { opacity: 1; transform: none; background: rgba(124,58,237,.22); box-shadow: 0 0 0 4px rgba(124,58,237,.22); } 100% { background: transparent; box-shadow: 0 0 0 0 transparent; } }
+.fbtn { transition: background .25s, color .25s, border-color .25s; } .fbtn.on { background: var(--brand) !important; color: #fff !important; border-color: transparent; } .fbtn.has:not(.on) { border-color: var(--brand); color: var(--brand); animation: fpulse 1.8s ease 2; }
+@keyframes fpulse { 50% { box-shadow: 0 0 0 5px rgba(79,70,229,.3); } }
+@media (prefers-reduced-motion: reduce) { .filters.open > label, .fbtn { animation: none !important; } }

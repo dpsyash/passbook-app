@@ -233,7 +233,7 @@ export function FilterBar({ f, set }: { f: Filters; set: (f: Filters) => void })
     const r = R[v]; set({ ...f, from: r?.[0] ?? '', to: r?.[1] ?? '' })
   }
   return (
-    <div className="filters">
+    <div className={`filters ${more ? 'open' : ''}`}>
       <label>Period
         <select value="" onChange={e => preset(e.target.value)}>
           <option value="">Quick range…</option><option value="today">Today</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option>
@@ -241,7 +241,7 @@ export function FilterBar({ f, set }: { f: Filters; set: (f: Filters) => void })
         </select>
       </label>
       <label>Search<input value={f.text} onChange={up('text')} placeholder="note, tag…" /></label>
-      <button type="button" className="ghost" onClick={() => setMore(!more)}>⚙ {more ? 'Fewer' : 'More'} filters{extra ? ` (${extra})` : ''}</button>
+      <button type="button" className={`ghost fbtn ${more ? 'on' : ''} ${extra ? 'has' : ''}`} onClick={() => setMore(!more)}>⚙ {more ? 'Fewer' : 'More'} filters{extra ? ` (${extra})` : ''}</button>
       {more && <>
       <label>From<DateInput value={f.from} onChange={up('from')} /></label>
       <label>To<DateInput value={f.to} onChange={up('to')} /></label>
