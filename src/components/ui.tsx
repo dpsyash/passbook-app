@@ -149,7 +149,7 @@ export function Layout() {
             <button className="ghost" onClick={logout}>🚪 Logout</button>
           </span>
         </div>
-        <NavLink to={me ? `/family/${me.uid}` : '/family'} className="side-foot" title="My profile"><span className="avatar-sm">{(me?.name ?? '?').slice(0, 1).toUpperCase()}</span><span className="nl"><b>{me?.name}</b><small>{me?.role}</small></span></NavLink>
+        <NavLink to={me ? `/family/${me.uid}` : '/family'} className="side-foot" title="My profile"><span className="avatar-sm">{(me?.name ?? '?').slice(0, 1).toUpperCase()}</span><span className="nl"><b>{me?.name}</b><small>{s.family?.name ? `${s.family.name} · ` : ''}{me?.role}</small></span></NavLink>
       </aside>
       {open && <div className="scrim" onClick={() => setOpen(false)} />}
       <div className="content">

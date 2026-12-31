@@ -874,3 +874,9 @@ body { transition: background-color .25s var(--ease), color .25s var(--ease); }
   .whoami .who-t b { max-width: 5.5rem; }
   .page-title { max-width: 26vw; }
 }
+
+/* mobile drawer: keep the profile footer above the bottom bar */
+@media (max-width: 860px) {
+  .shell .side { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  .side-foot { padding: .7rem .9rem; }
+}
