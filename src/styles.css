@@ -931,3 +931,8 @@ button, .btn { max-width: 100%; }
 .sess-i { font-size: 1.5rem; }
 .sess-b { flex: 1 1 200px; min-width: 0; }
 .sess-b .muted { font-size: .82rem; }
+.sess-more { flex-basis: 100%; margin: .4rem 0 0; display: grid; gap: .35rem; font-size: .85rem; border-top: 1px solid var(--line); padding-top: .6rem; }
+.sess-more dt { color: var(--muted); }
+.sess-more dd { margin: 0; overflow-wrap: anywhere; }
+.sess-row, .sess-more > dt { display: block; }
+@media (min-width: 700px) { .sess-more { grid-template-columns: 170px 1fr; } .sess-row { display: contents; } }

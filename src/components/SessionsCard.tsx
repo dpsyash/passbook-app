@@ -11,6 +11,7 @@ export function SessionsCard({ uid, name, mine }: { uid: string; name: string; m
   const [list, setList] = useState<Record<string, Sess> | null>(null)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState('')
+  const [more, setMore] = useState('')
   const load = useCallback(() => fetchSessions(uid).then(setList).catch(e => setErr((e as Error).message)), [uid])
   useEffect(() => { load(); const t = setInterval(load, 10_000); return () => clearInterval(t) }, [load])
   const me = sessionId()
@@ -40,7 +41,16 @@ export function SessionsCard({ uid, name, mine }: { uid: string; name: string; m
               <div className="muted">Signed in {new Date(s.at).toLocaleString()} · last active {ago(s.last)}</div>
               <div className="muted">{[s.tz, s.lang].filter(Boolean).join(' · ')}</div>
             </div>
+            <button className="ghost" onClick={() => setMore(more === sid ? '' : sid)}>{more === sid ? 'Less' : 'Details'}</button>
             <button className="ghost out" disabled={!!busy} onClick={() => end(sid)}>{busy === sid ? '…' : here ? 'Sign out' : 'End session'}</button>
+            {more === sid && <dl className="sess-more">
+              <dt>Session ID</dt><dd>{sid}</dd>
+              <dt>First signed in</dt><dd>{new Date(s.at).toLocaleString()}</dd>
+              <dt>Last active</dt><dd>{new Date(s.last).toLocaleString()}</dd>
+              <dt>Session length</dt><dd>{Math.round((s.last - s.at) / 60000)} min</dd>
+              {Object.entries(s.info ?? {}).map(([k, v]) => <div key={k} className="sess-row"><dt>{k}</dt><dd>{v}</dd></div>)}
+              {!s.info && <dd className="muted">More details appear once this device next opens the app.</dd>}
+            </dl>}
           </div>
         })}
       </div>
