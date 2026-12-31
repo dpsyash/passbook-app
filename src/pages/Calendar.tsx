@@ -387,7 +387,7 @@ export default function Calendar() {
                         {i.split && i.split.i + i.split.p > 0 && <SplitBar principal={i.split.p} interest={i.split.i} est={i.split.est} />}</div>
                       <span className="amt">{i.amount ? inr(i.amount) : ''}</span>
                       <div className="acts">
-                        {i.sal && (isAdmin() || i.sal.slip.userId === me?.uid) && <button className="ghost" onClick={() => salaryReceived(i.sal!.slip, i.sal!.ym, i.date)}>✓ Received</button>}
+                        {i.sal && (isAdmin() || i.sal.slip.userId === me?.uid) && <button className="ghost" onClick={() => salaryReceived(i.sal!.slip, i.sal!.ym, i.date > today() ? today() : i.date)}>✓ Received</button>}
                         {i.src?.t === 'emi' && (() => { const x = data.emis.find(e => e.id === i.src!.id); return x && (x.paid !== i.src!.k ? <small className="muted">Pay earlier instalments first</small> : <>
                           <button className="ghost" onClick={() => payEmi(x.id)}>✓ Paid</button>
                           <button className="ghost" onClick={() => snoozeEmi(x.id, 3)}>Snooze 3d</button>
