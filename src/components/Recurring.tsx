@@ -1,7 +1,7 @@
 import { FormEvent, useState } from 'react'
 import { Card, DateInput } from './ui'
 import AccountPicker, { payable } from './AccountPicker'
-import { newId, useAccess, useStore, upsert, upsertTxn, remove, isAdmin } from '../lib/store'
+import { getState, newId, useAccess, useStore, upsert, upsertTxn, remove, isAdmin } from '../lib/store'
 import { useAuth } from '../lib/auth'
 import { accLabel, dueAt, FREQS, inr, nameOf, today } from '../lib/utils'
 import type { Recurring, TxnType } from '../lib/types'
@@ -11,6 +11,18 @@ export const occAmount = (r: Recurring, k: number) => r.overrides?.[k]?.amount ?
 export const occDate = (r: Recurring, k: number) => r.overrides?.[k]?.date ?? dueOf(r, k)
 export const dueOf = (r: Recurring, k: number) => dueAt({ startDate: r.startDate, dueDay: 1, billDate: r.startDate, freq: r.freq, every: r.every, paid: 0 }, k)
 
+/** Posts one occurrence. Auto-pays (toAccountId) post a linked pair of legs sharing the source id as transferId. */
+export function postRecurringOcc(r: Recurring, k: number, due: string): boolean {
+  const amount = occAmount(r, k), note = r.overrides?.[k]?.note ? ' · ' + r.overrides[k].note : ''
+  if (!r.toAccountId) return upsertTxn({ id: `rec-${r.id}-${k}`, accountId: r.accountId, userId: r.userId, date: due, amount, direction: r.direction, type: r.type, category: r.category, note: `${r.title} (recurring)${note}`, tags: ['recurring'] })
+  const { accounts } = getState().data
+  const to = accounts.find(a => a.id === r.toAccountId), from = accounts.find(a => a.id === r.accountId)
+  if (!to || !from) return false
+  const tid = `rec-${r.id}-${k}`
+  const ok = upsertTxn({ id: tid, accountId: from.id, userId: from.userId, date: due, amount, direction: 'out', type: 'transfer', category: 'Auto-pay', note: `${r.title} → ${to.name} (auto-pay)${note}`, tags: ['recurring', 'transfer'], transferId: tid })
+  return ok && upsertTxn({ id: `recx-${r.id}-${k}`, accountId: to.id, userId: to.userId, date: due, amount, direction: 'in', type: 'transfer', category: 'Auto-pay', note: `${r.title} ← ${from.name} (auto-pay)${note}`, tags: ['recurring', 'transfer'], transferId: tid })
+}
+
 /** Adds every occurrence that has fallen due. Past postings are never touched; only unposted ones use the latest amount. */
 export function autoPostRecurring(list: Recurring[]) {
   const t0 = today()
@@ -19,7 +31,7 @@ export function autoPostRecurring(list: Recurring[]) {
     for (let k = posted; k < 2000; k++) {
       const due = occDate(r, k)
       if (due > t0 || (r.endDate && due > r.endDate)) break
-      upsertTxn({ id: `rec-${r.id}-${k}`, accountId: r.accountId, userId: r.userId, date: due, amount: occAmount(r, k), direction: r.direction, type: r.type, category: r.category, note: `${r.title} (recurring)${r.overrides?.[k]?.note ? ' · ' + r.overrides[k].note : ''}`, tags: ['recurring'] })
+      if (!postRecurringOcc(r, k, due)) break
       posted = k + 1
     }
     if (posted !== r.posted) upsert('recurring', { ...r, posted })

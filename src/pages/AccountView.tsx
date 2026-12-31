@@ -8,8 +8,8 @@ import { withRevision, backfillEmi, setHideBal, setHideTx, setSharing, accountFo
 import { useCategories } from '../lib/categories'
 import { amountOn } from '../components/Recurring'
 import { TXN_TYPES } from '../lib/types'
-import { Access, Account, Emi, Txn } from '../lib/types'
-import { addMonths, emiFor, monthsToClear, balances, loansPaidFrom, loansUnder, byTxnDateAsc, downloadCsv, inr, nameOf, nextDueOf, signed, today } from '../lib/utils'
+import { Access, Account, Emi, Recurring, Txn } from '../lib/types'
+import { addMonths, emiFor, monthsToClear, balances, loansPaidFrom, loansUnder, byTxnDateAsc, downloadCsv, FREQS, inr, nameOf, nextDueOf, signed, today } from '../lib/utils'
 
 const TABS = [['over', '🏠 Overview'], ['pass', '📒 Passbook'], ['loan', '🏦 Loans & EMIs'], ['cards', '💳 Cards'], ['deps', '🏦 Deposits'], ['lns', '🏛 Loans'], ['links', '🔗 Linked'], ['share', '🔐 Sharing'], ['info', '⚙ Details']] as const
 type Tab = (typeof TABS)[number][0]
@@ -91,7 +91,8 @@ export default function AccountView() {
   const rowsBal = (cid: string) => data.txns.filter(t => t.accountId === cid).reduce((b, t) => b + signed(t), data.accounts.find(x => x.id === cid)?.opening ?? 0)
   const hasTxns = rows.length > 0
 
-  const reset = () => { setAct(''); setF({ amount: '', date: today(), category: '', note: '', to: '' }) }
+  const [auto, setAuto] = useState({ on: false, freq: 'monthly' as Recurring['freq'], end: '' })
+  const reset = () => { setAuto({ on: false, freq: 'monthly', end: '' }); setAct(''); setF({ amount: '', date: today(), category: '', note: '', to: '' }) }
   const submit = () => {
     const v = Number(f.amount)
     if (act === 'adj') {
@@ -102,6 +103,11 @@ export default function AccountView() {
     if (!(v > 0)) { alert('Enter an amount.'); return }
     if (act === 'xfer') {
       if (!f.to) { alert('Choose the other account.'); return }
+      if (auto.on) {
+        const to = data.accounts.find(x => x.id === f.to)
+        upsert('recurring', { id: newId(), userId: a.userId, accountId: a.id, toAccountId: f.to, title: f.note.trim() || `Auto-pay to ${to?.name ?? 'account'}`, category: 'Auto-pay', direction: 'out', type: 'transfer', freq: auto.freq, startDate: f.date, endDate: auto.end || undefined, active: true, posted: 0, revisions: [{ from: f.date, amount: v }] })
+        reset(); return
+      }
       if (postTransfer(a.id, f.to, v, f.date, f.note)) reset()
       return
     }
@@ -176,10 +182,25 @@ export default function AccountView() {
             <label>Date<DateInput  value={f.date} onChange={e => setF({ ...f, date: e.target.value })} /></label>
             {(act === 'in' || act === 'out') && <label>Category<input list="acc-cats" value={f.category} onChange={e => setF({ ...f, category: e.target.value })} /><datalist id="acc-cats">{cats.list(act === 'in' ? 'income' : 'expense').map(c => <option key={c} value={c} />)}</datalist></label>}
             {act === 'xfer' && <label>Other account (money goes there)<select value={f.to} onChange={e => setF({ ...f, to: e.target.value })}><option value="">Select…</option>{others.map(x => <option key={x.id} value={x.id}>{x.name} · {nameOf.bank(data.banks, x.bankId)}</option>)}</select></label>}
+            {act === 'xfer' && <label className="check" style={{ gridColumn: '1/-1' }}><input type="checkbox" checked={auto.on} onChange={e => setAuto({ ...auto, on: e.target.checked })} /> 🔁 Make this an auto-pay (repeats automatically{f.date < today() ? '; instalments since the date are added now' : ''})</label>}
+            {act === 'xfer' && auto.on && <>
+              <label>Repeats<select value={auto.freq} onChange={e => setAuto({ ...auto, freq: e.target.value as Recurring['freq'] })}>{FREQS.filter(x => x[0] !== 'custom').map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+              <label>Until (blank = no end)<DateInput value={auto.end} onChange={e => setAuto({ ...auto, end: e.target.value })} /></label></>}
             <label>{act === 'adj' ? 'Reason (required)' : 'Note'}<input value={f.note} onChange={e => setF({ ...f, note: e.target.value })} /></label>
-            <div className="row"><button onClick={submit}>Save</button></div>
+            <div className="row"><button onClick={submit}>{act === 'xfer' && auto.on ? 'Start auto-pay' : 'Save'}</button></div>
           </div>
         </Card>)}
+
+      {(() => { const mine = data.recurring.filter(r => r.toAccountId && (r.accountId === a.id || r.toAccountId === a.id)); if (!mine.length) return null
+        const nm = (id?: string) => data.accounts.find(x => x.id === id)?.name ?? '?'
+        return <Card title={`🔁 Auto-pays (${mine.length})`}>
+          {mine.map(r => <div key={r.id} className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: '.4rem', padding: '.3rem 0', opacity: r.active ? 1 : .55 }}>
+            <span><b>{inr(amountOn(r, today()))}</b> {r.freq} · {nm(r.accountId)} → {nm(r.toAccountId)} <span className="muted">· from {r.startDate}{r.endDate ? ` till ${r.endDate}` : ' · no end'} · {r.posted} posted{r.active ? '' : ' · stopped'}</span></span>
+            {editable && r.accountId === a.id && <span className="row" style={{ gap: '.3rem' }}>
+              <DateInput title="Change end date" value={r.endDate ?? ''} onChange={e => upsert('recurring', { ...r, endDate: e.target.value || undefined })} />
+              <button className="ghost" onClick={() => upsert('recurring', { ...r, active: !r.active })}>{r.active ? 'Stop' : 'Resume'}</button></span>}
+          </div>)}
+        </Card> })()}
 
       <div className="tabs">{TABS.filter(([k]) => !(a.type === 'loan' && (k === 'cards' || k === 'lns' || k === 'deps')) && (k !== 'share' || a.userId === uid || role === 'admin') && (k !== 'lns' || ((a.type === 'savings' || a.type === 'current') && !a.closedOn) || myLoans.length || paying.length) && (k !== 'deps' || ((a.type === 'savings' || a.type === 'current') && !a.closedOn) || myDeps.length) && (k !== 'loan' || a.type === 'loan' || emisPaid.length || emisOf.length)).map(([k, l]) => <button key={k} className={tab === k ? 'on' : 'ghost'} onClick={() => setTab(k)}>{l}</button>)}</div>
 

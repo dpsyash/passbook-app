@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useMemo, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { Card, SplitBar, Stat, DateInput } from '../components/ui'
 import ItemDetail, { type DetailRef } from '../components/ItemDetail'
-import { dueOf, occAmount, occDate } from '../components/Recurring'
+import { dueOf, occAmount, occDate, postRecurringOcc } from '../components/Recurring'
 import { useCategories, type CatGroup } from '../lib/categories'
 import { useAuth } from '../lib/auth'
 import { newId, useAccess, postEmi, postTransfer, remove, upsert, upsertTxn, useStore, isAdmin } from '../lib/store'
@@ -159,7 +159,7 @@ export default function Calendar() {
   const payRec = (id: string, k: number, post: boolean) => {
     const r = data.recurring.find(e => e.id === id); if (!r) return
     const due = occDate(r, k)
-    if (post && r.accountId && !upsertTxn({ id: `rec-${r.id}-${k}`, accountId: r.accountId, userId: r.userId, date: due, amount: occAmount(r, k), direction: r.direction, type: r.type, category: r.category, note: `${r.title} (recurring)`, tags: ['recurring'] })) return
+    if (post && r.accountId && !postRecurringOcc(r, k, due)) return
     upsert('recurring', { ...r, posted: k + 1 })
   }
   const [pc, setPc] = useState<{ id: string; from: string; amount: number; date?: string } | null>(null)

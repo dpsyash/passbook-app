@@ -110,6 +110,8 @@ export const ACCOUNT_TYPES: AccountType[] = ['savings', 'current', 'credit_card'
 export interface Recurring {
   id: string; userId: string; accountId: string; title: string; category: string
   direction: 'in' | 'out'; type: TxnType
+  /** Auto-pay: when set, each occurrence moves money from accountId to this account (a two-legged transfer). */
+  toAccountId?: string
   freq: 'weekly' | 'monthly' | 'quarterly' | 'halfyearly' | 'yearly' | 'custom'; every?: number
   startDate: string; endDate?: string; active: boolean
   /** posted = number of occurrences already added to the passbook */
