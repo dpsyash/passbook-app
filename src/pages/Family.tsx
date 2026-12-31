@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { CopyField, DangerAction, DangerZone } from '../components/Danger'
 import { useNavigate } from 'react-router-dom'
+import { buildBackup, downloadBackup, parseBackup, restoreBackup, summarize } from '../lib/backup'
 import { Card, DateInput } from '../components/ui'
 import { PinSettings } from '../components/PinLock'
 import { isCodeLogin, syncDirectory } from '../lib/memberLogin'
@@ -24,6 +25,20 @@ export default function Family() {
   const [choice, setChoice] = useState<FamilyChoice>({ mode: 'join', key: '' })
   const [msg, setMsg] = useState('')
   const [edit, setEdit] = useState<Person | null>(null)
+  const [bk, setBk] = useState('')
+  const fileRef = useRef<HTMLInputElement>(null)
+  const doBackup = async () => { try { const b = await buildBackup(); downloadBackup(b); setBk(`Backup downloaded — ${summarize(b)}`) } catch (e) { setBk((e as Error).message) } }
+  const doRestore = async (f?: File) => {
+    if (!f) return
+    try {
+      const b = parseBackup(await f.text())
+      if (b.familyKey !== getState().familyKey && !window.confirm('This backup is from a DIFFERENT family. Restore it into this family anyway?')) return
+      if (!window.confirm(`Restore ${summarize(b)} from ${b.exportedAt.slice(0, 10)}?\n\nThis REPLACES the documents in the backup. A safety backup of the current data is downloaded first.`)) return
+      downloadBackup(await buildBackup(), 'passbook-before-restore')
+      await restoreBackup(b)
+      setBk('Restore complete — data reloaded.')
+    } catch (e) { setBk((e as Error).message) }
+  }
   const isNew = !!edit && !members.some(m => m.uid === edit.id)
   const invite = `${location.origin}${location.pathname}#/signup?family=${me?.familyKey ?? ''}`
 
@@ -120,6 +135,16 @@ export default function Family() {
         </div>
         <p className="muted">Members without a login can own accounts, investments and EMIs but can't sign in.</p>
       </Card>
+
+      {admin && <Card title="Backup & restore">
+        <p className="muted" style={{ marginTop: 0 }}>Download every document (accounts, transactions, EMIs, investments, settings, history) as one JSON file. Keep it somewhere safe — it is not encrypted.</p>
+        <div className="row">
+          <button onClick={doBackup}>⬇ Download full backup</button>
+          <button className="ghost" onClick={() => fileRef.current?.click()}>⬆ Restore from file</button>
+          <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={e => { doRestore(e.target.files?.[0]); e.target.value = '' }} />
+        </div>
+        {bk && <p className="muted">{bk}</p>}
+      </Card>}
 
       {admin && <DangerZone>
         <DangerAction label="Erase all transactions" word="ERASE" desc="Permanently deletes every transaction for everyone, on every device. Accounts are kept. Export CSVs first."
