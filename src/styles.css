@@ -773,3 +773,7 @@ td > input[type=checkbox] { display: inline-grid; }
 @media (prefers-reduced-motion: reduce) { .bank-card { animation: none; } }
 
 .bank-card .link:disabled { opacity: .35; cursor: not-allowed; }
+
+.acc-grid .bc-actions { margin-top: .7rem; align-items: center; }
+.bank-card .chip { background: #ffffff1a; color: #fff; border-color: #ffffff2e; }
+.bank-card .bad { color: #ff9b9b; }

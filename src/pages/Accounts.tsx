@@ -267,20 +267,28 @@ export default function Accounts() {
             <label className="inline"><input type="checkbox" checked={showClosed} onChange={e => setShowClosed(e.target.checked)} />Show closed</label>
             <button className="ghost" onClick={() => { setFp(''); setFb(''); setFt(''); setFq('') }}>Reset</button>
           </div>
-          <div className="scroll"><table>
-            <thead><tr><th>Account</th><th>Person</th><th>Bank</th><th>Type</th><th>Access</th><th className="num">Balance</th><th /></tr></thead>
-            <tbody>{shown.map(x => (
-              <tr key={x.id} className={`clickable ${detail === x.id ? 'sel' : ''}`} onClick={() => setDetail(x.id)}>
-                <td><button className="link" onClick={() => setDetail(x.id)}>{x.name}</button> {x.last4 && <span className="muted">••{x.last4}</span>}</td>
-                <td>{nameOf.user(members, x.userId)}</td><td>{nameOf.bank(data.banks, x.bankId)}</td><td><span className={`chip ty-chip ty-${x.type}`}>{x.type}</span>{unlockOf(x.id) && <span className="chip unlock">🔓</span>}{x.closedOn && <span className="chip bad">closed</span>}</td>
-                <td><span className="chip">{x.userId === me?.uid ? 'owner' : can(x.id)}</span></td>
-                <td className="num">{x.balHidden ? '🔒' : inr(bal.get(x.id) ?? 0)}</td>
-                <td className="row" onClick={e => e.stopPropagation()}>
-                  {editable(x) && <button className="link" onClick={() => openForm(x)}>Edit</button>}
-                  {owns(x) && <button className="link" onClick={() => { setSel(x.id); setTo('') }}>Share</button>}
-                </td>
-              </tr>))}</tbody>
-          </table></div>
+          <div className="bank-grid acc-grid">
+            {shown.map(x => {
+              const owed = x.type === 'loan' || x.type === 'credit_card', b = bal.get(x.id) ?? 0
+              const v = investedOf(new Set([x.id]))
+              return (
+                <div key={x.id} className={`bank-card ${detail === x.id ? 'sel' : ''}`} style={{ '--bc': hue(x.bankId), ...(x.closedOn ? { opacity: .6 } : {}) } as React.CSSProperties} onClick={() => setDetail(x.id)}>
+                  <div className="bc-head">
+                    <span className="bank-badge">{nameOf.bank(data.banks, x.bankId).trim().slice(0, 2).toUpperCase()}</span>
+                    <div className="bc-name"><b>{x.name}</b> {x.last4 && <span className="muted">••{x.last4}</span>}
+                      <div className="muted">{nameOf.user(members, x.userId)} · {nameOf.bank(data.banks, x.bankId)}</div></div>
+                    <div className="bc-total"><small>{owed ? 'Owes' : 'Balance'}</small><b className={owed || b < 0 ? 'bad' : ''}>{x.balHidden ? '🔒' : inr(owed ? Math.abs(b) : b)}</b></div>
+                  </div>
+                  <div className="bc-actions row">
+                    <span className={`chip ty-chip ty-${x.type}`}>{x.type}</span>
+                    <span className="chip">{x.userId === me?.uid ? 'owner' : can(x.id)}</span>
+                    {unlockOf(x.id) && <span className="chip unlock">🔓</span>}{x.closedOn && <span className="chip bad">closed</span>}
+                    {v > 0 && <span className="t-inv">📈 {inr(v)}</span>}
+                  </div>
+                </div>)
+            })}
+          </div>
+          {!shown.length && <p className="muted">No accounts match.</p>}
         </Card>)}
       {bkd && (() => {
         const accs = data.accounts.filter(x => x.bankId === bkd.id && (showClosed || !x.closedOn))
