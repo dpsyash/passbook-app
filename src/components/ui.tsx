@@ -126,6 +126,22 @@ export function useOnline() {
   return on
 }
 
+/** Refresh + Update buttons with status, reused in the drawer, the floating pill and Family settings. */
+export function SyncPanel() {
+  const s = useStore()
+  const online = useOnline()
+  const n = dirtyCount(s)
+  return (
+    <div className="syncpanel">
+      <span className="muted small">{!online ? '📴 Offline' : s.lastSync ? `Synced ${new Date(s.lastSync).toLocaleTimeString()}` : 'Not synced'}{n ? ` · ${n} unsaved` : ''}</span>
+      <span className="row" style={{ gap: 6 }}>
+        <button className="ghost" disabled={s.busy || !online} onClick={() => refresh()}>🔄 Refresh</button>
+        <button className={n > 0 ? 'pending' : ''} disabled={s.busy || n === 0 || !online} onClick={async () => { await refresh(); await push() }}>☁ Update{n ? ` (${n})` : ''}</button>
+      </span>
+    </div>
+  )
+}
+
 export function Layout() {
   const { me, logout } = useAuth()
   const s = useStore()
@@ -153,6 +169,7 @@ export function Layout() {
             {items.map(([to, icon, label]) => <NavLink key={to} to={to} end={to === '/'} title={label} data-label={label}><span className="ico">{icon}</span><span className="nl">{label}</span>{to === '/bills' && billCount > 0 && <span className="badge hot">{billCount}</span>}{to === '/accounts' && reqCount > 0 && <span className="badge hot">{reqCount}</span>}</NavLink>)}
           </div>))}</nav>
         <div className="side-tools">
+          <SyncPanel />
           <span className="muted">Text size</span>
           <span className="row" style={{ gap: 4, flexWrap: 'nowrap' }}>
             <button className="ghost" disabled={zoom <= ZOOM_MIN} onClick={() => setZoom(-10)}>A−</button>
@@ -197,6 +214,7 @@ export function Layout() {
       {s.conflicts.length > 0 && <div className="banner err"><NavLink to="/changes">⚠ {s.conflicts.length} conflict{s.conflicts.length > 1 ? 's' : ''} with changes from someone else — review</NavLink></div>}
       {!online && <div className="banner">📴 You're offline — everything works from this device. Changes are saved locally; press Update when you're back online.</div>}
       {n > 0 && <div className="banner">You have unsynced changes stored on this device. <NavLink to="/changes">Review them</NavLink>, then press Update to save to the cloud.</div>}
+      {n > 0 && <button className="syncfab pending" disabled={s.busy || !online} onClick={async () => { await refresh(); await push() }}>☁ Update ({n})</button>}
       <main><Outlet /></main>
       </div>
       <nav className="bottombar">{[['/', '📊', 'Dash'], ['/passbook', '📒', 'Passbook'], ['/bills', '🗓️', 'Bills'], ['/accounts', '🏦', 'Accounts']].map(([to, icon, label]) => <NavLink key={to} to={to} end={to === '/'}><span>{icon}{to === '/bills' && billCount > 0 && <i className="badge hot">{billCount}</i>}</span><small>{label}</small></NavLink>)}<button className="ghost" onClick={() => setOpen(true)}><span>☰</span><small>More</small></button></nav>

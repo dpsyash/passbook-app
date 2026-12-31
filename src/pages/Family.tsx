@@ -3,7 +3,7 @@ import { useRef, useState } from 'react'
 import { CopyField, DangerAction, DangerZone } from '../components/Danger'
 import { useNavigate } from 'react-router-dom'
 import { buildBackup, downloadBackup, parseBackup, restoreBackup, summarize } from '../lib/backup'
-import { Card, DateInput } from '../components/ui'
+import { Card, DateInput, SyncPanel } from '../components/ui'
 import { PinSettings } from '../components/PinLock'
 import { isCodeLogin, syncDirectory } from '../lib/memberLogin'
 import { makeReset } from '../lib/pin'
@@ -175,6 +175,7 @@ export default function Family() {
 
       </>}
       {tab === 'advanced' && <>
+      <Card title="☁ Save & sync"><SyncPanel /></Card>
       <Card title="📐 Assumptions">
         <p className="muted" style={{ marginTop: 0 }}>Used for projections and real-return reports. Defaults are typical Indian rates{admin ? '.' : ' — only an admin can change them.'}</p>
         <div className="row" style={{ flexWrap: 'wrap', gap: 12 }}>
