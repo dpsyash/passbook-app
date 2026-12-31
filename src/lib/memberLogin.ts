@@ -70,8 +70,15 @@ export async function getResetRequest(email: string): Promise<number | null> {
 export const clearResetRequest = (email: string) => deleteDoc(doc(db, 'resetRequests', reqId(email))).catch(() => undefined)
 
 /** Base64 is obfuscation only (keeps values unreadable at a glance), not encryption. */
-export const toB64 = (s: string) => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-export const fromB64 = (s: string) => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))))
+const b64 = (s: string) => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+const unb64 = (s: string) => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))))
+const rev = (s: string) => [...s].reverse().join('')
+/** text → base64 → reversed → base64 again. Obfuscation only, not encryption. */
+export const toB64 = (text: string) => b64(rev(b64(text)))
+/** Inverse of toB64. Falls back to the earlier single-base64 format for values already issued. */
+export const fromB64 = (s: string) => {
+  try { return unb64(rev(unb64(s))) } catch { return unb64(s) }
+}
 
 export interface InviteToken { f: string; m: string; c: string; e: number }
 /** Opaque login-link token: family name, member email, one-time code and expiry. */
