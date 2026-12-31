@@ -67,7 +67,7 @@ function TransferForm({ onDone }: { onDone: () => void }) {
   const can = useAccess()
   const writable = data.accounts.filter(a => can(a.id) === 'edit' && !a.closedOn)
   const [from, setFrom] = useState(''), [to, setTo] = useState(''), [amt, setAmt] = useState(''), [date, setDate] = useState(today()), [note, setNote] = useState('')
-  const opt = (id: string) => writable.filter(a => a.id !== id).map(a => <option key={a.id} value={a.id}>{accLabel(a, data.banks)}</option>)
+  const opt = (id: string) => writable.filter(a => a.id !== id && a.type !== 'loan').map(a => <option key={a.id} value={a.id}>{accLabel(a, data.banks)}</option>)
   return (
     <form className="form" onSubmit={e => { e.preventDefault(); postTransfer(from, to, Number(amt), date, note); onDone() }}>
       <label>From<select required value={from} onChange={e => setFrom(e.target.value)}><option value="">Select…</option>{opt(to)}</select></label>

@@ -103,7 +103,7 @@ export default function ItemDetail({ d, back, editEvent, payEmi, payRec, payCard
   const { data } = useStore()
   const cats = useCategories()
   const acc = (id?: string) => { const a = data.accounts.find(x => x.id === id); return a ? accLabel(a, data.banks) : '—' }
-  const accounts = data.accounts.filter(a => !a.closedOn && a.type !== 'credit_card')
+  const accounts = data.accounts.filter(a => !a.closedOn && a.type !== 'credit_card' && a.type !== 'loan')
 
   const rec = d.t === 'rec' ? data.recurring.find(x => x.id === d.id) : undefined
   const emi = d.t === 'emi' ? data.emis.find(x => x.id === d.id) : undefined

@@ -83,7 +83,7 @@ export default function AccountView() {
   const linked = [...(a.linked ?? []), ...data.accounts.filter(y => y.linked?.includes(a.id) && !(a.linked ?? []).includes(y.id)).map(y => y.id)]
     .map(i => data.accounts.find(z => z.id === i)).filter(Boolean) as Account[]
   const myCards = data.accounts.filter(x => x.type === 'credit_card' && x.id !== a.id && (a.linked?.includes(x.id) || x.linked?.includes(a.id)))
-  const others = data.accounts.filter(x => x.id !== a.id && !x.closedOn)
+  const others = data.accounts.filter(x => x.id !== a.id && !x.closedOn && x.type !== 'loan')
   const months = [...new Set(rows.map(r => r.t.date.slice(0, 7)))].sort().reverse()
   const shown = rows.filter(({ t }) => (!dir || t.direction === dir) && (!month || t.date.startsWith(month)) &&
     (!q || [t.type, t.category, t.note, String(t.amount)].join(' ').toLowerCase().includes(q.toLowerCase()))).reverse()
