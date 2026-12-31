@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useTheme, useZoom, ZOOM_MAX, ZOOM_MIN } from '../lib/theme'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { deleteDoc, doc, updateDoc } from 'firebase/firestore/lite'
 import { Card, DateInput } from '../components/ui'
@@ -14,6 +15,8 @@ import { refresh, remove, setMonitors, upsert, useStore } from '../lib/store'
 import { RELATIONS, Person } from '../lib/types'
 import { balances, inr } from '../lib/utils'
 
+type Tab = 'details' | 'settings' | 'auth' | 'privacy' | 'history' | 'accounts' | 'advanced'
+
 export default function MemberPage() {
   const { uid = '' } = useParams()
   const nav = useNavigate()
@@ -28,6 +31,9 @@ export default function MemberPage() {
   const [f, setF] = useState<Person | null>(null)
   const [msg, setMsg] = useState('')
   const [code, setCode] = useState('')
+  const [tab, setTab] = useState<Tab>(fresh ? 'auth' : 'details')
+  const [theme, toggleTheme] = useTheme()
+  const [zoom, setZoom] = useZoom()
   const mons = ((data.settings.find(x => x.id === 'family') as { monitors?: Monitors } | undefined)?.monitors ?? {}) as Monitors
   const bal = useMemo(() => balances(data.accounts, data.txns), [data])
   if (!m) return <Card title="Member"><p>Member not found.</p><button className="ghost" onClick={() => nav('/family')}>← Family</button></Card>
@@ -47,6 +53,13 @@ export default function MemberPage() {
     </div>
     {msg && <p className="muted">{msg}</p>}
 
+    <div className="seg-tabs" role="tablist">
+      {([['details', '👤', 'Details', true], ['settings', '⚙️', 'Settings', mine], ['auth', '🔐', 'Authentication & access', true], ['privacy', '🔒', 'Privacy', true], ['history', '🕘', 'Logins & history', true], ['accounts', '🏦', 'Accounts', true], ['advanced', '🧰', 'Advanced options', admin && !mine]] as [Tab, string, string, boolean][])
+        .filter(t => t[3]).map(([k, icon, label]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : 'ghost'} onClick={() => setTab(k)}><span>{icon}</span> {label}</button>)}
+      {mine && <button className="ghost bad" onClick={() => window.confirm('Log out of this device?') && auth.logout()}><span>🚪</span> Logout</button>}
+    </div>
+
+    {tab === 'details' && <>
     <Card title="Details">
       <form className="grid-form" onSubmit={e => { e.preventDefault(); if (!p.name.trim()) return; upsert('people', { ...p, name: p.name.trim() }); setF(null); setMsg('Saved locally. Press Update to save to the cloud.') }}>
         <label>Name<input value={p.name} onChange={e => setF({ ...p, name: e.target.value })} required /></label>
@@ -59,7 +72,22 @@ export default function MemberPage() {
       </form>
     </Card>
 
+    </>}
+
+    {tab === 'settings' && <>
+    <Card title="Display">
+      <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <span className="muted">Theme</span><button className="ghost" onClick={toggleTheme}>{theme === 'dark' ? '☀️ Switch to light' : '🌙 Switch to dark'}</button>
+        <span className="muted">Text size</span>
+        <button className="ghost" disabled={zoom <= ZOOM_MIN} onClick={() => setZoom(-10)}>A−</button>
+        <button className="ghost" onClick={() => setZoom('reset')}>{zoom}%</button>
+        <button className="ghost" disabled={zoom >= ZOOM_MAX} onClick={() => setZoom(10)}>A+</button>
+      </div>
+    </Card>
     {mine && <PinSettings />}
+    </>}
+
+    {tab === 'auth' && <>
 
     {admin && !mine && (m.managed || isCodeLogin(m)) && <LoginAccess m={m} familyKey={me?.familyKey ?? ''} familyName={family?.name ?? ''} initialCode={fresh} />}
 
@@ -86,6 +114,9 @@ export default function MemberPage() {
       </div>
       {code && <p>Reset code for {m.name}: <b style={{ fontSize: '1.3rem', letterSpacing: '.2rem' }}>{code}</b> <span className="muted">— share privately; they use "Forgot PIN?" on the lock screen.</span></p>}
     </Card>}
+    </>}
+
+    {tab === 'advanced' && <>
     {admin && !mine && <DangerZone>
       {!m.managed && <DangerAction label="Move to another family" word="MOVE" prompt="Target family key"
         onConfirm={k => run(async () => { await moveMember(uid, k); await refresh(true); nav('/family') }, 'Moved')} />}
@@ -93,6 +124,10 @@ export default function MemberPage() {
         onConfirm={() => m.managed ? (remove('people', m.uid), nav('/family')) : run(async () => { await deleteDoc(doc(db, 'users', uid)); await refresh(true); nav('/family') }, 'Removed')} />
     </DangerZone>}
 
+    </>}
+
+    {tab === 'privacy' && <>
+    <Card title="Privacy & sharing"><p className="muted" style={{ marginTop: 0 }}>Choose who can see each account — balance, passbook and entries.</p><button className="ghost" onClick={() => nav('/privacy')}>🔒 Open Privacy & access →</button></Card>
     {!m.managed || true ? <Card title="👁 Who can monitor this person">
       {(() => {
         const grants = mons[uid] ?? {}
@@ -112,6 +147,9 @@ export default function MemberPage() {
       })()}
     </Card> : null}
 
+    </>}
+
+    {tab === 'accounts' && <>
     <Card title={`Accounts (${accs.length})`} actions={(admin || mine) && !m.managed ? <button onClick={() => nav(`/accounts?new=1&owner=${uid}`)}>＋ Add account</button> : undefined}>
       {!accs.length ? <p className="muted">No accounts you can see.</p> : <div className="scroll"><table><thead><tr><th>Account</th><th>Type</th><th className="num">Balance</th><th>Who can see</th></tr></thead><tbody>
         {accs.map(a => <tr key={a.id} style={{ cursor: 'pointer' }} onClick={() => nav('/accounts/' + a.id)}><td>{a.name}</td><td>{a.type}</td><td className="num">{a.balHidden ? '🔒' : inr(bal.get(a.id) ?? 0)}</td><td className="muted">{members.filter(x => x.uid !== a.userId && !x.managed).map(x => ({ n: x.name, p: x.role === 'admin' ? 'edit' : perm(a, x.uid, x.role, mons) })).filter(r => r.p !== 'none').map(r => `${r.n} (${r.p})`).join(', ') || 'Only owner'}</td></tr>)}</tbody></table></div>}
@@ -122,9 +160,13 @@ export default function MemberPage() {
         {txns.map(t => <tr key={t.id}><td>{t.date}</td><td>{[t.type, t.category, t.note].filter(Boolean).join(' · ')}</td><td className={`num ${t.direction === 'in' ? 'good' : 'bad'}`}>{t.direction === 'in' ? '+' : '−'}{inr(t.amount)}</td></tr>)}</tbody></table></div>}
     </Card>
 
+    </>}
+
+    {tab === 'history' && <>
     <Card title="Login & update history">
       {!acts.length ? <p className="muted">{admin || mine ? 'No activity recorded.' : 'Only admins see others\' activity.'}</p> : <div className="scroll"><table><tbody>
         {acts.map(a => <tr key={a.id}><td>{a.at.slice(0, 16).replace('T', ' ')}</td><td>{a.kind}</td><td>{a.summary}</td><td className="muted">{a.device}</td></tr>)}</tbody></table></div>}
     </Card>
+    </>}
   </>
 }

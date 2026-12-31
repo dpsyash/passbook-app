@@ -880,3 +880,9 @@ body { transition: background-color .25s var(--ease), color .25s var(--ease); }
   .shell .side { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
   .side-foot { padding: .7rem .9rem; }
 }
+
+/* profile section switcher */
+.seg-tabs { display: flex; flex-wrap: wrap; gap: .45rem; margin: .8rem 0 1rem; }
+.seg-tabs button { border-radius: 999px; padding: .5rem .9rem; font-size: .88rem; white-space: nowrap; }
+.seg-tabs button.on { background: linear-gradient(120deg, var(--brand), var(--brand2)); color: #fff; border: 0; }
+@media (max-width: 600px) { .seg-tabs { flex-wrap: nowrap; overflow-x: auto; margin-inline: -.2rem; padding-bottom: .3rem; scrollbar-width: none; } .seg-tabs button { min-height: 42px; flex: none; } }
