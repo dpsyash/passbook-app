@@ -52,7 +52,10 @@ export function LoginAccess({ m, familyKey, familyName, initialCode: fresh, read
       </p>
       {req && <p className="err">🔔 {m.name} requested a PIN reset ({new Date(req).toLocaleString()}). Approve to generate a one-time code.</p>}
       {has && !initialCode && (left > 0
-        ? <p>One-time code active — <b>{hms(left)}</b> left. {m.name} hasn't set a PIN yet.</p>
+        ? <>
+            <p>One-time code active — <b>{hms(left)}</b> left. {m.name} hasn't set a PIN yet.</p>
+            <p className="muted">This code was issued before codes were stored, so it can't be shown. {readOnly ? 'Ask your admin to generate a new one.' : <>Tap <b>Reset PIN</b> and enter the admin signup password to generate a new code and link — it will then stay visible here until it expires.</>}</p>
+          </>
         : <p className="muted">PIN is set. No active one-time code.</p>)}
       {initialCode && <>
         <div className="otp"><span className="otp-code">{initialCode.slice(0, 4)} {initialCode.slice(4)}</span><span className="muted">one-time code · {left > 0 ? `expires in ${hms(left)}` : 'expired'}</span></div>
