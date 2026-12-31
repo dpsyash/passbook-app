@@ -122,7 +122,7 @@ export function Layout() {
   const dueSoon = s.data.emis.filter(e => (e.status ?? 'active') === 'active' && e.paid < e.tenure && !(e.snooze && e.snooze > today()) && daysUntil(nextDueOf(e)) <= 3).length
   const alerts = computeAlerts(s.data)
   const { toast, dismiss } = useAlertWatcher(alerts)
-  const reqCount = requestsOf(s.data).filter(r => r.owner === me?.uid && r.status === 'pending').length
+  const reqCount = requestsOf(s.data).filter(r => (r.owner === me?.uid && r.status === 'pending') || (r.requester === me?.uid && r.status === 'approved' && (r.exp ?? 0) > Date.now())).length
   const billCount = alerts.filter(a => a.to === '/bills').length
   const [open, setOpen] = useState(false)
   useTableSort()

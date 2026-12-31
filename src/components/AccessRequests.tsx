@@ -30,12 +30,13 @@ export function AccessRequests() {
   const asking = raw.filter(a => a.userId !== uid && !visibleIds.has(a.id) && !unlocked.includes(a.id))
   const incoming = reqs.filter(r => r.owner === uid && r.status === 'pending')
   const mine = reqs.filter(r => r.requester === uid).sort((a, b) => b.at - a.at)
+  const ready = mine.filter(r => r.status === 'approved' && (r.exp ?? 0) >= now)
   const accName = (id: string) => raw.find(a => a.id === id)?.name ?? 'account'
   const run = async (fn: () => Promise<unknown>) => { setMsg(''); try { await fn() } catch (e) { setMsg((e as Error).message) } }
   const left = (exp?: number) => { const s = Math.max(0, Math.round(((exp ?? 0) - now) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
   return (
-    <Card title={`🔐 Access requests${incoming.length ? ` · ${incoming.length} waiting for you` : ''}`} actions={<button className="ghost" onClick={() => setOpen(o => !o)}>{open || incoming.length ? 'Hide' : 'Open'}</button>}>
-      {!(open || incoming.length) ? <p className="muted">Ask an owner to unlock a restricted account, or answer requests for yours.{unlocked.length > 0 && ` · ${unlocked.length} unlocked this session`}</p> : <>
+    <Card title={`🔐 Access requests${incoming.length ? ` · ${incoming.length} waiting for you` : ''}${ready.length ? ` · ✅ ${ready.length} code ready to enter` : ''}`} actions={<button className="ghost" onClick={() => setOpen(o => !o)}>{open || incoming.length || ready.length ? 'Hide' : 'Open'}</button>}>
+      {!(open || incoming.length || ready.length) ? <p className="muted">Ask an owner to unlock a restricted account, or answer requests for yours.{unlocked.length > 0 && ` · ${unlocked.length} unlocked this session`}</p> : <>
         <p className="muted">Requests and codes are stored in the shared database: press <b>Update</b> after you send or answer one, and <b>Refresh</b> to see replies.</p>
 
         {incoming.length > 0 && <><h4>Waiting for your answer</h4>{incoming.map(r => (
