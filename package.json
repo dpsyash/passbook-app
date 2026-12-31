@@ -8,7 +8,8 @@
     "start": "vite --open",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "publish:build": "bash scripts/publish-build.sh"
   },
   "dependencies": {
     "firebase": "^10.13.0",
