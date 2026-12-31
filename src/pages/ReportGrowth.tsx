@@ -77,11 +77,18 @@ export default function ReportGrowth() {
       <Card title="Whose investments" actions={<select value={who} onChange={e => setWho(e.target.value)}><option value="">Everyone</option>{members.map(m => <option key={m.uid} value={m.uid}>{m.name}</option>)}</select>}>
         {empty ? <p className="muted">No investments or deposits yet. Add some from the Investments page and they will be analysed here.</p> :
           <div className="kpis">
-            <div className="kpi"><span className="kpi-i">💼</span><span className="kpi-l">Invested</span><b>{inr(Math.round(tInv))}</b></div>
-            <div className="kpi"><span className="kpi-i">📈</span><span className="kpi-l">Current value</span><b>{inr(Math.round(tCur))}</b></div>
-            <div className={`kpi ${tCur >= tInv ? 'good' : 'bad'}`}><span className="kpi-i">{tCur >= tInv ? '🚀' : '📉'}</span><span className="kpi-l">Gain / loss</span><b>{inr(Math.round(tCur - tInv))}</b><small>{tInv ? `${((tCur / tInv - 1) * 100).toFixed(1)}% overall` : ''}</small></div>
-            <div className="kpi"><span className="kpi-i">⏱️</span><span className="kpi-l">Avg yearly return</span><b>{wAvg.toFixed(1)}%</b><small>weighted CAGR</small></div>
-            <div className="kpi"><span className="kpi-i">🏛️</span><span className="kpi-l">Deposits at maturity</span><b>{inr(Math.round(depMat))}</b><small>+{inr(Math.round(depMat - depPrin))} interest</small></div>
+            {!!inv.length && <>
+              <div className="kpi"><span className="kpi-i">💼</span><span className="kpi-l">Invested</span><b>{inr(Math.round(tInv))}</b></div>
+              <div className="kpi"><span className="kpi-i">📈</span><span className="kpi-l">Current value</span><b>{inr(Math.round(tCur))}</b></div>
+              <div className={`kpi ${tCur >= tInv ? 'good' : 'bad'}`}><span className="kpi-i">{tCur >= tInv ? '🚀' : '📉'}</span><span className="kpi-l">Gain / loss</span><b>{inr(Math.round(tCur - tInv))}</b><small>{tInv ? `${((tCur / tInv - 1) * 100).toFixed(1)}% overall` : ''}</small></div>
+              <div className="kpi"><span className="kpi-i">⏱️</span><span className="kpi-l">Avg yearly return</span><b>{wAvg.toFixed(1)}%</b><small>weighted CAGR</small></div>
+            </>}
+            {!!deps.length && <>
+              <div className="kpi"><span className="kpi-i">💰</span><span className="kpi-l">Locked in</span><b>{inr(Math.round(depPrin))}</b></div>
+              <div className="kpi good"><span className="kpi-i">🏛️</span><span className="kpi-l">Value at maturity</span><b>{inr(Math.round(depMat))}</b></div>
+              <div className="kpi good"><span className="kpi-i">💸</span><span className="kpi-l">Interest to earn</span><b>{inr(Math.round(depMat - depPrin))}</b></div>
+              <div className="kpi"><span className="kpi-i">🔢</span><span className="kpi-l">Avg interest rate</span><b>{(deps.reduce((s, d) => s + d.rate * (d.principal || d.monthly), 0) / Math.max(1, deps.reduce((s, d) => s + (d.principal || d.monthly), 0))).toFixed(2)}%</b></div>
+            </>}
           </div>}
       </Card>
 
@@ -103,14 +110,14 @@ export default function ReportGrowth() {
             <em className={h.pct >= 0 ? 'in' : 'out'}>{h.pct >= 0 ? '+' : ''}{h.pct.toFixed(1)}%<small style={{ display: 'block' }}>{inr(Math.round(h.gain))}</small></em></li>))}</ol>
       </Card>}
 
-      <Card title="🔮 How it could grow">
+      {!!inv.length && <Card title="🔮 How it could grow">
         <p className="muted small">Move the sliders. Starts from today's value ({inr(Math.round(tCur))}) and adds a monthly SIP. A what-if, not a promise.</p>
         <div className="sliders">
           <label>Expected yearly return <b>{rate}%</b><input type="range" min={4} max={20} step={0.5} value={rate} onChange={e => setRate(+e.target.value)} /></label>
           <label>Monthly SIP <b>{inr(sip)}</b><input type="range" min={0} max={100000} step={1000} value={sip} onChange={e => setSip(+e.target.value)} /></label>
           <label>Years <b>{yrs}</b><input type="range" min={1} max={30} value={yrs} onChange={e => setYrs(+e.target.value)} /></label>
         </div>
-        <div className="presets">{[['FD / debt', 7], ['Balanced MF', 10], ['Index fund', 12], ['Equity / stocks', 15]].map(([l, r]) => <button key={l} className={`ghost ${rate === r ? 'on' : ''}`} onClick={() => { setRate(r as number) }}>{l} · {r}%</button>)}</div>
+        <div className="presets">{[['Debt fund', 7], ['Balanced MF', 10], ['Index fund', 12], ['Equity / stocks', 15]].map(([l, r]) => <button key={l} className={`ghost ${rate === r ? 'on' : ''}`} onClick={() => { setRate(r as number) }}>{l} · {r}%</button>)}</div>
         <div className="cmp"><div className="best"><span>After {yrs} years at {rate}%</span><b>{inr(end.Value)}</b><small>Put in {inr(end.Invested)} · growth {inr(end.Value - end.Invested)}</small></div>
           <div><span>If returns are 4% lower</span><b>{inr(end.Conservative)}</b><small>{inr(end.Value - end.Conservative)} less</small></div></div>
         <div className="chart"><ResponsiveContainer width="100%" height={280}><AreaChart data={proj}><defs><linearGradient id="gv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#10b981" stopOpacity={.5} /><stop offset="1" stopColor="#10b981" stopOpacity={0} /></linearGradient></defs>
@@ -118,7 +125,7 @@ export default function ReportGrowth() {
           <Area type="monotone" dataKey="Value" name={`Value at ${rate}%`} stroke="#10b981" fill="url(#gv)" strokeWidth={2.5} />
           <Area type="monotone" dataKey="Conservative" stroke="#f59e0b" fill="transparent" strokeDasharray="5 4" />
           <Area type="monotone" dataKey="Invested" name="Money put in" stroke="#64748b" fill="transparent" /></AreaChart></ResponsiveContainer></div>
-      </Card>
+      </Card>}
 
       {!!deps.length && <Card title="🏛️ Deposit interest, year by year">
         <div className="chart"><ResponsiveContainer width="100%" height={240}><AreaChart data={depGrowth}><CartesianGrid strokeDasharray="3 3" stroke="var(--line)" /><XAxis dataKey="year" fontSize={11} /><YAxis tickFormatter={sh} fontSize={11} width={44} />{tip}<Legend />

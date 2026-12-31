@@ -107,7 +107,7 @@ export default function ReportTrends() {
         <label className="inline">View<select value={mode} onChange={e => setMode(e.target.value as typeof mode)}>{MODES.map(m => <option key={m}>{m}</option>)}</select></label>
         {mode === MODES[0] && <label className="inline">Months<select value={span} onChange={e => setSpan(+e.target.value)}>{[6, 12, 24, 36].map(n => <option key={n} value={n}>{n}</option>)}</select></label>}
       </div>}>
-      {(mode === MODES[1] || mode === MODES[2]) && <AssetChips value={kind} onChange={setKind} />}
+      {(mode === MODES[1] || mode === MODES[2]) && <AssetChips only="deposit" value={kind} onChange={setKind} />}
       <div key={mode + kind} className="rfade">
         {mode === MODES[0] && <><p className="muted small">Month-end balance of each account (top 8). Loan accounts are under "By EMI".</p>{lines(accounts)}</>}
         {mode === MODES[1] && <><p className="muted small">How each FD / RD / deposit grows from start to maturity.</p>{lines(fds)}</>}
