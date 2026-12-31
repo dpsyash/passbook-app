@@ -5,6 +5,7 @@ import { useStore } from '../lib/store'
 import { applyFilters, isFlow, downloadCsv, inr, nameOf, noFilters } from '../lib/utils'
 
 const CHARTS = ['Bars', 'Stacked', 'Horizontal', 'Line', 'Area', 'Pie (out)', 'Donut (in)', 'Radar', 'Net'] as const
+const ICON: Record<(typeof CHARTS)[number], string> = { Bars: '📊', Stacked: '🧱', Horizontal: '↔️', Line: '📈', Area: '🏔️', 'Pie (out)': '🥧', 'Donut (in)': '🍩', Radar: '🕸️', Net: '⚖️' }
 const COL = ['#4f46e5', '#7c3aed', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#ec4899', '#14b8a6', '#8b5cf6', '#64748b']
 type Row = { key: string; incoming: number; outgoing: number; count: number }
 const sh = (n: number) => n >= 1e7 ? `${(n / 1e7).toFixed(1)}Cr` : n >= 1e5 ? `${(n / 1e5).toFixed(1)}L` : n >= 1e3 ? `${(n / 1e3).toFixed(0)}k` : String(n)
@@ -69,7 +70,9 @@ export default function ReportExplorer() {
           <button className="ghost" onClick={() => downloadCsv(`report-by-${dim}.csv`, [[dim, 'Incoming', 'Outgoing', 'Net', 'Count'], ...rows.map(r => [r.key, r.incoming, r.outgoing, r.incoming - r.outgoing, r.count])])}>Export CSV</button>
         </div>}>
         {rows.length > 0 && <>
-          <div className="seg2" style={{ marginBottom: '.6rem' }}>{CHARTS.map(c => <button key={c} className={kind === c ? 'on' : ''} onClick={() => setKind(c)}>{c}</button>)}</div>
+          <label className="inline" style={{ marginBottom: '.6rem' }}>Chart type
+            <select value={kind} onChange={e => setKind(e.target.value as typeof kind)}>{CHARTS.map(c => <option key={c} value={c}>{ICON[c]} {c}</option>)}</select>
+          </label>
           <div key={kind + dim} className="rfade"><ResponsiveContainer width="100%" height={300}>{chart(kind, rows)}</ResponsiveContainer></div>
         </>}
         <div className="scroll"><table>
