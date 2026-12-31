@@ -9,6 +9,12 @@ type Tab = 'inbox' | 'mine' | 'new' | 'history'
 const when = (t: number) => new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
 const STATUS: Record<string, string> = { pending: '⏳ Waiting', approved: '✅ Approved', denied: '⛔ Denied', used: '🔓 Unlocked', revoked: '🚫 Revoked' }
 
+const Row = ({ children, actions }: { children: React.ReactNode; actions?: React.ReactNode }) =>
+    <div className="row between" style={{ flexWrap: 'wrap', gap: '.5rem', padding: '.55rem .7rem', margin: '.35rem 0', border: '1px solid var(--line)', borderRadius: 10, background: 'var(--surface2)' }}><div>{children}</div><div className="row">{actions}</div></div>
+const Empty = ({ t }: { t: string }) => <p className="muted" style={{ textAlign: 'center', padding: '.8rem 0' }}>{t}</p>
+
+const CopyBtn = ({ text }: { text: string }) => { const [ok, setOk] = useState(false); return <button className="ghost" onClick={() => { navigator.clipboard?.writeText(text); setOk(true); setTimeout(() => setOk(false), 1500) }}>{ok ? '✓ Copied' : '⧉ Copy'}</button> }
+
 /** Request → owner notified → owner approves with a one-time code → requester enters it. Syncs through Update / Refresh. */
 export function AccessRequests() {
   const { me } = useAuth()
@@ -46,9 +52,6 @@ export function AccessRequests() {
     {([['inbox', `📥 For me${waiting ? ` (${waiting})` : ''}`], ['mine', `📤 My requests${ready.length ? ` (${ready.length} ready)` : ''}`], ['new', '＋ New request'], ['history', '🕘 History']] as [Tab, string][]).map(([k, l]) =>
       <button key={k} className={cur === k ? 'on' : 'ghost'} onClick={() => setTab(k)}>{l}</button>)}
   </div>
-  const Row = ({ children, actions }: { children: React.ReactNode; actions?: React.ReactNode }) =>
-    <div className="row between" style={{ flexWrap: 'wrap', gap: '.5rem', padding: '.55rem .7rem', margin: '.35rem 0', border: '1px solid var(--line)', borderRadius: 10, background: 'var(--surface2)' }}><div>{children}</div><div className="row">{actions}</div></div>
-  const Empty = ({ t }: { t: string }) => <p className="muted" style={{ textAlign: 'center', padding: '.8rem 0' }}>{t}</p>
   const code = (r: AccessReq) => codes[r.id] ?? savedCode(r)
 
   return (
@@ -63,7 +66,7 @@ export function AccessRequests() {
             <b>{name(r.requester)}</b> → {accName(r.accountId)}
             <div className="muted">“{r.reason || 'no reason'}” · {when(r.at)}</div>
             {r.status === 'approved' && <div>{code(r)
-              ? <>Code <b className="otp-code">{code(r)}</b> <span className="muted">· {(r.exp ?? 0) >= now ? `valid ${left(r.exp)}` : 'expired — use ↻ New code'} · press Update, then tell {name(r.requester)}</span></>
+              ? <>Code <b className="otp-code">{code(r)}</b> <CopyBtn text={code(r)!} /> <span className="muted">· {(r.exp ?? 0) >= now ? `valid ${left(r.exp)}` : 'expired — use ↻ New code'} · press Update, then tell {name(r.requester)}</span></>
               : <span className="muted">Code not on this device — use ↻ New code</span>}</div>}
           </Row>)))}
 
