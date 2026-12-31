@@ -137,7 +137,7 @@ export function Layout() {
           <div key={g} className="navgroup"><div className="navhead">{g}</div>
             {items.map(([to, icon, label]) => <NavLink key={to} to={to} end={to === '/'}><span className="ico">{icon}</span><span className="nl">{label}</span>{to === '/bills' && billCount > 0 && <span className="badge hot">{billCount}</span>}</NavLink>)}
           </div>))}</nav>
-        <div className="side-foot"><span className="avatar-sm">{(me?.name ?? '?').slice(0, 1).toUpperCase()}</span><span className="nl"><b>{me?.name}</b><small>{me?.role}</small></span></div>
+        <NavLink to={me ? `/family/${me.uid ?? me.id}` : '/family'} className="side-foot" title="My profile"><span className="avatar-sm">{(me?.name ?? '?').slice(0, 1).toUpperCase()}</span><span className="nl"><b>{me?.name}</b><small>{me?.role}</small></span></NavLink>
       </aside>
       {open && <div className="scrim" onClick={() => setOpen(false)} />}
       <div className="content">

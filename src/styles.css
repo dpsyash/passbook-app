@@ -594,3 +594,10 @@ button.bad, button.ghost.bad { border-color: var(--bad); color: var(--bad); back
 .otp { display: flex; align-items: baseline; gap: 1rem; flex-wrap: wrap; padding: .75rem 1rem; border: 1px dashed var(--brand); border-radius: 14px; margin: .5rem 0; }
 .otp-code { font: 700 2rem/1.1 ui-monospace, Menlo, monospace; letter-spacing: .15em; color: var(--brand); }
 [data-theme='dark'] .otp-code { color: #a5b4fc; }
+
+/* sidebar: only the nav scrolls; profile stays pinned and clickable */
+.side { height: 100vh; height: 100dvh; overflow: hidden !important; }
+.side nav { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.side .brand, .side-foot { flex: none; }
+a.side-foot { text-decoration: none; border-radius: 10px; cursor: pointer; position: relative; z-index: 1; }
+a.side-foot:hover { background: var(--hover); }
