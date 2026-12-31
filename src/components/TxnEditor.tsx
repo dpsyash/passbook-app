@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { DateInput } from './ui'
-import { useAuth } from '../lib/auth'
 import { useCategories } from '../lib/categories'
 import { editTxn, reverseTxn, useAccess, useStore } from '../lib/store'
 import { Txn, TXN_TYPES } from '../lib/types'
@@ -9,7 +8,6 @@ import { accLabel, inr, nameOf, stamp } from '../lib/utils'
 /** Click-to-edit dialog for any transaction. Respects account access, owner/admin rules, and reversals. */
 export default function TxnEditor({ id, onClose }: { id: string; onClose: () => void }) {
   const { data, members } = useStore()
-  const { me } = useAuth()
   const can = useAccess()
   const cats = useCategories()
   const tx = data.txns.find(x => x.id === id)
@@ -23,14 +21,12 @@ export default function TxnEditor({ id, onClose }: { id: string; onClose: () => 
   if (!tx || !t) return null
 
   const acc = data.accounts.find(a => a.id === tx.accountId)
-  const isOwner = !!acc && (me?.role === 'admin' || acc.userId === me?.uid)
   const sealed = !!tx.reversedBy || !!tx.reversalOf
   const closed = !!acc?.closedOn
-  const writable = can(tx.accountId) === 'edit' && isOwner && !sealed && !closed
+  const writable = can(tx.accountId) === 'edit' && !sealed && !closed
   const canReverse = can(tx.accountId) === 'edit' && !sealed && !closed && !tx.tags.includes('adjustment')
   const why = !acc ? '' : sealed ? 'Reversed entries are locked.' : closed ? 'This account is closed.'
-    : can(tx.accountId) !== 'edit' ? 'You have view-only access to this account.'
-    : !isOwner ? 'Only the account owner or a family admin can edit entries.' : ''
+    : can(tx.accountId) !== 'edit' ? 'You have view-only access to this account.' : ''
   const dirty = (['date', 'amount', 'direction', 'type', 'category', 'note'] as const).some(k => t[k] !== tx[k]) || t.tags.join(',') !== tx.tags.join(',')
   const types = TXN_TYPES.includes(t.type) ? TXN_TYPES : [...TXN_TYPES, t.type]
 

@@ -434,7 +434,7 @@ export function editTxn(next: Txn): boolean {
   const old = state.data.txns.find(x => x.id === next.id)
   if (!old) return false
   const a = state.data.accounts.find(x => x.id === old.accountId)
-  if (!a || !isOwnerOrAdmin(a)) { deny('Only the account owner or a family admin can edit entries.'); return false }
+  if (!a || (!isOwnerOrAdmin(a) && myPerm(a) !== 'edit')) { deny('You need edit access to this account to change entries.'); return false }
   if (!(next.amount > 0)) { deny('Enter an amount above zero.'); return false }
   const at = new Date().toISOString()
   const log = [...(old.log ?? [])]
