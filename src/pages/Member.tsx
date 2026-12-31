@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { deleteDoc, doc, updateDoc } from 'firebase/firestore/lite'
 import { Card } from '../components/ui'
+import { Authenticator } from '../components/Authenticator'
 import { LoginAccess } from '../components/LoginAccess'
 import { isCodeLogin } from '../lib/memberLogin'
 import { DangerAction, DangerZone } from '../components/Danger'
@@ -58,6 +59,7 @@ export default function MemberPage() {
       </form>
     </Card>
 
+    {mine && isCodeLogin(m) && <Card title="🔐 Your sign-in code"><Authenticator secret={m.uid + ':' + (me?.familyKey ?? '')} /><p className="muted" style={{ fontSize: '.8rem' }}>Preview: display-only for now — sign-in still uses the fixed code your admin gave you.</p></Card>}
     {mine && <PinSettings />}
 
     {admin && !mine && (m.managed || isCodeLogin(m)) && <LoginAccess m={m} familyKey={me?.familyKey ?? ''} familyName={family?.name ?? ''} initialCode={fresh} />}

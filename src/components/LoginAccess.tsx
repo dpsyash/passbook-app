@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { deleteDoc, doc } from 'firebase/firestore/lite'
 import { Card } from './ui'
 import { CopyField } from './Danger'
+import { Authenticator } from './Authenticator'
 import { db } from '../lib/firebase'
 import { createMemberLogin, isCodeLogin, syncDirectory } from '../lib/memberLogin'
 import { getState, push, refresh, rekeyPerson } from '../lib/store'
@@ -44,6 +45,8 @@ export function LoginAccess({ m, familyKey, familyName, initialCode }: { m: Memb
         <CopyField label="Login code (shown once — share privately)" value={initialCode} />
         <CopyField label="Sign-in link for this member" value={link} />
       </div>}
+      {has && <Authenticator secret={m.uid + ':' + familyKey} />}
+      {has && <p className="muted" style={{ fontSize: '.8rem' }}>Preview: this rotating code is display-only for now — sign-in still uses the fixed login code.</p>}
       {!initialCode && has && <CopyField label="Sign-in link for this member" value={link} />}
       {open && <div className="row" style={{ marginTop: '.75rem' }}>
         <input type="password" placeholder="Admin signup password" value={pw} onChange={e => setPw(e.target.value)} />
