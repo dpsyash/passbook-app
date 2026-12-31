@@ -660,3 +660,5 @@ details.more .more-menu button { text-align: left; padding: .35rem .5rem }
 .cc-act{display:flex;gap:.8rem;margin-top:auto;font-size:.8rem}
 .ccard details.more{position:relative}.ccard details.more>summary{cursor:pointer;opacity:.9}
 .ccard details.more[open]>:not(summary){background:rgba(0,0,0,.35);border-radius:6px;padding:.2rem .5rem;margin:.2rem .3rem 0 0;display:inline-block}
+
+.pb-loans{display:flex;flex-wrap:wrap;gap:.3rem;margin:.2rem 0}

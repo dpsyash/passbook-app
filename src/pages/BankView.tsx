@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import CardsTab from '../components/CardsTab'
 import { Card, Stat } from '../components/ui'
 import { remove, upsert, useStore, isAdmin } from '../lib/store'
-import { balances, inr, monthsDiff, nameOf, today } from '../lib/utils'
+import { loansUnder, loanHasParent, balances, inr, monthsDiff, nameOf, today } from '../lib/utils'
 
 const debt = (t: string) => t === 'loan' || t === 'credit_card'
 
@@ -25,7 +25,7 @@ export default function BankView() {
   const all = data.accounts.filter(x => x.bankId === b.id)
   const ids = new Set(all.map(x => x.id))
   const depAcc = new Set(data.deposits.map(d => d.fdAccountId).filter(Boolean))
-  const accs = all.filter(x => !depAcc.has(x.id) && x.type !== 'credit_card' && (!pf || x.userId === pf) && (closed || !x.closedOn) && (!type || x.type === type) && (!q || (x.name + x.last4).toLowerCase().includes(q.toLowerCase())))
+  const accs = all.filter(x => !depAcc.has(x.id) && x.type !== 'credit_card' && !loanHasParent(data, x) && (!pf || x.userId === pf) && (closed || !x.closedOn) && (!type || x.type === type) && (!q || (x.name + x.last4).toLowerCase().includes(q.toLowerCase())))
   const val = (x: (typeof all)[number]) => debt(x.type) ? -Math.abs(bal.get(x.id) ?? 0) : bal.get(x.id) ?? 0
   const net = (l: typeof all) => l.reduce((s, x) => s + val(x), 0)
   const deps = data.deposits.filter(d => (d.bankId === b.id || (d.accountId && ids.has(d.accountId))) && (d.status ?? 'active') === 'active' && !d.fdAccountId)
@@ -41,12 +41,15 @@ export default function BankView() {
     const tx = data.txns.filter(t => t.accountId === x.id)
     const last = tx.reduce<(typeof tx)[number] | undefined>((m, t) => (!m || t.date > m.date ? t : m), undefined)
     const ds = data.deposits.filter(d => d.accountId === x.id && (d.status ?? 'active') === 'active')
+    const lns = loansUnder(data, x.id)
     return <div className={`pb-card ty-${x.type}${x.closedOn ? ' closed' : ''}`} onClick={() => open(x.id)}>
       <div className="row between"><span className="pb-type">{x.type.replace('_', ' ')}</span>{x.closedOn && <span className="chip bad">closed</span>}</div>
       <div className="pb-name">{x.name}</div>
       <div className="muted pb-sub">{x.last4 ? '•••• ' + x.last4 + ' · ' : ''}{nameOf.user(members, x.userId)}</div>
       <div className={`pb-bal ${debt(x.type) ? 'bad' : ''}`}>{x.balHidden ? '🔒 hidden' : <>{debt(x.type) ? 'owes ' : ''}{inr(Math.abs(val(x)))}</>}</div>
-      <div className="muted pb-sub">{last ? `${tx.length} entries · last ${last.date}` : 'No entries'}{ds.length ? ` · 🏦 ${ds.length} deposit${ds.length > 1 ? 's' : ''}` : ''}</div>
+      {lns.length > 0 && <div className="pb-loans" onClick={e => e.stopPropagation()}>{lns.map(l => <button key={l.id} className="chip bad" onClick={() => open(l.id)}>🏛 {l.name} · owes {l.balHidden ? '🔒' : inr(Math.abs(bal.get(l.id) ?? 0))}</button>)}</div>}
+      {ds.length > 0 && <div className="pb-loans" onClick={e => e.stopPropagation()}>{ds.map(d => <button key={d.id} className="chip" onClick={() => nav(d.fdAccountId ? '/accounts/' + d.fdAccountId : '/deposits')}>🏦 {d.kind} · {inr(d.kind === 'RD' ? d.monthly : d.principal)}{d.kind === 'RD' ? '/mo' : ''} · {d.maturityDate}</button>)}</div>}
+      <div className="muted pb-sub">{last ? `${tx.length} entries · last ${last.date}` : 'No entries'}</div>
     </div>
   }
   const rename = () => {

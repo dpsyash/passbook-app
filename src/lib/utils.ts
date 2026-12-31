@@ -1,4 +1,4 @@
-import type { Account, Bank, Member, Txn } from './types'
+import type { Account, Bank, Data, Member, Txn } from './types'
 
 export const inr = (n: number) =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(n)
@@ -141,3 +141,10 @@ export function premiumDates(d: { startDate: string; maturityDate: string; premi
   }
   return out
 }
+
+/** Loan accounts that are paid from this savings/current account (linked, or via an EMI). */
+export const loansUnder = (d: Data, sid: string) =>
+  d.accounts.filter(l => l.type === 'loan' && (l.linked?.includes(sid) || d.emis.some(e => e.loanAccountId === l.id && e.accountId === sid)))
+/** True if the loan is listed under some savings/current account, so it is not shown as its own row. */
+export const loanHasParent = (d: Data, l: Account) =>
+  l.type === 'loan' && d.accounts.some(s => (s.type === 'savings' || s.type === 'current') && s.id !== l.id && loansUnder(d, s.id).some(x => x.id === l.id))

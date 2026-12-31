@@ -5,6 +5,7 @@ import CardsTab from '../components/CardsTab'
 import { Card, Stat } from '../components/ui'
 import Worth from '../components/Worth'
 import { useAuth } from '../lib/auth'
+import { loansUnder, loanHasParent } from '../lib/utils'
 import { checkIntegrity } from '../lib/integrity'
 import { setShowArchived, adjustBalance, backfillEmi, withRevision, handover, newId, repairData, linkDepositsToSavings, orphanDeposits, remove, setSharing, upsert, upsertTxn, useAccess, useStore, isAdmin, unlockOf } from '../lib/store'
 import { AccessRequests } from '../components/AccessRequests'
@@ -83,6 +84,10 @@ export default function Accounts() {
     setA(blank()); setForm(false)
   }
 
+  useEffect(() => {
+    const nl = sp.get('newloan'); const sv = data.accounts.find(x => x.id === nl)
+    if (sv) { openForm(undefined, { type: 'loan', bankId: sv.bankId, userId: sv.userId, linked: [sv.id] }); setLn(v => ({ ...v, payFrom: sv.id })); setSp({}, { replace: true }) }
+  }, [sp, data.accounts.length])
   useEffect(() => { const nb = sp.get('newbank'); if (nb && data.banks.some(x => x.id === nb)) { openForm(undefined, { bankId: nb }); setSp({}, { replace: true }) } }, [sp, data.banks.length])
   const addDays1 = (d: string) => addMonths(d, 1)
   useEffect(() => { if (sp.get('new')) { setSp({}, { replace: true }); openForm(undefined, { userId: sp.get('owner') || me?.uid || '' }) } }, [])
@@ -121,6 +126,11 @@ export default function Accounts() {
           return parts.join(' · ')
         })()}</div>
         {(() => {
+          const ls = loansUnder(data, x.id)
+          if (!ls.length) return null
+          return <div className="pb-loans" style={{ gridColumn: '1/-1' }}>{ls.map(l => <button key={l.id} className="chip bad" onClick={() => setDetail(l.id)}>🏛 {l.name} · owes {l.balHidden ? '🔒' : inr(Math.abs(bal.get(l.id) ?? 0))}</button>)}</div>
+        })()}
+        {(() => {
           const ds = data.deposits.filter(z => z.accountId === x.id && (z.status ?? 'active') === 'active')
           if (!ds.length) return null
           return <details className="deps" style={{ gridColumn: '1/-1', order: 6 }}>
@@ -143,7 +153,7 @@ export default function Accounts() {
   const bankList = [...data.banks, ...[...new Set(data.accounts.map(x => x.bankId))].filter(b => !data.banks.some(z => z.id === b)).map(b => ({ id: b, name: '⚠ Unknown bank', closed: false }))]
   const health = checkIntegrity(data, members)
   const depAccIds = new Set(data.deposits.map(d => d.fdAccountId).filter(Boolean))
-  const shown = data.accounts.filter(x => x.type !== 'credit_card' && (ft === 'investment' || !depAccIds.has(x.id)) && (showClosed || !x.closedOn) && (!fp || x.userId === fp) && (!fb || x.bankId === fb) && (!ft || x.type === ft) && (!fq || accLabel(x, data.banks).toLowerCase().includes(fq.toLowerCase())))
+  const shown = data.accounts.filter(x => x.type !== 'credit_card' && (ft === 'loan' || !loanHasParent(data, x)) && (ft === 'investment' || !depAccIds.has(x.id)) && (showClosed || !x.closedOn) && (!fp || x.userId === fp) && (!fb || x.bankId === fb) && (!ft || x.type === ft) && (!fq || accLabel(x, data.banks).toLowerCase().includes(fq.toLowerCase())))
 
   const det = data.accounts.find(x => x.id === detail)
   const bkd = data.banks.find(b => b.id === bankSel)
@@ -176,7 +186,7 @@ export default function Accounts() {
         <Card title="Person → Bank → Account" actions={<div className="row"><label className="inline"><input type="checkbox" checked={showClosed} onChange={e => setShowClosed(e.target.checked)} />Show closed</label><button onClick={() => openForm()} disabled={!data.banks.length}>＋ Account</button></div>}>
           {!data.banks.length && <p className="muted">Start with the Banks tab and add a bank.</p>}
           {people.map(m => {
-            const mine = data.accounts.filter(x => x.userId === m.uid && x.type !== 'credit_card' && !depAccIds.has(x.id) && (showClosed || !x.closedOn))
+            const mine = data.accounts.filter(x => x.userId === m.uid && x.type !== 'credit_card' && !loanHasParent(data, x) && !depAccIds.has(x.id) && (showClosed || !x.closedOn))
             if (!mine.length) return null
             return (
               <details key={m.uid} open className="tree">

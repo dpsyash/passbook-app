@@ -8,9 +8,9 @@ import { useCategories } from '../lib/categories'
 import { amountOn } from '../components/Recurring'
 import { TXN_TYPES } from '../lib/types'
 import { Access, Account, Txn } from '../lib/types'
-import { byTxnDateAsc, downloadCsv, inr, nameOf, nextDueOf, signed, today } from '../lib/utils'
+import { balances, loansUnder, byTxnDateAsc, downloadCsv, inr, nameOf, nextDueOf, signed, today } from '../lib/utils'
 
-const TABS = [['over', '🏠 Overview'], ['pass', '📒 Passbook'], ['loan', '🏦 Loans & EMIs'], ['cards', '💳 Cards'], ['deps', '🏦 Deposits'], ['links', '🔗 Linked'], ['share', '🔐 Sharing'], ['info', '⚙ Details']] as const
+const TABS = [['over', '🏠 Overview'], ['pass', '📒 Passbook'], ['loan', '🏦 Loans & EMIs'], ['cards', '💳 Cards'], ['deps', '🏦 Deposits'], ['lns', '🏛 Loans'], ['links', '🔗 Linked'], ['share', '🔐 Sharing'], ['info', '⚙ Details']] as const
 type Tab = (typeof TABS)[number][0]
 type Act = '' | 'in' | 'out' | 'xfer' | 'adj'
 
@@ -49,6 +49,8 @@ export default function AccountView() {
   const mOut = rows.filter(r => r.t.date.startsWith(ym) && r.t.direction === 'out').reduce((s, r) => s + r.t.amount, 0)
   const emisPaid = data.emis.filter(e => e.accountId === a.id && (e.status ?? 'active') === 'active' && e.paid < e.tenure)
   const emisOf = data.emis.filter(e => e.loanAccountId === a.id)
+  const myLoans = loansUnder(data, a.id)
+  const bal0 = useMemo(() => balances(data.accounts, data.txns), [data.accounts, data.txns])
   const myDeps = data.deposits.filter(d => d.accountId === a.id)
   const deps = data.deposits.filter(d => d.accountId === a.id || d.fdAccountId === a.id)
   const invs = data.investments.filter(i => i.accountId === a.id)
@@ -154,7 +156,7 @@ export default function AccountView() {
           </div>
         </Card>)}
 
-      <div className="tabs">{TABS.filter(([k]) => (k !== 'share' || a.userId === uid || role === 'admin') && (k !== 'deps' || ((a.type === 'savings' || a.type === 'current') && !a.closedOn) || myDeps.length) && (k !== 'loan' || a.type === 'loan' || emisPaid.length || emisOf.length)).map(([k, l]) => <button key={k} className={tab === k ? 'on' : 'ghost'} onClick={() => setTab(k)}>{l}</button>)}</div>
+      <div className="tabs">{TABS.filter(([k]) => (k !== 'share' || a.userId === uid || role === 'admin') && (k !== 'lns' || ((a.type === 'savings' || a.type === 'current') && !a.closedOn) || myLoans.length) && (k !== 'deps' || ((a.type === 'savings' || a.type === 'current') && !a.closedOn) || myDeps.length) && (k !== 'loan' || a.type === 'loan' || emisPaid.length || emisOf.length)).map(([k, l]) => <button key={k} className={tab === k ? 'on' : 'ghost'} onClick={() => setTab(k)}>{l}</button>)}</div>
 
       {tab === 'share' && (() => {
         const people = members.filter(m => !m.managed && m.uid !== a.userId)
@@ -236,6 +238,19 @@ export default function AccountView() {
         <CardsTab accountId={a.id} />
       </>}
 
+      {tab === 'lns' && <>
+        <div className="row" style={{ margin: '.3rem 0 .6rem' }}><button onClick={() => nav('/accounts?newloan=' + a.id)}>＋ Add loan paid from this account</button></div>
+        {!myLoans.length && <p className="muted">No loans under this account yet.</p>}
+        <div className="pb-grid">{myLoans.map(l => {
+          const em = data.emis.find(e => e.loanAccountId === l.id && (e.status ?? 'active') === 'active')
+          const owes = Math.abs(bal0.get(l.id) ?? 0)
+          return <div key={l.id} className={`pb-card ty-loan${l.closedOn ? ' closed' : ''}`} onClick={() => nav('/accounts/' + l.id)}>
+            <span className="pb-type">loan{l.closedOn ? ' · closed' : ''}</span><div className="pb-name">{l.name}</div>
+            <div className="pb-bal bad">{l.balHidden ? '🔒' : 'owes ' + inr(owes)}</div>
+            <div className="muted pb-sub">{l.rate != null ? l.rate + '% · ' : ''}{em ? `EMI ${inr(em.monthly)}/mo · ${em.tenure - em.paid} left` : 'No active EMI'}</div>
+          </div>
+        })}</div>
+      </>}
       {tab === 'deps' && (() => {
         const act = myDeps.filter(d => (d.status ?? 'active') === 'active'), done = myDeps.filter(d => (d.status ?? 'active') !== 'active')
         const amt = (d: typeof myDeps[number]) => d.kind === 'RD' ? d.monthly : d.principal
