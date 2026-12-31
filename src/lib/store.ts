@@ -134,7 +134,13 @@ const deny = (msg: string) => { set({ error: msg }); return false }
 const canWrite = () => state.role !== 'viewer' || deny('Your role is read-only.')
 
 export const getState = () => state
-export const dirtyCount = (s: State) => Object.keys(s.dirty).length
+/** Collections marked unsaved that really differ from the last synced copy (stale flags, e.g. after undoing an edit, don't count). */
+export const dirtyCount = (s: State) => {
+  const keys = Object.keys(s.dirty).filter(k => s.dirty[k])
+  if (!keys.length) return 0
+  const changed = new Set(diffData(state.base, state.data).map(c => c.coll as string))
+  return keys.filter(k => changed.has(k.startsWith('tx_') ? 'txns' : k)).length
+}
 export const newId = () => crypto.randomUUID()
 const clean = <T,>(v: T): T => JSON.parse(JSON.stringify(v))
 const txDoc = (date: string) => `tx_${date.slice(0, 4)}`
