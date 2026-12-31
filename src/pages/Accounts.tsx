@@ -86,7 +86,7 @@ export default function Accounts() {
 
   useEffect(() => {
     const nl = sp.get('newloan'); const sv = data.accounts.find(x => x.id === nl)
-    if (sv) { openForm(undefined, { type: 'loan', bankId: sv.bankId, userId: sv.userId, linked: [sv.id] }); setLn(v => ({ ...v, payFrom: sv.id })); setSp({}, { replace: true }) }
+    if (sv) { openForm(undefined, { type: 'loan', userId: sv.userId, linked: [sv.id] }); setLn(v => ({ ...v, payFrom: sv.id })); setSp({}, { replace: true }) }
   }, [sp, data.accounts.length])
   useEffect(() => { const nb = sp.get('newbank'); if (nb && data.banks.some(x => x.id === nb)) { openForm(undefined, { bankId: nb }); setSp({}, { replace: true }) } }, [sp, data.banks.length])
   const addDays1 = (d: string) => addMonths(d, 1)

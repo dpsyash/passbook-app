@@ -142,9 +142,15 @@ export function premiumDates(d: { startDate: string; maturityDate: string; premi
   return out
 }
 
-/** Loan accounts that are paid from this savings/current account (linked, or via an EMI). */
-export const loansUnder = (d: Data, sid: string) =>
+const isSav = (a: Account) => (a.type === 'savings' || a.type === 'current') && !a.closedOn
+/** Loans that the account is paying for (EMI source), whichever bank the loan is with. */
+export const loansPaidFrom = (d: Data, sid: string) =>
   d.accounts.filter(l => l.type === 'loan' && (l.linked?.includes(sid) || d.emis.some(e => e.loanAccountId === l.id && e.accountId === sid)))
-/** True if the loan is listed under some savings/current account, so it is not shown as its own row. */
-export const loanHasParent = (d: Data, l: Account) =>
-  l.type === 'loan' && d.accounts.some(s => (s.type === 'savings' || s.type === 'current') && s.id !== l.id && loansUnder(d, s.id).some(x => x.id === l.id))
+/** The loan's home: the owner's savings/current account at the loan's own bank (not the one the EMI is paid from). */
+export const loanParent = (d: Data, l: Account) => {
+  const c = d.accounts.filter(s => isSav(s) && s.id !== l.id && s.bankId === l.bankId && s.userId === l.userId)
+  return c.find(s => l.linked?.includes(s.id) || d.emis.some(e => e.loanAccountId === l.id && e.accountId === s.id)) ?? c[0]
+}
+/** Loans with this bank account as their home. */
+export const loansUnder = (d: Data, sid: string) => d.accounts.filter(l => l.type === 'loan' && loanParent(d, l)?.id === sid)
+export const loanHasParent = (d: Data, l: Account) => l.type === 'loan' && !!loanParent(d, l)

@@ -8,7 +8,7 @@ import { useCategories } from '../lib/categories'
 import { amountOn } from '../components/Recurring'
 import { TXN_TYPES } from '../lib/types'
 import { Access, Account, Txn } from '../lib/types'
-import { balances, loansUnder, byTxnDateAsc, downloadCsv, inr, nameOf, nextDueOf, signed, today } from '../lib/utils'
+import { balances, loansPaidFrom, loansUnder, byTxnDateAsc, downloadCsv, inr, nameOf, nextDueOf, signed, today } from '../lib/utils'
 
 const TABS = [['over', '🏠 Overview'], ['pass', '📒 Passbook'], ['loan', '🏦 Loans & EMIs'], ['cards', '💳 Cards'], ['deps', '🏦 Deposits'], ['lns', '🏛 Loans'], ['links', '🔗 Linked'], ['share', '🔐 Sharing'], ['info', '⚙ Details']] as const
 type Tab = (typeof TABS)[number][0]
@@ -49,7 +49,12 @@ export default function AccountView() {
   const mOut = rows.filter(r => r.t.date.startsWith(ym) && r.t.direction === 'out').reduce((s, r) => s + r.t.amount, 0)
   const emisPaid = data.emis.filter(e => e.accountId === a.id && (e.status ?? 'active') === 'active' && e.paid < e.tenure)
   const emisOf = data.emis.filter(e => e.loanAccountId === a.id)
+  const changePayer = (l: Account, to: string) => {
+    data.emis.filter(e => e.loanAccountId === l.id && (e.status ?? 'active') === 'active').forEach(e => upsert('emis', { ...e, accountId: to }))
+    upsert('accounts', { ...l, linked: Array.from(new Set([...(l.linked ?? []).filter(x => !data.accounts.some(z => z.id === x && (z.type === 'savings' || z.type === 'current'))), ...(to ? [to] : [])])) })
+  }
   const myLoans = loansUnder(data, a.id)
+  const paying = loansPaidFrom(data, a.id).filter(l => !myLoans.some(x => x.id === l.id))
   const bal0 = useMemo(() => balances(data.accounts, data.txns), [data.accounts, data.txns])
   const myDeps = data.deposits.filter(d => d.accountId === a.id)
   const deps = data.deposits.filter(d => d.accountId === a.id || d.fdAccountId === a.id)
@@ -156,7 +161,7 @@ export default function AccountView() {
           </div>
         </Card>)}
 
-      <div className="tabs">{TABS.filter(([k]) => (k !== 'share' || a.userId === uid || role === 'admin') && (k !== 'lns' || ((a.type === 'savings' || a.type === 'current') && !a.closedOn) || myLoans.length) && (k !== 'deps' || ((a.type === 'savings' || a.type === 'current') && !a.closedOn) || myDeps.length) && (k !== 'loan' || a.type === 'loan' || emisPaid.length || emisOf.length)).map(([k, l]) => <button key={k} className={tab === k ? 'on' : 'ghost'} onClick={() => setTab(k)}>{l}</button>)}</div>
+      <div className="tabs">{TABS.filter(([k]) => (k !== 'share' || a.userId === uid || role === 'admin') && (k !== 'lns' || ((a.type === 'savings' || a.type === 'current') && !a.closedOn) || myLoans.length || paying.length) && (k !== 'deps' || ((a.type === 'savings' || a.type === 'current') && !a.closedOn) || myDeps.length) && (k !== 'loan' || a.type === 'loan' || emisPaid.length || emisOf.length)).map(([k, l]) => <button key={k} className={tab === k ? 'on' : 'ghost'} onClick={() => setTab(k)}>{l}</button>)}</div>
 
       {tab === 'share' && (() => {
         const people = members.filter(m => !m.managed && m.uid !== a.userId)
@@ -248,8 +253,20 @@ export default function AccountView() {
             <span className="pb-type">loan{l.closedOn ? ' · closed' : ''}</span><div className="pb-name">{l.name}</div>
             <div className="pb-bal bad">{l.balHidden ? '🔒' : 'owes ' + inr(owes)}</div>
             <div className="muted pb-sub">{l.rate != null ? l.rate + '% · ' : ''}{em ? `EMI ${inr(em.monthly)}/mo · ${em.tenure - em.paid} left` : 'No active EMI'}</div>
+            {can(l.id) === 'edit' && <details className="more" onClick={e => e.stopPropagation()}><summary>⋯ Update</summary>
+              <label className="muted">EMI paid from<select value={em?.accountId ?? ''} onChange={e => changePayer(l, e.target.value)}>
+                <option value="">— none —</option>
+                {data.accounts.filter(x => (x.type === 'savings' || x.type === 'current') && !x.closedOn && x.userId === l.userId).map(x => <option key={x.id} value={x.id}>{x.name} · {nameOf.bank(data.banks, x.bankId)}</option>)}
+              </select></label>
+              <label className="muted">Loan bank<select value={l.bankId} onChange={e => upsert('accounts', { ...l, bankId: e.target.value })}>
+                {data.banks.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+              <label className="muted">Rate %<input type="number" step="0.01" defaultValue={l.rate ?? ''} onBlur={e => e.target.value !== '' && Number(e.target.value) !== l.rate && upsert('accounts', { ...l, rate: Number(e.target.value) })} /></label>
+            </details>}
           </div>
         })}</div>
+        {paying.length > 0 && <Card title="EMIs paid from this account for loans at other banks">
+          <ul>{paying.map(l => { const em = data.emis.find(e => e.loanAccountId === l.id && (e.status ?? 'active') === 'active'); return <li key={l.id}><button className="link" onClick={() => nav('/accounts/' + l.id)}>{l.name}</button> · {nameOf.bank(data.banks, l.bankId)}{em ? ` · EMI ${inr(em.monthly)}/mo` : ''}</li> })}</ul>
+        </Card>}
       </>}
       {tab === 'deps' && (() => {
         const act = myDeps.filter(d => (d.status ?? 'active') === 'active'), done = myDeps.filter(d => (d.status ?? 'active') !== 'active')
