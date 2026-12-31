@@ -255,8 +255,7 @@ export default function Accounts() {
                   </div>
                   <div className="bc-actions row" onClick={e => e.stopPropagation()}>
                     {ed ? <><button className="link" onClick={() => { const n = edBank!.name.trim(); if (!n) return; if (data.banks.some(z => z.id !== b.id && z.name.toLowerCase() === n.toLowerCase())) { alert('That bank already exists.'); return } upsert('banks', { ...b, name: n }); setEdBank(null) }}>Save</button><button className="link" onClick={() => setEdBank(null)}>Cancel</button></>
-                      : <><button className="link" onClick={() => setEdBank(b)}>Rename</button>
-                        <button className="link" onClick={() => openForm(undefined, { bankId: b.id })}>＋ Account</button>
+                      : <>                        <button className="link" onClick={() => openForm(undefined, { bankId: b.id })}>＋ Account</button>
                         {b.closed ? <button className="link" onClick={() => upsert('banks', { ...b, closed: false })}>Reopen</button>
                           : !(accs.some(x => !x.closedOn) || deps.length || invs.length) && <button className="link bad" onClick={() => window.confirm(`Close ${b.name}? Its closed accounts and history stay.`) && upsert('banks', { ...b, closed: true })}>Close</button>}
                         {!accs.length && !deps.length && isAdmin() && <button className="link bad" onClick={() => window.confirm(`Delete ${b.name}?`) && remove('banks', b.id)}>Delete</button>}</>}
