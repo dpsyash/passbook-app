@@ -98,11 +98,11 @@ export function Login() {
         }}><span className="avatar-sm">{a.name.slice(0, 1).toUpperCase()}</span><span><b>{a.name}</b><small>{a.familyName} · {a.role}</small></span></button>)}</div>
       </div>}
       <div className="seg" role="tablist">
-        <button type="button" className={mode === 'email' ? 'on' : ''} onClick={() => { setMode('email'); setError('') }}>✉ Email</button>
-        <button type="button" className={mode === 'family' ? 'on' : ''} onClick={() => { setMode('family'); setEmail(''); setError('') }}>👪 Family name</button>
+        <button type="button" className={mode === 'email' ? 'on' : ''} onClick={() => { setMode('email'); setEmail(''); setPassword(''); setError('') }}>✉ Email</button>
+        <button type="button" className={mode === 'family' ? 'on' : ''} onClick={() => { setMode('family'); setEmail(''); setPassword(''); setError('') }}>👪 Family name</button>
       </div>
       {mode === 'email' ? <>
-        <input type="email" placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} required />
+        <input type="email" placeholder="Email" value={email.endsWith('.invalid') ? '' : email} onChange={e => setEmail(e.target.value)} required />
         <input type="password" placeholder="Password" value={password} onChange={e => setPassword(e.target.value)} required />
       </> : <>
         <div className="row" style={{ flexWrap: 'nowrap' }}>
