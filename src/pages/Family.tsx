@@ -29,14 +29,6 @@ export default function Family() {
   const [tab, setTab] = useState<FTab | null>(null)
   const [showFam, setShowFam] = useState(false)
   const [sessWho, setSessWho] = useState('')
-  // Keep the public "login by family name" list in step with the members (admin included).
-  useEffect(() => {
-    if (!admin || !family?.name || !me?.familyKey) return
-    const sig = JSON.stringify(members.filter(x => !x.managed).map(x => [x.name, x.email.endsWith('@members.passbook.invalid') ? x.email : '']))
-    const k = `passbook:dirsig:${me.familyKey}:${family.name}`
-    if (localStorage.getItem(k) === sig) return
-    syncDirectory(me.familyKey, family.name, members).then(() => localStorage.setItem(k, sig)).catch(() => undefined)
-  }, [admin, family?.name, members, me?.familyKey])
   const [name, setName] = useState(family?.name ?? '')
   const [choice, setChoice] = useState<FamilyChoice>({ mode: 'join', key: '' })
   const [msg, setMsg] = useState('')

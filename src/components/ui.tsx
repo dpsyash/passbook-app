@@ -1,3 +1,4 @@
+import { isCodeLogin, syncDirectory } from '../lib/memberLogin'
 import { sessionNumber } from '../lib/sessions'
 import React, { ReactNode, useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
@@ -23,6 +24,20 @@ const groups: [string, [string, string, string][]][] = [
 
 const AUTO_KEY = 'passbook:autosave'
 const OPTIONS: [string, string][] = [['0', 'Manual'], ['10', 'Every 10s'], ['30', 'Every 30s'], ['60', 'Every 1m'], ['300', 'Every 5m'], ['custom', 'Custom…']]
+
+/** Admin: keeps the public "login by family name" list current from any page, so everyone is listed. */
+function DirectorySync() {
+  const { me } = useAuth()
+  const { members, family } = useStore()
+  useEffect(() => {
+    if (me?.role !== 'admin' || !family?.name || !me.familyKey || !navigator.onLine) return
+    const sig = JSON.stringify(members.filter(x => !x.managed).map(x => [x.name, isCodeLogin(x) ? x.email : '']))
+    const k = `passbook:dirsig:${me.familyKey}:${family.name}`
+    if (localStorage.getItem(k) === sig) return
+    syncDirectory(me.familyKey, family.name, members).then(() => localStorage.setItem(k, sig)).catch(() => undefined)
+  }, [me?.role, me?.familyKey, family?.name, members])
+  return null
+}
 
 function AutoSave() {
   const { me } = useAuth()
@@ -240,6 +255,7 @@ export function Layout() {
       {n > 0 && <div className="banner">You have unsynced changes stored on this device. <NavLink to="/changes">Review them</NavLink>, then press Update to save to the cloud.</div>}
       {n > 0 && <button className="syncfab pending" disabled={s.busy || !online} onClick={async () => { await refresh(); await push() }}>☁ Update ({n})</button>}
       <FetchRunner />
+      <DirectorySync />
       <main><Outlet /></main>
       </div>
       <nav className="bottombar">{[['/', '📊', 'Dash'], ['/passbook', '📒', 'Passbook'], ['/bills', '🗓️', 'Bills'], ['/accounts', '🏦', 'Accounts']].map(([to, icon, label]) => <NavLink key={to} to={to} end={to === '/'}><span>{icon}{to === '/bills' && billCount > 0 && <i className="badge hot">{billCount}</i>}</span><small>{label}</small></NavLink>)}<button className="ghost" onClick={() => setOpen(true)}><span>☰</span><small>More</small></button></nav>
