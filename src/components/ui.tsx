@@ -32,9 +32,9 @@ function DirectorySync() {
   useEffect(() => {
     if (me?.role !== 'admin' || !family?.name || !me.familyKey || !navigator.onLine) return
     const sig = JSON.stringify(members.filter(x => !x.managed).map(x => [x.name, isCodeLogin(x) ? x.email : '']))
-    const k = `passbook:dirsig:${me.familyKey}:${family.name}`
-    if (localStorage.getItem(k) === sig) return
-    syncDirectory(me.familyKey, family.name, members).then(() => localStorage.setItem(k, sig)).catch(() => undefined)
+    const k = `passbook:dirsig2:${me.familyKey}:${family.name}`
+    if (sessionStorage.getItem(k) === sig) return
+    syncDirectory(me.familyKey, family.name, members).then(() => sessionStorage.setItem(k, sig)).catch(e => console.warn('directory sync failed', e))
   }, [me?.role, me?.familyKey, family?.name, members])
   return null
 }
