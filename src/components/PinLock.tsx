@@ -7,6 +7,9 @@ import { Card } from './ui'
 
 const SK = 'passbook:unlocked'
 
+/** Locks the app so the next open needs only the PIN (the sign-in stays on this device). */
+export function lockApp() { sessionStorage.removeItem(SK); location.reload() }
+
 /** Asks for the PIN once per browser session when this user has set one. */
 export function PinGate({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth()

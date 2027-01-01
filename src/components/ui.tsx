@@ -1,3 +1,5 @@
+import { lockApp } from './PinLock'
+import { hasPin } from '../lib/pin'
 import { isCodeLogin, syncDirectory } from '../lib/memberLogin'
 import { sessionNumber } from '../lib/sessions'
 import React, { ReactNode, useEffect, useState } from 'react'
@@ -182,7 +184,9 @@ function FetchRunner() {
 }
 
 export function Layout() {
-  const { me, logout } = useAuth()
+  const { me, logout, user } = useAuth()
+  const pinned = !!user && hasPin(user.uid)
+  const lock = () => (pinned ? lockApp() : logout())
   const s = useStore()
   const online = useOnline()
   const n = dirtyCount(s)
@@ -214,7 +218,7 @@ export function Layout() {
             <button className="ghost" disabled={zoom <= ZOOM_MIN} onClick={() => setZoom(-10)}>A−</button>
             <button className="ghost" onClick={() => setZoom('reset')}>{zoom}%</button>
             <button className="ghost" disabled={zoom >= ZOOM_MAX} onClick={() => setZoom(10)}>A+</button>
-            <button className="ghost" onClick={logout}>🚪 Logout</button>
+            <button className="ghost" onClick={lock}>{pinned ? '🔒 Lock' : '🚪 Logout'}</button>
           </span>
         </div>
         <NavLink to={me ? `/family/${me.uid}` : '/family'} className="side-foot" title="My profile"><span className="avatar-sm">{(me?.name ?? '?').slice(0, 1).toUpperCase()}</span><span className="nl"><b>{me?.name}</b><small>{s.family?.name ? `${s.family.name} · ` : ''}{me?.role}</small></span></NavLink>
@@ -244,7 +248,7 @@ export function Layout() {
           <button className={n > 0 ? 'pending' : ''} disabled={s.busy || n === 0 || !online} title={online ? undefined : 'Offline — changes are kept on this device'} onClick={async () => { await refresh(); await push() }}>
             ☁<span className="lbl"> Update</span>{n ? ` (${n})` : ''}{n > 0 && <i className="dot" />}
           </button>
-          <button className="ghost hdr-logout" onClick={logout}>🚪<span className="lbl"> Logout</span></button>
+          <button className="ghost hdr-logout" onClick={lock}>{pinned ? '🔒' : '🚪'}<span className="lbl">{pinned ? ' Lock' : ' Logout'}</span></button>
         </div>
       </header>
       {toast.length > 0 && <div className="toast" onClick={dismiss}>{toast.slice(0, 4).map(a => <div key={a.id}>{a.icon} <b>{a.title}</b> — {whenText(a.days)}{a.amount ? ` · ${inr(a.amount)}` : ''}</div>)}{toast.length > 4 && <div>+{toast.length - 4} more…</div>}</div>}
