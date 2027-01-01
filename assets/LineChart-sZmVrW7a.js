@@ -1,0 +1,1 @@
+import{r as a,X as i,Y as s,s as r}from"./BarChart-Co6tZL6v.js";import{L as x}from"./Line-CGeCtKRr.js";var t=a({chartName:"LineChart",GraphicalChild:x,axisComponents:[{axisType:"xAxis",AxisComp:i},{axisType:"yAxis",AxisComp:s}],formatAxisMap:r});export{t as L};
