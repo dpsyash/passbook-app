@@ -1,5 +1,5 @@
 import { SessionsCard } from '../components/SessionsCard'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CopyField, DangerAction, DangerZone } from '../components/Danger'
 import { useNavigate } from 'react-router-dom'
 import { buildBackup, downloadBackup, parseBackup, restoreBackup, summarize } from '../lib/backup'
@@ -28,6 +28,15 @@ export default function Family() {
   const admin = me?.role === 'admin'
   const [tab, setTab] = useState<FTab | null>(null)
   const [showFam, setShowFam] = useState(false)
+  const [sessWho, setSessWho] = useState('')
+  // Keep the public "login by family name" list in step with the members (admin included).
+  useEffect(() => {
+    if (!admin || !family?.name || !me?.familyKey) return
+    const sig = JSON.stringify(members.filter(x => !x.managed).map(x => [x.name, x.email.endsWith('@members.passbook.invalid') ? x.email : '']))
+    const k = `passbook:dirsig:${me.familyKey}:${family.name}`
+    if (localStorage.getItem(k) === sig) return
+    syncDirectory(me.familyKey, family.name, members).then(() => localStorage.setItem(k, sig)).catch(() => undefined)
+  }, [admin, family?.name, members, me?.familyKey])
   const [name, setName] = useState(family?.name ?? '')
   const [choice, setChoice] = useState<FamilyChoice>({ mode: 'join', key: '' })
   const [msg, setMsg] = useState('')
@@ -159,7 +168,9 @@ export default function Family() {
 {membersCard}
       </>}
       {tab === 'sessions' && admin && <>
-        {members.filter(x => !x.managed).map(x => <SessionsCard key={x.uid} uid={x.uid} name={x.name} mine={x.uid === me?.uid} />)}
+        <div className="set-group"><div className="set-line"><span className="set-lt"><b>Member</b><small>Pick whose devices to show</small></span>
+          <select value={sessWho || me?.uid} onChange={e => setSessWho(e.target.value)}>{members.filter(x => !x.managed).map(x => <option key={x.uid} value={x.uid}>{x.name}{x.uid === me?.uid ? ' (me)' : ''}</option>)}</select></div></div>
+        {members.filter(x => !x.managed && x.uid === (sessWho || me?.uid)).map(x => <SessionsCard key={x.uid} uid={x.uid} name={x.name} mine={x.uid === me?.uid} />)}
       </>}
 
       {tab === 'storage' && <>

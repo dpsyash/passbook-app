@@ -5,6 +5,8 @@ import {
 import { collection, deleteField, doc, getDoc, getDocs, updateDoc, writeBatch } from 'firebase/firestore/lite'
 import { auth, db } from './firebase'
 import { init, reset } from './store'
+import { isCodeLogin } from './memberLogin'
+import { rememberAccount } from './savedAccounts'
 import type { Member } from './types'
 
 /** How a person attaches to a family: create a brand-new one or join one by its key. */
@@ -44,28 +46,51 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loadProfile = useCallback(async (u: User) => {
     setProfileError('')
     const PK = `passbook:profile:${u.uid}`
+    const cachedRaw = localStorage.getItem(PK)
+    const cached = cachedRaw ? JSON.parse(cachedRaw) as Omit<Member, 'uid'> & { familyName?: string } : null
+    const remember = (p: Omit<Member, 'uid'>, familyName?: string) => rememberAccount({ name: p.name, email: p.email, familyName: familyName ?? '', role: p.role, kind: isCodeLogin(p) ? 'code' : 'email' })
+    // Known user on this device: open straight from the local cache, then re-check in the background.
+    if (cached && localStorage.getItem(`passbook:${u.uid}:${cached.familyKey}`)) {
+      setMe({ uid: u.uid, ...cached })
+      await init(u.uid, cached.familyKey, cached.role)
+      ;(async () => {
+        try {
+          const snap = await getDoc(doc(db, 'users', u.uid))
+          if (!snap.exists()) return
+          const p = snap.data() as Omit<Member, 'uid'>
+          const fam = await getDoc(doc(db, 'families', p.familyKey))
+          if (!fam.exists()) { setMe(null); setProfileError('Your family no longer exists. Create a new family or join another with its key.'); return }
+          const fn = (fam.data() as { name?: string }).name
+          localStorage.setItem(PK, JSON.stringify({ ...p, familyName: fn }))
+          remember(p, fn)
+          if (p.role !== cached.role || p.familyKey !== cached.familyKey) { setMe({ uid: u.uid, ...p }); await init(u.uid, p.familyKey, p.role) }
+          updateDoc(doc(db, 'users', u.uid), { lastSeen: Date.now() }).catch(() => {})
+          registerSession(u.uid).then(ok => { if (!ok) { clearGrants(); signOut(auth) } }).catch(() => {})
+        } catch { /* offline: keep working from the cache */ }
+      })()
+      return
+    }
     try {
       const snap = await getDoc(doc(db, 'users', u.uid))
       if (!snap.exists()) { setMe(null); return }
       const p = snap.data() as Omit<Member, 'uid'>
-      localStorage.setItem(PK, JSON.stringify(p))
       const fam = await getDoc(doc(db, 'families', p.familyKey))
       if (!fam.exists()) {
         setMe(null)
         setProfileError('Your family no longer exists. Create a new family or join another with its key.')
         return
       }
+      const fn = (fam.data() as { name?: string }).name
+      localStorage.setItem(PK, JSON.stringify({ ...p, familyName: fn }))
+      remember(p, fn)
       setMe({ uid: u.uid, ...p })
       updateDoc(doc(db, 'users', u.uid), { lastSeen: Date.now() }).catch(() => {})
       registerSession(u.uid).then(ok => { if (!ok) { clearGrants(); signOut(auth) } }).catch(() => {})
       await init(u.uid, p.familyKey, p.role)
     } catch (e) {
-      // Offline: reuse the last known profile so the app opens from the local cache.
-      const cached = localStorage.getItem(PK)
       if (cached && (!navigator.onLine || /offline|network|unavailable|failed to fetch/i.test((e as Error).message))) {
-        const p = JSON.parse(cached) as Omit<Member, 'uid'>
-        setMe({ uid: u.uid, ...p })
-        await init(u.uid, p.familyKey, p.role)
+        setMe({ uid: u.uid, ...cached })
+        await init(u.uid, cached.familyKey, cached.role)
         return
       }
       setMe(null)

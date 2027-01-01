@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { FamilyChoice, useAuth } from '../lib/auth'
 import { configured } from '../lib/firebase'
 import { Directory, decodeInvite, findFamily, requestReset } from '../lib/memberLogin'
+import { savedAccounts } from '../lib/savedAccounts'
 import { clearFails, fmtWait, lockLeft, recordFail, triesLeft } from '../lib/pin'
 
 function Setup() {
@@ -34,6 +35,8 @@ export function Login() {
   const [params] = useSearchParams()
   const [mode, setMode] = useState<'email' | 'family'>(params.get('family') ? 'family' : 'email')
   const [email, setEmail] = useState('')
+  const [sel, setSel] = useState('')
+  const saved = savedAccounts()
   const [password, setPassword] = useState('')
   const [famName, setFamName] = useState(params.get('family') ?? '')
   const [dir, setDir] = useState<Directory | null>(null)
@@ -47,8 +50,8 @@ export function Login() {
     const d = await findFamily(name)
     setDir(d); setLooked(true)
     if (d) {
-      const em = d.members.find(m => m.email === params.get('member'))?.email ?? d.members[0]?.email ?? ''
-      setEmail(em)
+      const em = d.members.find(m => m.email && m.email === params.get('member'))?.email ?? d.members[0]?.email ?? ''
+      setEmail(em); setSel(d.members.find(m => m.email === em && m.kind !== 'email')?.name ?? d.members[0]?.name ?? '')
       const c = params.get('code')
       if (c && em) { setPassword(c); try { await login(em, c); nav('/') } catch { setError('This link is invalid or expired. Ask your admin for a new one.') } }
     }
@@ -75,6 +78,7 @@ export function Login() {
   async function submit(e: FormEvent) {
     e.preventDefault()
     const id = 'login:' + email.trim()
+    if (mode === 'family' && dir && !email.trim()) return setError('Enter your email')
     const w = lockLeft(id)
     if (w) { setWait(w); return }
     try { await login(email, password); clearFails(id); nav('/') } catch (err) {
@@ -85,6 +89,14 @@ export function Login() {
   return (
     <form className="card auth" onSubmit={submit}>
       <h2>Login</h2><Setup />
+      {saved.length > 0 && <div className="saved-acc">
+        <span className="muted small">Saved on this device — tap to continue</span>
+        <div className="saved-list">{saved.map(a => <button key={a.familyName + a.name + a.email} type="button" className="ghost saved-chip" onClick={() => {
+          setError(''); setPassword('')
+          if (a.kind === 'code') { setMode('family'); setFamName(a.familyName); findFamily(a.familyName).then(d => { setDir(d); setLooked(true); setSel(a.name); setEmail(a.email) }) }
+          else { setMode('email'); setEmail(a.email) }
+        }}><span className="avatar-sm">{a.name.slice(0, 1).toUpperCase()}</span><span><b>{a.name}</b><small>{a.familyName} · {a.role}</small></span></button>)}</div>
+      </div>}
       <div className="seg" role="tablist">
         <button type="button" className={mode === 'email' ? 'on' : ''} onClick={() => { setMode('email'); setError('') }}>✉ Email</button>
         <button type="button" className={mode === 'family' ? 'on' : ''} onClick={() => { setMode('family'); setEmail(''); setError('') }}>👪 Family name</button>
@@ -100,12 +112,19 @@ export function Login() {
         {looked && !dir && <p className="err">No family with code-login members found by that name. Ask your admin to enable your login.</p>}
         {dir && <>
           <label className="muted">Who are you?
-            <select style={{ width: '100%' }} value={email} onChange={e => setEmail(e.target.value)}>
-              {dir.members.map(m => <option key={m.email} value={m.email}>{m.name}</option>)}
+            <select style={{ width: '100%' }} value={sel} onChange={e => { const m = dir.members.find(x => x.name === e.target.value); setSel(e.target.value); setEmail(m?.kind === 'email' ? '' : m?.email ?? '') }}>
+              {dir.members.map(m => <option key={m.name} value={m.name}>{m.name}{m.kind === 'email' ? ' (admin / email login)' : ''}</option>)}
             </select>
           </label>
-          <input type="password" inputMode="numeric" placeholder="PIN or one-time code" value={password} onChange={e => setPassword(e.target.value)} required />
-          <button type="button" className="link" onClick={forgot}>Forgot PIN? Request a reset from your admin</button>
+          {dir.members.find(m => m.name === sel)?.kind === 'email'
+            ? <>
+              <input type="email" placeholder="Your email" value={email} onChange={e => setEmail(e.target.value)} required />
+              <input type="password" placeholder="Password" value={password} onChange={e => setPassword(e.target.value)} required />
+            </>
+            : <>
+              <input type="password" inputMode="numeric" placeholder="PIN or one-time code" value={password} onChange={e => setPassword(e.target.value)} required />
+              <button type="button" className="link" onClick={forgot}>Forgot PIN? Request a reset from your admin</button>
+            </>}
           {note && <p className="muted">{note}</p>}
         </>}
       </>}

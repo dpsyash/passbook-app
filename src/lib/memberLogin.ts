@@ -9,7 +9,8 @@ export const isCodeLogin = (m: { email: string }) => m.email.endsWith(DOMAIN)
 export const slugOf = (name: string) => name.trim().toLowerCase().replace(/\s+/g, ' ')
 const dirId = (name: string) => encodeURIComponent(slugOf(name)).replace(/%/g, '_')
 
-export interface DirEntry { name: string; email: string }
+/** kind 'email' = signs in with email + password (the email is not published; the person types it). */
+export interface DirEntry { name: string; email: string; kind?: 'email' }
 export interface Directory { familyKey: string; name: string; members: DirEntry[] }
 
 /** Public lookup used by the login screen: family name → members who sign in with a code. */
@@ -21,7 +22,7 @@ export async function findFamily(name: string): Promise<Directory | null> {
 
 /** Admin: publish the code-login members of the family so they can pick themselves on the login screen. */
 export async function syncDirectory(familyKey: string, familyName: string, members: Member[], oldName?: string) {
-  const entries = members.filter(isCodeLogin).map(m => ({ name: m.name, email: m.email }))
+  const entries: DirEntry[] = members.filter(m => !m.managed).map(m => isCodeLogin(m) ? { name: m.name, email: m.email } : { name: m.name, email: '', kind: 'email' as const })
   if (oldName && dirId(oldName) !== dirId(familyName)) await deleteDoc(doc(db, 'directory', dirId(oldName))).catch(() => undefined)
   if (!entries.length) { await deleteDoc(doc(db, 'directory', dirId(familyName))).catch(() => undefined); return }
   await setDoc(doc(db, 'directory', dirId(familyName)), { familyKey, name: familyName, members: entries })

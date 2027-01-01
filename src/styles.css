@@ -1142,3 +1142,18 @@ input.switch:disabled { opacity: .5; cursor: not-allowed; }
 .set-group input.switch { width: 46px; height: 28px; padding: 0; border: 0; margin: 0; }
 .set-group input.switch::after { top: 4px; left: 4px; }
 .set-group input.switch:checked::after { transform: translateX(18px); }
+
+/* saved accounts on the login screen */
+.saved-acc { display: grid; gap: .4rem; }
+.saved-list { display: flex; flex-direction: column; gap: .4rem; }
+.saved-chip { display: flex; align-items: center; gap: .7rem; text-align: left; justify-content: flex-start; width: 100%; }
+.saved-chip span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.saved-chip small { color: var(--muted); font-weight: 400; }
+/* sessions on phones */
+@media (max-width: 600px) {
+  .sess { display: grid; grid-template-columns: auto 1fr; gap: .6rem; }
+  .sess-b { grid-column: 2; min-width: 0; overflow-wrap: anywhere; }
+  .sess > button { grid-column: 2; width: 100%; }
+  .sess-more { grid-column: 1 / -1; }
+  .sess-more dd { word-break: break-all; }
+}
